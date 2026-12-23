@@ -25,7 +25,11 @@ public sealed record DebugStartRequest(string Name, string Type, string Request,
 public sealed record RunInTerminalArguments(string Kind, string? Title, string Cwd, IReadOnlyList<string> Args, IReadOnlyDictionary<string, string?>? Env, bool ArgsCanBeInterpretedByShell = false);
 
 /// <summary>What starting that program came to: its process id, and what ends it when the session does.</summary>
-public sealed record RunInTerminalResult(int? ProcessId, IDisposable? Handle = null);
+public sealed record RunInTerminalResult(int? ProcessId, IDisposable? Handle = null)
+{
+    /// <summary>The process id of the terminal's shell, when the program was typed into one.</summary>
+    public int? ShellProcessId { get; init; }
+}
 
 /// <summary>
 /// One debug adapter and the program it debugs: the protocol's flow (initialize, launch or attach, send the breakpoints,
@@ -273,7 +277,7 @@ public sealed class DebugSession : IAsyncDisposable
             var request = DapJson.Read(args, new RunInTerminalArguments("integrated", null, "", [], null));
             var handler = RunInTerminal ?? throw new DapException("This client cannot run a program in a terminal", "runInTerminal");
             var result = await handler(request, ct).ConfigureAwait(false);
-            return JsonSerializer.SerializeToElement(new { processId = result.ProcessId, shellProcessId = (int?)null }, DapJson.Options);
+            return JsonSerializer.SerializeToElement(new { processId = result.ProcessId, shellProcessId = result.ShellProcessId }, DapJson.Options);
         });
         _connection.OnRequest("startDebugging", async (args, ct) =>
         {

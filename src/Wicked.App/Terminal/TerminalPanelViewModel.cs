@@ -354,6 +354,30 @@ public sealed partial class TerminalPanelViewModel : ObservableObject, IDisposab
         return terminal;
     }
 
+    /// <summary>
+    /// Runs a command line in a terminal called <paramref name="name"/> that has nothing running in it: one from an
+    /// earlier run that is free again, else a new one in <paramref name="directory"/>. Nothing is interrupted, so two
+    /// programs that run side by side each get a terminal of their own. <paramref name="taken"/> says which terminals
+    /// are spoken for even though no command is seen running in them. UI thread.
+    /// </summary>
+    public async Task<TerminalInstanceViewModel?> RunInFreeTerminal(string name, Func<ShellKind, string> command, string? directory, Func<TerminalInstanceViewModel, bool>? taken = null)
+    {
+        var terminal = AllTerminals().FirstOrDefault(t => t.CustomName == name && !t.HasExited && !t.IsCommandRunning && taken?.Invoke(t) != true);
+        if (terminal is null)
+        {
+            terminal = NewTerminal(workingDirectory: directory);
+            if (terminal is null) return null;
+            terminal.CustomName = name;
+        }
+        else Activate(terminal);
+
+        var session = await WaitForSessionAsync(terminal);
+        if (session is null) return terminal;
+        session.Input(command(terminal.Profile.Kind));
+        session.Input("\r");
+        return terminal;
+    }
+
     private static async Task<TerminalSession?> WaitForSessionAsync(TerminalInstanceViewModel terminal)
     {
         for (var i = 0; i < 400 && terminal.Session is null && terminal.StartError is null; i++) await Task.Delay(25).ConfigureAwait(false);

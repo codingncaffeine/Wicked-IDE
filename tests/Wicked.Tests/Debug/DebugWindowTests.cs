@@ -189,6 +189,68 @@ public sealed class DebugWindowTests
         });
     }
 
+    /// <summary>
+    /// A debugger that asks for its program to run in a terminal (Python's does): the program gets a real one in the
+    /// Terminal panel. Started without one, a program holds back what it prints until it ends, and cannot be typed to.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task AProgramTheDebuggerWantsInATerminalIsSeenThereAsItPrintsAndCanBeTypedTo()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "starts /bin/sh");
+        using var profile = new TempProfile();
+        await Ui.Run(() =>
+        {
+            var root = MakeFolder(profile);
+            // What the program prints cannot be found in the line that starts it: the sum is worked out and the answer is typed.
+            File.WriteAllText(Path.Combine(root, ".vscode", "launch.json"), """
+                { "version": "0.2.0", "configurations": [
+                  { "name": "Fake", "type": "fake", "request": "launch", "program": "${workspaceFolder}/app.txt", "stopOnEntry": true,
+                    "console": "integratedTerminal", "terminalCommand": ["/bin/sh", "-c", "echo printed-$((40+2)); read answer; echo heard-$answer"] } ] }
+                """);
+            var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, root);
+            shell.Debugger.Adapters = new FakeAdapterProvider();
+            WorkbenchWindowTests.OpenByClicks(window, shell, "app.txt");
+            var debug = shell.Debugger;
+            string Screen()
+            {
+                if (shell.Terminal.ActiveTerminal?.Pane?.View.Frame is not { } frame) return "";
+                return string.Join('\n', frame.Lines.Select(row => string.Concat(row.Cells.Where(c => (c.Flags & Wicked.Core.Terminal.CellFlags.WideTail) == 0).Select(c => frame.TextOf(c))).TrimEnd())).TrimEnd();
+            }
+
+            int Named() => shell.Terminal.AllTerminals().Count(t => t.Title == "fake");
+
+            Input.Chord(window, Key.F5, RawInputModifiers.None);
+            Assert.True(Ui.PumpUntil(() => debug.IsStopped, 15), "the session did not start");
+
+            // The terminal the adapter named is in front, and what the program printed is on it while the session still runs.
+            Assert.True(Ui.PumpUntil(() => shell.BottomPanel.IsVisible && shell.BottomPanel.Active?.Id == Wicked.App.Shell.PanelIds.Terminal && Named() == 1, 15), "the program's terminal is not in front");
+            Assert.True(Ui.PumpUntil(() => Screen().Contains("printed-42", StringComparison.Ordinal), 30), $"the terminal shows:\n{Screen()}");
+            Assert.True(debug.HasSession && debug.IsStopped);
+
+            // It reads what is typed into the terminal.
+            shell.Terminal.SendText("yes\r");
+            Assert.True(Ui.PumpUntil(() => Screen().Contains("heard-yes", StringComparison.Ordinal), 30), $"the terminal shows:\n{Screen()}");
+
+            // The session ends; its terminal stays with what was printed, and the next run uses it again.
+            Input.Chord(window, Key.F5, RawInputModifiers.Shift);
+            Assert.True(Ui.PumpUntil(() => !debug.HasSession, 15), "the session did not end");
+            Assert.Contains("heard-yes", Screen(), StringComparison.Ordinal);
+            Ui.Pump(0.5);
+            Input.Chord(window, Key.F5, RawInputModifiers.None);
+            Assert.True(Ui.PumpUntil(() => debug.IsStopped && Screen().Split('\n').Count(l => l.Contains("printed-42", StringComparison.Ordinal)) == 2, 30), $"the terminal shows:\n{Screen()}");
+            Assert.Equal(1, Named());
+
+            // A program that runs while this one still does is given a terminal of its own, not typed into this one.
+            var beside = shell.Terminal.RunInFreeTerminal("fake", _ => "echo beside", root, _ => true);
+            Assert.True(Ui.PumpUntil(() => beside.IsCompleted && Named() == 2, 15), "a second program was put into the first one's terminal");
+            Input.Chord(window, Key.F5, RawInputModifiers.Shift);
+            Assert.True(Ui.PumpUntil(() => !debug.HasSession, 15), "the second session did not end");
+            window.Close();
+            return 0;
+        });
+    }
+
     [Trait("Tier", "Window")]
     [Fact]
     public async Task F5RunsToTheBreakpointShowsTheStoppedLineAndFillsVariablesAndTheStack()

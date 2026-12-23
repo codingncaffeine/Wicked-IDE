@@ -51,6 +51,41 @@ public sealed partial class ShellViewModel
         ];
     }
 
+    /// <summary>The terminals that hold a debugged program whose session has not ended: not to be typed into by the next one.</summary>
+    private readonly HashSet<Wicked.App.Terminal.TerminalInstanceViewModel> _debugTerminals = [];
+
+    /// <summary>
+    /// A debug adapter asks for its program to be started in a terminal (a Python program, by default): it runs in the
+    /// Terminal panel, in a terminal named as the adapter names it, which comes to the front. There the program's output
+    /// is seen as it is printed and the program can read what is typed; started without a terminal, a program that finds
+    /// no terminal on its output holds back what it prints until it ends, and one that asks for input gets none.
+    /// </summary>
+    private async Task<RunInTerminalResult> RunDebuggedProgramAsync(RunInTerminalArguments request, Action<string, string>? output, CancellationToken ct)
+    {
+        // A folder on another machine has no terminal of this PC that could run its programs, and a PC may have no shell
+        // Wicked knows: there the program runs unseen, and what it prints goes to the Debug Console.
+        if (IsRemote || Terminal.DefaultProfile is null) return await DetachedProcess.RunAsync(request, output, ct).ConfigureAwait(false);
+        var name = string.IsNullOrWhiteSpace(request.Title) ? "Debug" : request.Title;
+        var terminal = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            ct.ThrowIfCancellationRequested();
+            BottomPanel.Show(PanelIds.Terminal);
+            var used = await Terminal.RunInFreeTerminal(name, shell => DebugTerminal.CommandLine(request, shell), Directory.Exists(request.Cwd) ? request.Cwd : null, _debugTerminals.Contains);
+            if (used is not null) _debugTerminals.Add(used);
+            return used;
+        });
+        if (terminal is null) return await DetachedProcess.RunAsync(request, output, ct).ConfigureAwait(false);
+        return new RunInTerminalResult(null, new Released(() => _post(() => _debugTerminals.Remove(terminal)))) { ShellProcessId = terminal.Session?.ProcessId is > 0 and var shell ? shell : null };
+    }
+
+    /// <summary>Runs something once, when the session a program belonged to has ended.</summary>
+    private sealed class Released(Action release) : IDisposable
+    {
+        private Action? _release = release;
+
+        public void Dispose() => Interlocked.Exchange(ref _release, null)?.Invoke();
+    }
+
     /// <summary>A list of the adapters the catalog knows, installed ones marked; choosing one offers to install it.</summary>
     private async Task InstallAdapterListAsync()
     {
