@@ -342,7 +342,7 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
         StatusRoute = status is null ? null : missing ? $"lsp/install/{status.ServerId}" : $"output/{ChannelName(status.ServerId)}";
         StatusText = status?.State switch
         {
-            ServerState.Running => status.Name,
+            ServerState.Running => status.IsLoading ? $"{name}: loading…" : status.Name,
             ServerState.Starting => $"{status.Name}: starting…",
             ServerState.Failed => $"{status.Name}: stopped",
             ServerState.Missing => $"Set up {name}",
@@ -352,6 +352,7 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
         {
             ServerState.Missing => $"There is no completion or error checking for {name} yet. Click to add it.",
             null => "",
+            ServerState.Running when status.IsLoading => $"{status.Name} is still reading the project. Completion and error checking for {name} start when it is done.",
             _ => $"{status.Name} checks and completes {name} files. Click to see its messages.",
         };
     }

@@ -56,6 +56,9 @@ public sealed class LanguageClient : IAsyncDisposable
     /// <summary><c>window/logMessage</c> and <c>window/showMessage</c> lines (type 1 error … 4 log).</summary>
     public event EventHandler<(int Type, string Message)>? Message;
 
+    /// <summary>Whether it is still reading the project, by its own reports.</summary>
+    public LoadingWatch Loading { get; } = new();
+
     /// <summary>The server's process ended, whoever ended it.</summary>
     public event EventHandler<int?>? Exited;
 
@@ -129,7 +132,7 @@ public sealed class LanguageClient : IAsyncDisposable
         _rpc.OnNotification("textDocument/publishDiagnostics", p => Diagnostics?.Invoke(this, LspShapes.Read<PublishDiagnosticsParams>(p)));
         _rpc.OnNotification("window/logMessage", p => OnMessage(p));
         _rpc.OnNotification("window/showMessage", p => OnMessage(p));
-        _rpc.OnNotification("$/progress", _ => { });
+        _rpc.OnNotification("$/progress", Loading.Report);
         _rpc.OnNotification("telemetry/event", _ => { });
         _rpc.Unhandled += (_, method) => _log.Append($"[wicked] unhandled notification {method}");
 

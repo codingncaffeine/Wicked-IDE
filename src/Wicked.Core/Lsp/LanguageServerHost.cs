@@ -19,8 +19,8 @@ public enum ServerState
     Stopped,
 }
 
-/// <summary>A server's state in this workspace, and what to tell the user about it.</summary>
-public sealed record ServerStatus(string ServerId, string Name, ServerState State, string? Detail = null);
+/// <summary>A server's state in this workspace, and what to tell the user about it. <c>IsLoading</c>: it runs, but is still reading the project.</summary>
+public sealed record ServerStatus(string ServerId, string Name, ServerState State, string? Detail = null, bool IsLoading = false);
 
 /// <summary>A document's problems as its server last published them, with the server that sent them.</summary>
 public sealed record DocumentDiagnostics(string Uri, string ServerId, int? Version, IReadOnlyList<Diagnostic> Items);
@@ -215,7 +215,12 @@ public sealed class LanguageServerHost : IAsyncDisposable
             client.Diagnostics += (_, d) => OnDiagnostics(spec.Id, d);
             client.Message += (_, m) => Output?.Invoke(spec.Id, m.Message);
             client.Exited += (_, code) => OnExited(spec, command, client, code);
-            SetStatus(new ServerStatus(spec.Id, client.ServerName, ServerState.Running, command.Executable));
+            void Up() => SetStatus(new ServerStatus(spec.Id, client.ServerName, ServerState.Running, command.Executable, client.Loading.IsLoading));
+            client.Loading.Changed += () =>
+            {
+                if (client.IsRunning && !client.Stopping) Up();
+            };
+            Up();
             Output?.Invoke(spec.Id, $"Started {client.ServerName} ({command.Executable}) in {Root}");
             return client;
         }
