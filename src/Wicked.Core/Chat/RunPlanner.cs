@@ -32,8 +32,11 @@ internal sealed record RunPlan(int ModelsMax, IReadOnlyDictionary<string, string
 /// </summary>
 internal static class RunPlanner
 {
-    /// <summary>Video memory kept free for the desktop and the engine's compute buffers (llama-server's own <c>--fit-target</c> default is 1024 MiB).</summary>
-    public const long VramMargin = 1L << 30;
+    /// <summary>
+    /// Video memory left free once a model is loaded: a sixth of the card, from 1 to 3 GiB. The engine's own default is 1 GiB
+    /// on any card, and with that a 14B model left 1 GB of 16 (measured 2026-12-23), too little for a desktop on the same card.
+    /// </summary>
+    internal static long SpareVram(long cardBytes) => Math.Clamp(cardBytes / 6, 1L << 30, 3L << 30);
 
     public const int MaxModelsAuto = 4;
 
@@ -83,7 +86,7 @@ internal static class RunPlanner
     {
         var extra = new Dictionary<string, string>(StringComparer.Ordinal);
         // The GPU layers the user did not choose are left unset, always: the engine's --fit places them at load time from the
-        // memory really free then (the desktop's share, other programs, its own compute buffers), keeping 1 GiB spare, and
+        // memory really free then (the desktop's share, other programs, its own compute buffers), keeping SpareVram free, and
         // setting them turns that fitting off. Wicked's own arithmetic from the card's total memory set both the context and the
         // layers too large (2026-10-21, a 16 GB card with 13.6 GB free: a 99k context with every layer on the GPU failed to
         // load; a 27B model with 47 layers forced on crashed on its first reply). The context is left to the fit too, between
@@ -110,6 +113,9 @@ internal static class RunPlanner
         {
             extra["fit-ctx"] = floor.ToString(CultureInfo.InvariantCulture);
         }
+
+        // Layers the user set themselves turn the fit off, and the target with it.
+        if (layers is null && HasGpu(budget, backend)) extra["fit-target"] = (SpareVram(budget!.CardVramBytes) >> 20).ToString(CultureInfo.InvariantCulture);
 
         var quantizedValue = settings.KvCacheType is { } t && t is not ("f16" or "f32" or "bf16");
         var flash = settings.FlashAttention ?? (backend is EngineBackendKind.Cuda or EngineBackendKind.Vulkan or EngineBackendKind.Metal ? true : null);
@@ -180,7 +186,7 @@ internal static class RunPlanner
 
     /// <summary>
     /// <see cref="AutoContextCap"/> for a chat model trained with more than that, when the model and a cache of that size fit
-    /// the way this machine runs models (wholly in video memory with the engine's 1 GiB margin to spare, or in RAM on a CPU
+    /// the way this machine runs models (wholly in video memory with SpareVram to spare, or in RAM on a CPU
     /// machine); null otherwise, which leaves the context to the engine's fit above its floor.
     /// </summary>
     internal static int? AutoContext(ModelUse use, long? trainedContext, long weightsBytes, ModelShape? shape, FitBudget? budget, EngineBackendKind? backend)
@@ -188,7 +194,7 @@ internal static class RunPlanner
         var cap = AutoContextCap;
         if (!use.Chats || trainedContext is not { } trained || trained <= cap || shape is null || budget is null) return null;
         var onCpu = !HasGpu(budget, backend) || budget.VramBytes < Recommender.GpuModeVram;
-        var room = onCpu ? budget with { VramBytes = 0 } : budget with { VramBytes = Math.Max(0, budget.VramBytes - VramMargin) };
+        var room = onCpu ? budget with { VramBytes = 0 } : budget with { VramBytes = Math.Max(0, budget.VramBytes - SpareVram(budget.CardVramBytes)) };
         var fit = FitCalculator.Evaluate(weightsBytes, shape, cap, room, (int)Math.Min(int.MaxValue, trained));
         return fit.Level == (onCpu ? FitLevel.FitsWithOffload : FitLevel.FitsInVram) ? cap : null;
     }
@@ -197,7 +203,7 @@ internal static class RunPlanner
     public static int AutoModelsMax(IEnumerable<(StoredModel Model, StoredVariant Variant)> variants, ModelCatalog? catalog, FitBudget? budget, EngineBackendKind? backend)
     {
         if (!HasGpu(budget, backend) || budget is null) return 1;
-        var room = budget.VramBytes - VramMargin;
+        var room = budget.VramBytes - SpareVram(budget.CardVramBytes);
         var needs = new List<long>();
         foreach (var (model, variant) in variants)
         {

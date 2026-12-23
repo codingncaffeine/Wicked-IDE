@@ -25,6 +25,14 @@ public sealed class RunPlannerTests
     private static string Render(IEnumerable<StoredModel> models, HardwareInfo? hardware, EngineBackendKind? backend, Func<string, ModelRunSettings>? settings = null, int? max = null) =>
         RunPlanner.Plan(models, null, hardware, backend, settings ?? (_ => new ModelRunSettings()), max).Render();
 
+    [Theory]
+    [InlineData(4, 1024)]
+    [InlineData(8, 1365)]
+    [InlineData(16, 2730)]
+    [InlineData(48, 3072)]
+    public void ALoadedModelLeavesTheDesktopItsShareOfTheCard(int cardGib, long spareMib) =>
+        Assert.Equal(spareMib, RunPlanner.SpareVram((long)cardGib << 30) >> 20);
+
     [Fact]
     public void AutomaticDefaultsOnACudaCardLeaveTheLayersToTheEngineAndAskForTheComfortableContext()
     {
@@ -43,6 +51,7 @@ public sealed class RunPlannerTests
 
             [a/chat:Q4_K_M]
             c = 32768
+            fit-target = 2730
             flash-attn = on
             model = /m/a/chat/Q4_K_M.gguf
             """.Replace("\r", "", StringComparison.Ordinal) + "\n", text.Replace("\r", "", StringComparison.Ordinal));
@@ -90,6 +99,7 @@ public sealed class RunPlannerTests
 
         Assert.Contains("n-gpu-layers = 0\n", text, StringComparison.Ordinal);
         Assert.DoesNotContain("flash-attn", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("fit-target", text, StringComparison.Ordinal);
         // On the CPU the fit would take all 40k the model was trained with: RAM holds the comfortable context, so that is asked for.
         Assert.Contains("\nc = 32768\n", text, StringComparison.Ordinal);
     }
@@ -100,19 +110,19 @@ public sealed class RunPlannerTests
         string One(long size, int trained, long vram = 16 * Gib, string repo = "a/chat") =>
             Render([Model(repo, "Q4_K_M", size, Gguf(context: trained))], Machine(vram), EngineBackendKind.Cuda);
 
-        // 8 GiB with a 4 GiB cache at 32k is 13.2 GiB with headroom: it fits the 13.4 a 16 GiB card has after the desktop's share and the engine's margin.
-        Assert.Contains("\nc = 32768\n", One(8 * Gib, 131_072), StringComparison.Ordinal);
-        // 9 GiB does not: the engine fits the context itself, above the floor, as before.
-        var tight = One(9 * Gib, 131_072);
+        // 6 GiB with a 4 GiB cache at 32k is 11 GiB with headroom: it fits the 11.7 a 16 GiB card has after the desktop's share and what stays free.
+        Assert.Contains("\nc = 32768\n", One(6 * Gib, 131_072), StringComparison.Ordinal);
+        // 7 GiB does not: the engine fits the context itself, above the floor, as before.
+        var tight = One(7 * Gib, 131_072);
         Assert.DoesNotContain("\nc =", tight, StringComparison.Ordinal);
         Assert.Contains("fit-ctx = 16384\n", tight, StringComparison.Ordinal);
-        // The same 8 GiB model on a 12 GiB card: left to the fit.
-        Assert.DoesNotContain("\nc =", One(8 * Gib, 131_072, vram: 12 * Gib), StringComparison.Ordinal);
+        // The same 6 GiB model on a 12 GiB card: left to the fit.
+        Assert.DoesNotContain("\nc =", One(6 * Gib, 131_072, vram: 12 * Gib), StringComparison.Ordinal);
         // Trained with no more than the comfortable size: nothing to cap.
         Assert.DoesNotContain("\nc =", One(5 * Gib, 32_768), StringComparison.Ordinal);
         Assert.DoesNotContain("\nc =", One(5 * Gib, 8192), StringComparison.Ordinal);
         // The layers are never written, whatever the context.
-        Assert.DoesNotContain("n-gpu-layers", One(8 * Gib, 131_072) + tight, StringComparison.Ordinal);
+        Assert.DoesNotContain("n-gpu-layers", One(6 * Gib, 131_072) + tight, StringComparison.Ordinal);
     }
 
     [Fact]
