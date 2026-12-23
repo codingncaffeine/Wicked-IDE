@@ -152,6 +152,9 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
     /// <summary>The language-server side of a tab's document, when its language has a server.</summary>
     public LanguageDocument? DocumentFor(Document document) => _documents.GetValueOrDefault(document);
 
+    /// <summary>A document's server has started and knows the document: what was asked of it too early can be asked again (the breadcrumb's symbols).</summary>
+    public event Action<Document>? ServerReady;
+
     public LanguageDocument? DocumentFor(EditorTab tab) => DocumentFor(tab.Document);
 
     private void OnTabOpened(EditorTab tab)
@@ -191,6 +194,7 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
                 if (_documents.GetValueOrDefault(tab.Document) != doc) return;
                 doc.Bind(client);
                 if (client is null) return;
+                ServerReady?.Invoke(doc.Document);
                 ShowDiagnostics(doc);
                 foreach (var editor in EditorsOf(doc.Document))
                 {
@@ -313,7 +317,9 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
     {
         foreach (var doc in _documents.Values)
         {
-            if (host.Pick(doc.LanguageId)?.Spec.Id == serverId && HostFor(doc.Path) == host) doc.Bind(client);
+            if (host.Pick(doc.LanguageId)?.Spec.Id != serverId || HostFor(doc.Path) != host) continue;
+            doc.Bind(client);
+            ServerReady?.Invoke(doc.Document);
         }
     }
 

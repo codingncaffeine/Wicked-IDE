@@ -489,6 +489,23 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}" />
     <Setter Property="Margin" Value="2,0" />
   </Style>
+  <!-- A symbol in the breadcrumbs (the class, the method the cursor is in): text like the path beside it, and a click away
+       from the symbols at its level. -->
+  <Style Selector="Button.crumb">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="3,0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="FontSize" Value="{DynamicResource Font.Size.Small}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.crumb:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+  </Style>
   <Style Selector="Button.recent">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="6,4" />

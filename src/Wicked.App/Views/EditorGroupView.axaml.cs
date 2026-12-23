@@ -20,8 +20,12 @@ public partial class EditorGroupView : UserControl
         InitDrag();
         TabStrip.ContextRequested += OnTabContext;
         AddHandler(GotFocusEvent, (_, _) => _group?.Workbench.Focus(_group), handledEventsToo: true);
-        // Out of the window, the view lets go of its editor so another view may show it.
-        DetachedFromVisualTree += (_, _) => Host.Content = null;
+        // Out of the window, the view lets go of its editor so another view may show it, and of the file whose symbols it followed.
+        DetachedFromVisualTree += (_, _) =>
+        {
+            Host.Content = null;
+            FollowSymbols(null);
+        };
         AttachedToVisualTree += (_, _) => _ = ShowActiveAsync();
         DataContextChanged += (_, _) =>
         {
@@ -120,17 +124,148 @@ public partial class EditorGroupView : UserControl
         var root = _group?.Workbench.Root;
         var path = tab?.Path;
         Crumbs.IsVisible = path is not null && _group?.Workbench.Settings.Breadcrumbs != false;
-        if (path is null) return;
+        if (path is null)
+        {
+            FollowSymbols(null);
+            return;
+        }
+
         var relative = root is not null && path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? Path.GetRelativePath(root, path) : path;
         var parts = relative.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
         var items = new List<Control>();
         for (var i = 0; i < parts.Length; i++)
         {
-            if (i > 0) items.Add(new Shell.Icon { Data = (Avalonia.Media.Geometry?)this.FindResource("Icon.ChevronRight"), Size = 12, Classes = { "crumbsep" } });
+            if (i > 0) items.Add(CrumbSeparator());
             items.Add(new TextBlock { Text = parts[i], Classes = { i == parts.Length - 1 ? "crumb-last" : "crumb" } });
         }
 
+        _pathCrumbs = items;
+        _symbolsShown = null;
+        FollowSymbols(Crumbs.IsVisible ? tab : null);
+    }
+
+    private Shell.Icon CrumbSeparator() => new() { Data = (Avalonia.Media.Geometry?)this.FindResource("Icon.ChevronRight"), Size = 12, Classes = { "crumbsep" } };
+
+    // ── The symbols around the cursor, after the file in the breadcrumbs ─────────────────────────
+
+    private List<Control> _pathCrumbs = [];
+    private EditorTab? _symbolsOf;
+    private Wicked.App.Language.LanguageFeatures? _symbolSource;
+    private IReadOnlyList<Wicked.Core.Lsp.DocumentSymbol> _symbols = [];
+    private string? _symbolsShown;
+    private CancellationTokenSource? _symbolsAsked;
+    private Avalonia.Threading.DispatcherTimer? _symbolsSettle;
+
+    /// <summary>
+    /// The breadcrumbs go on past the file: the class, then the method the cursor is in, as the file's language server
+    /// names them. They follow the cursor, are read again a moment after typing stops, and each is a button that lists the
+    /// symbols at its level. A tab the view no longer shows is let go of (null: every tab).
+    /// </summary>
+    private void FollowSymbols(EditorTab? tab)
+    {
+        if (!ReferenceEquals(_symbolsOf, tab))
+        {
+            if (_symbolsOf is { } left)
+            {
+                left.Document.SelectionsChanged -= DrawCrumbs;
+                left.Document.Changed -= OnCrumbFileEdited;
+            }
+
+            if (_symbolSource is not null) _symbolSource.ServerReady -= OnCrumbServerReady;
+            _symbolsSettle?.Stop();
+            _symbolsAsked?.Cancel();
+            _symbolsOf = tab;
+            _symbols = [];
+            _symbolSource = tab is null ? null : Shell?.Language;
+            if (tab is not null)
+            {
+                tab.Document.SelectionsChanged += DrawCrumbs;
+                tab.Document.Changed += OnCrumbFileEdited;
+                if (_symbolSource is not null) _symbolSource.ServerReady += OnCrumbServerReady;
+            }
+        }
+
+        DrawCrumbs();
+        if (tab is not null) _ = ReadSymbolsAsync();
+    }
+
+    private void OnCrumbServerReady(Wicked.Editor.Model.Document document)
+    {
+        if (ReferenceEquals(_symbolsOf?.Document, document)) _ = ReadSymbolsAsync();
+    }
+
+    private void OnCrumbFileEdited(Wicked.Editor.Model.DocumentChange change)
+    {
+        _symbolsSettle ??= MakeSettle();
+        _symbolsSettle.Stop();
+        _symbolsSettle.Start();
+
+        Avalonia.Threading.DispatcherTimer MakeSettle()
+        {
+            var timer = new Avalonia.Threading.DispatcherTimer(Avalonia.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(600) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                _ = ReadSymbolsAsync();
+            };
+            return timer;
+        }
+    }
+
+    private async Task ReadSymbolsAsync()
+    {
+        if (_symbolsOf is not { } tab || _symbolSource is not { } source) return;
+        _symbolsAsked?.Cancel();
+        var asked = _symbolsAsked = new CancellationTokenSource();
+        var symbols = await source.DocumentSymbolsAsync(tab, asked.Token);
+        if (asked.IsCancellationRequested || !ReferenceEquals(_symbolsOf, tab)) return;
+        _symbols = symbols;
+        DrawCrumbs();
+    }
+
+    /// <summary>The path's crumbs, then one for each symbol around the cursor. Drawn again only when they differ.</summary>
+    private void DrawCrumbs()
+    {
+        var tab = _symbolsOf;
+        var steps = tab is null || _symbols.Count == 0 ? [] : Wicked.App.Language.SymbolPath.At(_symbols, Wicked.App.Language.LspText.PositionOf(tab.Document.Text, tab.Document.Primary.Active));
+        var shown = string.Join('\u001f', steps.Select(s => $"{s.Symbol.Kind}:{s.Symbol.Name}"));
+        if (shown == _symbolsShown) return;
+        _symbolsShown = shown;
+        var items = new List<Control>(_pathCrumbs);
+        foreach (var step in steps)
+        {
+            items.Add(CrumbSeparator());
+            var crumb = new Button
+            {
+                Classes = { "crumb" },
+                Tag = step,
+                Content = new StackPanel
+                {
+                    Orientation = Avalonia.Layout.Orientation.Horizontal,
+                    Spacing = 4,
+                    Children =
+                    {
+                        new Shell.Icon { Data = (Avalonia.Media.Geometry?)this.FindResource(Wicked.App.Language.OutlineRow.IconFor(step.Symbol.Kind)), Size = 12 },
+                        new TextBlock { Text = step.Symbol.Name, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center },
+                    },
+                },
+            };
+            Avalonia.Automation.AutomationProperties.SetName(crumb, step.Symbol.Name);
+            ToolTip.SetTip(crumb, $"{Wicked.App.Language.LanguageFeatures.KindName(step.Symbol.Kind)} {step.Symbol.Name}: click for the symbols beside it");
+            crumb.Click += OnSymbolCrumb;
+            items.Add(crumb);
+        }
+
         CrumbList.ItemsSource = items;
+    }
+
+    /// <summary>A symbol in the breadcrumbs was clicked: the symbols at its level are listed, itself marked, and the one picked is gone to.</summary>
+    private void OnSymbolCrumb(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: Wicked.App.Language.SymbolStep step } || Shell is not { } shell || _symbolsOf?.Path is not { } path) return;
+        var items = step.Level.Select(s => new Wicked.App.ViewModels.QuickItem(s.Name, s.Detail ?? Wicked.App.Language.LanguageFeatures.KindName(s.Kind), "",
+            () => shell.Language.OpenLocation is { } open ? open(path, s.SelectionRange) : Task.CompletedTask)).ToList();
+        shell.ShowList("Go to a symbol beside " + step.Symbol.Name, items, Math.Max(0, step.Level.ToList().IndexOf(step.Symbol)));
     }
 
     /// <summary>The welcome page's recent folders: a click opens one.</summary>

@@ -13,7 +13,10 @@ public sealed record OutlineRow(string Name, string Detail, int Kind, int Depth,
 {
     public double Indent => Depth * 14;
 
-    public string Icon => Kind switch
+    public string Icon => IconFor(Kind);
+
+    /// <summary>The icon for a kind of symbol, by the language server protocol's numbers (5 a class, 6 a method, 12 a function, 13 a variable).</summary>
+    public static string IconFor(int kind) => kind switch
     {
         5 or 23 or 10 or 11 => "Icon.Box",
         6 or 9 or 12 => "Icon.SquareFunction",
