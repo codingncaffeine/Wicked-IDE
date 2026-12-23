@@ -254,7 +254,7 @@ A code extension's project (`dotnet build -c Release`, then zip the output):
       <Private>false</Private>
     </Reference>
     <!-- Only if you build panels: the same Avalonia version as the Wicked you target. -->
-    <PackageReference Include="Avalonia" Version="12.1.4" ExcludeAssets="runtime" />
+    <PackageReference Include="Avalonia" Version="12.2.2" ExcludeAssets="runtime" />
   </ItemGroup>
   <ItemGroup>
     <None Include="wicked-extension.json" CopyToOutputDirectory="PreserveNewest" />

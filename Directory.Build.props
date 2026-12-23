@@ -28,22 +28,22 @@
 
   <!-- Central package versions: bump here and nowhere else. -->
   <PropertyGroup>
-    <AvaloniaVersion>12.1.4</AvaloniaVersion>
+    <AvaloniaVersion>12.2.2</AvaloniaVersion>
     <AvaloniaEditVersion>12.0.0</AvaloniaEditVersion>
     <TextMateSharpVersion>2.0.3</TextMateSharpVersion>
     <!-- BSD-2: the chat view parses model replies with it, on a worker. -->
-    <MarkdigVersion>1.2.0</MarkdigVersion>
+    <MarkdigVersion>1.8.0</MarkdigVersion>
     <!-- MIT: init.csx, the user's startup script, runs through the C# scripting API. -->
-    <RoslynVersion>5.0.0</RoslynVersion>
+    <RoslynVersion>5.13.0</RoslynVersion>
     <!-- The versions Avalonia itself ships with: one copy of each native library in the app. -->
     <SkiaSharpVersion>3.119.4</SkiaSharpVersion>
     <HarfBuzzSharpVersion>8.3.1.3</HarfBuzzSharpVersion>
-    <SqliteVersion>10.0.9</SqliteVersion>
+    <SqliteVersion>10.0.16</SqliteVersion>
     <!-- The bundle is pinned past the one Microsoft.Data.Sqlite brings, whose native library has a known advisory. -->
-    <SqlitePclVersion>3.0.3</SqlitePclVersion>
+    <SqlitePclVersion>3.0.5</SqlitePclVersion>
     <MvvmToolkitVersion>8.4.2</MvvmToolkitVersion>
     <TimeTestingVersion>10.11.0</TimeTestingVersion>
-    <TestSdkVersion>18.10.1</TestSdkVersion>
+    <TestSdkVersion>18.13.0</TestSdkVersion>
     <XunitVersion>3.2.2</XunitVersion>
     <XunitRunnerVersion>3.1.5</XunitRunnerVersion>
   </PropertyGroup>
