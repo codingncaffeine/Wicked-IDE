@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Wicked.App.Language;
 using Wicked.App.Workbench;
@@ -113,11 +115,18 @@ public sealed class FileMarksTests
             Assert.Equal(texts[0].Foreground, texts[1].Foreground);
             var plain = Row(window, "sub").GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "sub");
             Assert.NotEqual(plain.Foreground, texts[0].Foreground);
+            // An unmarked name has no color of its own: it is drawn like the text around it, whatever the theme makes that.
+            Assert.Equal(TextElement.GetForeground(Row(window, "sub")), plain.Foreground);
+            Assert.NotEqual(Brushes.Black, plain.Foreground);
 
             // The file's tab carries the same letter.
             var tab = OpenByClicks(window, shell, "a.txt");
             Assert.Equal(("M", "modified"), (tab.Badge, tab.Tone));
             Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Name == "TabBadge" && t.IsEffectivelyVisible && t.Text == "M"), 5), "the tab shows no letter");
+            TextBlock Title() => window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "TabTitle" && t.IsEffectivelyVisible && t.Text == "a.txt");
+            IBrush? AroundTheTitle() => TextElement.GetForeground(Title().GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("tab")));
+            Assert.Equal(texts[0].Foreground, Title().Foreground);
+            Assert.NotEqual(AroundTheTitle(), Title().Foreground);
 
             // A problem in a file inside a folder: the folder gets a dot, the file its count, and both the color of an error.
             shell.Language.Problems.SetOwner("build", [new ProblemItem(box.PathOf(Path.Combine("sub", "b.txt")), DiagnosticSeverity.Error, "wrong", "build", null, 0, 0)]);
@@ -131,6 +140,13 @@ public sealed class FileMarksTests
             File.WriteAllText(box.PathOf("a.txt"), "a\n");
             File.Delete(box.PathOf("new.txt"));
             Assert.True(Ui.PumpUntil(() => Shown("a.txt") == "|" && Shown("sub") == "|" && tab.Badge == "", 15), $"a.txt {Shown("a.txt")}, sub {Shown("sub")}, tab {tab.Badge}");
+
+            // The names give their colors back: in the Explorer and on the tab they are drawn like the text around them again.
+            Ui.Pump(0.3);
+            var name = Row(window, "a.txt").GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "a.txt");
+            Assert.Equal(TextElement.GetForeground(Row(window, "a.txt")), name.Foreground);
+            Assert.Equal(AroundTheTitle(), Title().Foreground);
+            Assert.NotEqual(Brushes.Black, Title().Foreground);
             window.Close();
             return 0;
         });

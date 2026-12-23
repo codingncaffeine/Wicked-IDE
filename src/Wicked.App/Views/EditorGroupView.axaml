@@ -22,9 +22,9 @@
                 <Border Classes="tabmark" />
                 <StackPanel Orientation="Horizontal" Spacing="7" Margin="12,0,6,0">
                   <shell:Icon Data="{Binding Title, Converter={x:Static shell:FileIcons.ForName}}" Foreground="{Binding Title, Converter={x:Static shell:FileIcons.Tint}}" Size="14" />
-                  <TextBlock Text="{Binding Title}" Classes.preview="{Binding IsPreview}" VerticalAlignment="Center" Foreground="{Binding Tone, Converter={x:Static wb:MarkToneBrush.Instance}}" />
+                  <TextBlock Name="TabTitle" Text="{Binding Title}" Classes.preview="{Binding IsPreview}" VerticalAlignment="Center" wb:MarkTone.Tone="{Binding Tone}" />
                   <TextBlock Name="TabBadge" Text="{Binding Badge}" IsVisible="{Binding HasBadge}" VerticalAlignment="Center" Margin="-2,0,0,0"
-                             FontSize="{DynamicResource Font.Size.Small}" FontWeight="SemiBold" Foreground="{Binding Tone, Converter={x:Static wb:MarkToneBrush.Instance}}" />
+                             FontSize="{DynamicResource Font.Size.Small}" FontWeight="SemiBold" wb:MarkTone.Tone="{Binding Tone}" />
                   <Panel Width="18" Height="18">
                     <Ellipse Classes="dirty" Width="8" Height="8" IsVisible="{Binding IsDirty}" />
                     <Button Classes="tabclose" Classes.dirty="{Binding IsDirty}" Tag="{Binding}" Click="OnClose" ToolTip.Tip="Close (Ctrl+W)" IsVisible="{Binding !IsPinned}">

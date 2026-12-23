@@ -1,7 +1,6 @@
 using System.Globalization;
 using Avalonia;
-using Avalonia.Data.Converters;
-using Avalonia.Media;
+using Avalonia.Controls;
 using Wicked.Core.Files;
 using Wicked.Core.Git;
 
@@ -149,25 +148,37 @@ public sealed class FileMarks
     }
 }
 
-/// <summary>A mark's tone as the brush its name and badge are drawn in, from the theme; no tone leaves the name as it is.</summary>
-public sealed class MarkToneBrush : IValueConverter
+/// <summary>
+/// A mark's tone on the text that shows it: the name and its badge are drawn in the theme's brush for the tone, and follow
+/// the theme when it changes. A text with no tone keeps the color its place in the window gives it. That second half is
+/// why this is not a binding of Foreground through a converter: a binding with nothing to give does not leave the
+/// property alone, it sets the property's own default, which is black.
+/// </summary>
+public sealed class MarkTone : AvaloniaObject
 {
-    public static readonly MarkToneBrush Instance = new();
+    /// <summary>The tone of the mark this text shows ("modified", "error", "ignored", ...); null or "" for none.</summary>
+    public static readonly AttachedProperty<string?> ToneProperty = AvaloniaProperty.RegisterAttached<MarkTone, TextBlock, string?>("Tone");
 
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    private static readonly AttachedProperty<IDisposable?> BrushProperty = AvaloniaProperty.RegisterAttached<MarkTone, TextBlock, IDisposable?>("Brush");
+
+    static MarkTone() => ToneProperty.Changed.AddClassHandler<TextBlock>((text, change) =>
     {
-        var key = value switch
-        {
-            "error" or "conflict" or "deleted" => "Brush.Danger",
-            "warning" or "modified" => "Brush.Warning",
-            "added" or "untracked" => "Brush.Success",
-            "renamed" => "Brush.Accent",
-            "ignored" => "Brush.Text.Muted",
-            _ => null,
-        };
-        if (key is null) return AvaloniaProperty.UnsetValue;
-        return Application.Current?.TryGetResource(key, Application.Current.ActualThemeVariant, out var brush) == true && brush is IBrush found ? found : AvaloniaProperty.UnsetValue;
-    }
+        text.GetValue(BrushProperty)?.Dispose();
+        text.SetValue(BrushProperty, BrushKey(change.NewValue as string) is { } key ? text.Bind(TextBlock.ForegroundProperty, text.GetResourceObservable(key)) : null);
+    });
 
-    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+    public static string? GetTone(TextBlock text) => text.GetValue(ToneProperty);
+
+    public static void SetTone(TextBlock text, string? value) => text.SetValue(ToneProperty, value);
+
+    /// <summary>The theme's brush for a tone, by its key; null for no tone.</summary>
+    public static string? BrushKey(string? tone) => tone switch
+    {
+        "error" or "conflict" or "deleted" => "Brush.Danger",
+        "warning" or "modified" => "Brush.Warning",
+        "added" or "untracked" => "Brush.Success",
+        "renamed" => "Brush.Accent",
+        "ignored" => "Brush.Text.Muted",
+        _ => null,
+    };
 }
