@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Wicked.App.Assistant;
 using Wicked.App.Chat;
 using Wicked.Core.Chat;
+using Wicked.Core.Search;
 
 namespace Wicked.Tests.Chat;
 
@@ -192,6 +193,49 @@ public sealed class AgentWindowTests
         });
     }
 
+    /// <summary>A search the model asks for, through the tool itself: the files read side by side, one of them open with text that is not saved yet.</summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ASearchTheModelAsksForAnswersEachLineOnceFromTheFilesAndTheEditors()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(Path.Combine(root, "server"));
+        Directory.CreateDirectory(Path.Combine(root, "docker"));
+        File.WriteAllText(Path.Combine(root, "README.md"), $"# Shop\n\n{PortInTheReadme}\n");
+        File.WriteAllText(Path.Combine(root, "server", "app.py"), "import json\n\nDEFAULT_PORT = 8080\n");
+        File.WriteAllText(Path.Combine(root, "docker", "compose.yml"), "services:\n  web:\n    ports:\n      - \"8080:8080\"\n");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = (request, ct) => request.Messages.Any(m => m.Role == ChatRole.Tool)
+            ? FakeEngine.Reply("Done.", 1, TimeSpan.FromMilliseconds(5), ct)
+            : Call("c1", "search_text", """{"query":"8080"}""", ct);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var file = shell.Workbench.OpenAsync(Path.Combine(root, "server", "app.py"));
+            Assert.True(Ui.PumpUntil(() => file.IsCompleted && shell.Workbench.ActiveTab?.Title == "app.py", 5));
+            var document = shell.Workbench.ActiveTab!.Document;
+            document.Apply([new Wicked.Editor.Model.TextChange(document.Text.Length, 0, "FALLBACK = 8080  # until 8080 is free\n")], [Wicked.Editor.Model.Selection.Caret(0)]);
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel, 5), "no model selected");
+            chat.Draft = "Where is the port set?";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming && world.Engine.Requests.Count == 2, 10), "the turn did not finish");
+            Assert.Equal(
+                $"README.md:3: {PortInTheReadme}\n" +
+                "docker/compose.yml:4:       - \"8080:8080\"\n" +
+                "server/app.py:3: DEFAULT_PORT = 8080\n" +
+                "server/app.py:4: FALLBACK = 8080  # until 8080 is free",
+                world.Engine.Requests[1].Messages.Single(m => m.Role == ChatRole.Tool).Content);
+            Assert.Contains(world.Engine.Requests[0].Tools!, t => t.Name == "search_text" && t.Description.Contains("once for each line", StringComparison.Ordinal));
+            window.Close();
+            return 0;
+        });
+    }
+
     [Fact]
     public void TheModelIsToldWhichFilesTheProjectHas()
     {
@@ -232,6 +276,80 @@ public sealed class AgentWindowTests
     [Fact]
     public void ATextFoundTwiceIsShownInBothPlacesWithTheLinesAroundIt() =>
         Assert.Equal("It is in these places:\n\nLine 2:\na\nx\nb\nc\n\nLine 5:\nb\nc\nx\nd", WorkspaceAgentTools.Places("a\nx\nb\nc\nx\nd", "x"));
+
+    private static WorkspaceAgentTools.SearchedFile Searched(string path, string text, string query, int most = 80) =>
+        WorkspaceAgentTools.SearchedFile.Of(path, text, ProjectSearch.Find(text, new ProjectQuery(query).Compile().Regex!), most);
+
+    private const string PortInTheReadme = "Then open http://localhost:8080 in a browser. With Docker, `docker compose -f docker/compose.yml up` publishes the same port, 8080.";
+
+    /// <summary>A model pastes what a search shows into its edits: a line cut in two pieces, listed twice or out of place sends the edit wrong.</summary>
+    [Fact]
+    public void ASearchListsEachLineOnceWholeAndInTheOrderOfTheFile()
+    {
+        var tests = string.Concat(Enumerable.Range(1, 12).Select(i => i is 8 or 11 ? $"        self.assertEqual(address({i}), \"http://127.0.0.1:8080\")\n" : "\n"));
+        // Found in any order, as a search over many files at once finds them; one file has Windows line ends.
+        var report = WorkspaceAgentTools.SearchReport(
+        [
+            Searched("tests/test_app.py", tests, "8080"),
+            Searched("docker/compose.yml", "services:\r\n  web:\r\n    ports:\r\n      - \"8080:8080\"\r\n", "8080"),
+            Searched("README.md", $"# Shop\n\n{PortInTheReadme}\n", "8080"),
+        ]);
+        Assert.Equal(
+            $"README.md:3: {PortInTheReadme}\n" +
+            "docker/compose.yml:4:       - \"8080:8080\"\n" +
+            "tests/test_app.py:8:         self.assertEqual(address(8), \"http://127.0.0.1:8080\")\n" +
+            "tests/test_app.py:11:         self.assertEqual(address(11), \"http://127.0.0.1:8080\")", report);
+        Assert.Equal("No matches.", WorkspaceAgentTools.SearchReport([]));
+    }
+
+    [Fact]
+    public void ASearchSaysWhatItLeftOutAndWhereThatIs()
+    {
+        static string Lines(int count) => string.Concat(Enumerable.Range(1, count).Select(i => $"port {i}\n"));
+
+        // One file among others: its first twenty lines, and how many more it has.
+        var among = WorkspaceAgentTools.SearchReport([Searched("b.txt", "port\n", "port"), Searched("a.txt", Lines(25), "port")]).Split('\n');
+        Assert.Equal(22, among.Length);
+        Assert.Equal(("a.txt:1: port 1", "a.txt:20: port 20"), (among[0], among[19]));
+        Assert.Equal("a.txt: … 5 more lines match in this file (read the file for the rest).", among[20]);
+        Assert.Equal("b.txt:1: port", among[21]);
+        Assert.EndsWith("a.txt: … 1 more line matches in this file (read the file for the rest).\nb.txt:1: port", WorkspaceAgentTools.SearchReport([Searched("b.txt", "port\n", "port"), Searched("a.txt", Lines(21), "port")]), StringComparison.Ordinal);
+
+        // The only file with matches is listed four times as far.
+        var alone = WorkspaceAgentTools.SearchReport([Searched("a.txt", Lines(100), "port")]).Split('\n');
+        Assert.Equal(81, alone.Length);
+        Assert.Equal(("a.txt:80: port 80", "a.txt: … 20 more lines match in this file (read the file for the rest)."), (alone[79], alone[80]));
+
+        // More files than fit: the ones not listed are named, with how many lines they hold.
+        var many = WorkspaceAgentTools.SearchReport(Enumerable.Range(0, 14).Select(i => Searched($"f{i:00}.txt", Lines(i < 4 ? 20 : 2), "port")).Reverse()).Split('\n');
+        Assert.Equal(81, many.Length);
+        Assert.Equal(("f00.txt:1: port 1", "f03.txt:20: port 20"), (many[0], many[79]));
+        Assert.Equal("… 20 more lines match in 10 more files (f04.txt, f05.txt, f06.txt, f07.txt, f08.txt, f09.txt, f10.txt, f11.txt and 2 more). Search again with include set to a folder or a file for the rest.", many[80]);
+        Assert.EndsWith("\nThe search stopped early: there are too many matches. Search for something longer.", WorkspaceAgentTools.SearchReport([Searched("a.txt", "port\n", "port")], stoppedEarly: true), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AVeryLongLineIsCutAroundItsMatchAndMarkedWhereItWasCut()
+    {
+        var before = new string('a', 600);
+        var after = new string('b', 600);
+        var shown = WorkspaceAgentTools.Shown(before + "needle" + after, 600);
+        Assert.Equal("…" + new string('a', 100) + "needle" + new string('b', 194) + "…", shown);
+        Assert.Equal("needle" + new string('b', 294) + "…", WorkspaceAgentTools.Shown("needle" + after, 0));
+        Assert.Equal("…" + new string('a', 294) + "needle", WorkspaceAgentTools.Shown(before + "needle  ", 600));
+        Assert.Equal("\tshort needle", WorkspaceAgentTools.Shown("\tshort needle \r", 7));
+
+        // A character that takes two places is never cut in half, at either end.
+        var strict = new System.Text.UTF8Encoding(false, throwOnInvalidBytes: true);
+        var faces = string.Concat(Enumerable.Repeat("😀", 300));
+        foreach (var line in new[] { "ab" + faces + "needle!", "needle!" + faces, "a" + faces + "needle", "needle" + faces })
+        {
+            var cut = WorkspaceAgentTools.Shown(line, line.IndexOf("needle", StringComparison.Ordinal));
+            Assert.Contains("needle", cut, StringComparison.Ordinal);
+            Assert.InRange(cut.Length, 299, 302);
+            Assert.Equal(cut, strict.GetString(strict.GetBytes(cut)));
+        }
+    }
 
     [Fact]
     public void AnEditsPreviewShowsOnlyTheLinesThatDiffer()

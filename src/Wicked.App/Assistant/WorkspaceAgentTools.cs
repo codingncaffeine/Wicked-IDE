@@ -40,7 +40,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             Schema("""{"type":"object","properties":{"path":{"type":"string"},"start_line":{"type":"integer","description":"1-based, optional"},"end_line":{"type":"integer","description":"1-based, inclusive, optional"}},"required":["path"]}""")),
         new("list_files", "List the project's files (ignored folders left out), under a folder or matching a glob such as **/*.cs.",
             Schema("""{"type":"object","properties":{"path":{"type":"string","description":"a folder, optional"},"glob":{"type":"string","description":"optional"}}}""")),
-        new("search_text", "Search the project's files for text or a regular expression; answers path:line: the line.",
+        new("search_text", "Search the project's files for text or a regular expression; answers path:line: the line, once for each line that matches (… marks where a very long line was cut).",
             Schema("""{"type":"object","properties":{"query":{"type":"string"},"regex":{"type":"boolean"},"include":{"type":"string","description":"globs, optional"}},"required":["query"]}""")),
         new("get_problems", "The compiler and linter problems the language servers report, for one file or all.",
             Schema("""{"type":"object","properties":{"path":{"type":"string","description":"optional"}}}""")),
@@ -269,17 +269,77 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             var text = t.Document.Text;
             return (Func<string>)text.ToString;
         }));
-        var lines = new List<string>();
-        var summary = await ProjectSearch.RunAsync(root, index.Files, new ProjectQuery(query, Regex: regex, Include: include), open, f =>
+        var files = new List<SearchedFile>();
+        var seen = 0;
+        var summary = await ProjectSearch.RunAsync(root, index.Files, new ProjectQuery(query, Regex: regex, Include: include), open, (f, text) =>
         {
-            lock (lines)
-            {
-                foreach (var m in f.Matches.Take(10)) lines.Add($"{Relative(f.Path)}:{m.Line + 1}: {m.Preview.Trim()}");
-            }
+            // A file that turns out to be the only one with matches is listed further down than one among many.
+            var file = SearchedFile.Of(Relative(f.Path), text, f.Matches, Interlocked.Increment(ref seen) == 1 ? SearchLinesInAll : SearchLinesPerFile);
+            lock (files) files.Add(file);
         }, ct);
         if (summary.Error is { } error) throw new AgentToolException(error);
-        lines.Sort(StringComparer.Ordinal);
-        return lines.Count == 0 ? "No matches." : string.Join('\n', lines.Take(80)) + (lines.Count > 80 ? $"\n… {summary.Matches - 80} more matches" : "");
+        return SearchReport(files, summary.Capped);
+    }
+
+    private const int SearchLinesPerFile = 20;
+    private const int SearchLinesInAll = 80;
+    private const int SearchLineWidth = 300;
+
+    /// <summary>A file's part of a search: the first lines of it that hold a match (numbered from 1, as they are shown), and how many of its lines do.</summary>
+    internal sealed record SearchedFile(string Path, IReadOnlyList<(int Number, string Text)> Lines, int Total)
+    {
+        public static SearchedFile Of(string path, string text, IReadOnlyList<TextMatch> matches, int most)
+        {
+            var (lines, total) = ProjectSearch.Lines(text, matches, most);
+            return new SearchedFile(path, lines.ConvertAll(l => (l.Line + 1, Shown(l.Text, l.Column))), total);
+        }
+    }
+
+    /// <summary>
+    /// What a search answers the model: every line once however many matches it holds, whole, the files in the order of
+    /// their paths and each file's lines in the order they stand. A model copies these lines into its edits, so a piece
+    /// cut out of a line, or one line listed twice, sends the edit wrong. Whatever is left out is said, with where it is.
+    /// </summary>
+    internal static string SearchReport(IEnumerable<SearchedFile> found, bool stoppedEarly = false)
+    {
+        var files = found.OrderBy(f => f.Path, StringComparer.Ordinal).ToList();
+        if (files.Count == 0) return "No matches.";
+        static string More(int n) => n == 1 ? "1 more line matches" : $"{n} more lines match";
+        var perFile = files.Count == 1 ? SearchLinesInAll : SearchLinesPerFile;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var sb = new StringBuilder();
+        var (listed, shown) = (0, 0);
+        for (; listed < files.Count && shown < SearchLinesInAll; listed++)
+        {
+            var file = files[listed];
+            var lines = file.Lines.Take(perFile).ToList();
+            foreach (var (number, text) in lines) sb.Append(inv, $"{file.Path}:{number}: {text}\n");
+            shown += lines.Count;
+            if (file.Total > lines.Count) sb.Append(inv, $"{file.Path}: … {More(file.Total - lines.Count)} in this file (read the file for the rest).\n");
+        }
+
+        if (listed < files.Count)
+        {
+            var left = files.Skip(listed).ToList();
+            var names = string.Join(", ", left.Take(8).Select(f => f.Path)) + (left.Count > 8 ? $" and {left.Count - 8} more" : "");
+            sb.Append(inv, $"… {More(left.Sum(f => f.Total))} in {left.Count} more file{(left.Count == 1 ? "" : "s")} ({names}). Search again with include set to a folder or a file for the rest.\n");
+        }
+
+        if (stoppedEarly) sb.Append("The search stopped early: there are too many matches. Search for something longer.\n");
+        return sb.ToString().TrimEnd('\n');
+    }
+
+    /// <summary>A line as a search shows it: all of it, or of a very long one the part around its first match, with … where it was cut.</summary>
+    internal static string Shown(string line, int column)
+    {
+        line = line.TrimEnd();
+        if (line.Length <= SearchLineWidth) return line;
+        var from = Math.Clamp(column - SearchLineWidth / 3, 0, line.Length - SearchLineWidth);
+        var to = from + SearchLineWidth;
+        // Never half of a character that takes two.
+        if (from > 0 && char.IsLowSurrogate(line[from])) from++;
+        if (to < line.Length && char.IsLowSurrogate(line[to])) to--;
+        return (from > 0 ? "…" : "") + line[from..to] + (to < line.Length ? "…" : "");
     }
 
     private Task<string> ProblemsAsync(string path) => Dispatcher.UIThread.InvokeAsync(() =>

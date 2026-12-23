@@ -31,6 +31,9 @@ public sealed record TextMatch(int Line, int Column, int Length, int Offset, str
 /// <summary>A file's matches, in order.</summary>
 public sealed record FileMatches(string Path, IReadOnlyList<TextMatch> Matches);
 
+/// <summary>A line that holds a match: its number (0-based), its text without the line end, and the column its first match begins at.</summary>
+public sealed record MatchedLine(int Line, string Text, int Column);
+
 /// <summary>A search's end: how many files were looked at, whether it stopped at the limit, a query error.</summary>
 public sealed record SearchSummary(int FilesSearched, int Matches, int FilesWithMatches, bool Capped, string? Error);
 
@@ -45,12 +48,21 @@ public static class ProjectSearch
     private const long LargeFile = 20 * 1024 * 1024;
     private const int PreviewWidth = 120;
 
-    public static async Task<SearchSummary> RunAsync(
+    public static Task<SearchSummary> RunAsync(
         string root,
         IReadOnlyList<string> files,
         ProjectQuery query,
         IReadOnlyDictionary<string, Func<string>> openTexts,
         Action<FileMatches> found,
+        CancellationToken ct) => RunAsync(root, files, query, openTexts, (matches, _) => found(matches), ct);
+
+    /// <summary>The same search, with each file's text beside its matches, for a caller that shows whole lines (<see cref="Lines"/>).</summary>
+    public static async Task<SearchSummary> RunAsync(
+        string root,
+        IReadOnlyList<string> files,
+        ProjectQuery query,
+        IReadOnlyDictionary<string, Func<string>> openTexts,
+        Action<FileMatches, string> found,
         CancellationToken ct)
     {
         var (regex, error) = query.Compile();
@@ -77,7 +89,7 @@ public static class ProjectSearch
                 var now = Interlocked.Add(ref total, matches.Count);
                 if (now > MatchCap) Volatile.Write(ref capped, 1);
                 Interlocked.Increment(ref withMatches);
-                found(new FileMatches(path, matches));
+                found(new FileMatches(path, matches), text);
             }).ConfigureAwait(false);
         }
         catch (RegexMatchTimeoutException)
@@ -136,6 +148,31 @@ public static class ProjectSearch
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The lines that hold a file's matches: each line once however many matches it has, in the order they stand, with
+    /// all of its text (a match's own preview is a piece cut to fit a list). At most <paramref name="most"/> lines come
+    /// back; the count is of every line with a match.
+    /// </summary>
+    public static (List<MatchedLine> Lines, int Total) Lines(string text, IReadOnlyList<TextMatch> matches, int most = int.MaxValue)
+    {
+        var lines = new List<MatchedLine>();
+        var total = 0;
+        var last = -1;
+        foreach (var match in matches)
+        {
+            if (match.Line == last) continue;
+            last = match.Line;
+            total++;
+            if (lines.Count >= most) continue;
+            var start = match.Offset - match.Column;
+            var end = text.IndexOf('\n', match.Offset);
+            if (end < 0) end = text.Length;
+            lines.Add(new MatchedLine(match.Line, text[start..end].TrimEnd('\r'), match.Column));
+        }
+
+        return (lines, total);
     }
 
     /// <summary>
