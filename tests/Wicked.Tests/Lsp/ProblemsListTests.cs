@@ -8,8 +8,9 @@ namespace Wicked.Tests.Lsp;
 /// <summary>The Problems list names a problem once, whoever reports it, and does not keep a build's word for a problem the language server has since taken back.</summary>
 public sealed class ProblemsListTests
 {
-    private const string File = "/work/app/src/main.ts";
-    private static readonly string Uri = LspPaths.ToUri(File);
+    // One spelling of the path on every system: the one the address of the file comes back as.
+    private static readonly string Uri = LspPaths.ToUri(Path.Combine(Path.GetTempPath(), "wk-problems", "src", "main.ts"));
+    private static readonly string File = LspPaths.ToPath(Uri)!;
 
     private static Diagnostic Problem(int line, int column, string message, string? source = "ts", object? code = null, DiagnosticSeverity severity = DiagnosticSeverity.Error) =>
         new(new Range(new Position(line, column), new Position(line, column + 3)), message, severity, code is null ? null : JsonSerializer.SerializeToElement(code), source);
