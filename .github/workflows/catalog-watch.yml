@@ -1,0 +1,22 @@
+name: Catalog watch
+
+# Once a week: which model releases on the Hugging Face Hub the catalog does not have yet. The list is written to the
+# run's summary and nothing else happens: a model is added by hand after it has been loaded and tried on a real engine
+# (tools/catalog/draft, then tools/catalog/sign.sh). The run passes whether or not anything is new.
+on:
+  schedule:
+    - cron: "23 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: List what is new
+        run: python3 tools/catalog/watch.py | tee -a "$GITHUB_STEP_SUMMARY"
