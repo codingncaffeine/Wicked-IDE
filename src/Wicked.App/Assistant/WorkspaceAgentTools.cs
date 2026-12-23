@@ -309,8 +309,10 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         newText = newText.Replace("\r\n", "\n", StringComparison.Ordinal);
         if (!whole && oldText.Length > 0 && !text.Contains(oldText, StringComparison.Ordinal) && IndentMatch.Find(text, oldText, newText) is { } near) (oldText, newText) = near;
         var at = text.IndexOf(oldText, StringComparison.Ordinal);
+        // Meant as "add this", with no word on where: "not found" would only get the same call again.
+        if (!whole && string.IsNullOrWhiteSpace(oldText)) throw new AgentToolException($"old_text was empty, so nothing says where in {path} the new text goes. To add lines, send the existing line they go after as old_text, and that same line followed by the new lines as new_text.", NowReads(text));
         // The text as it stands goes back with the refusal: a small model otherwise sends the same wrong guess again and again.
-        if (!whole && (oldText.Length == 0 || at < 0)) throw new AgentToolException($"old_text was not found in {path}. Copy the lines to replace exactly from the file, or use create_file with overwrite set to true to replace all of it.", NowReads(text));
+        if (!whole && at < 0) throw new AgentToolException($"old_text was not found in {path}. Copy the lines to replace exactly from the file, or use create_file with overwrite set to true to replace all of it.", NowReads(text));
         if (!whole && text.IndexOf(oldText, at + 1, StringComparison.Ordinal) >= 0) throw new AgentToolException($"old_text appears more than once in {path}; include more lines around it.");
         // A model sends the lines around a change too: only the ones that differ are counted and shown.
         var (removed, added, preview) = blank ? (0, newText.Count(c => c == '\n') + 1, Preview("", newText).Text) : Preview(oldText, newText);

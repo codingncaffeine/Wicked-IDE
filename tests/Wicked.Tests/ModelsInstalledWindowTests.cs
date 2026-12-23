@@ -131,7 +131,7 @@ public sealed class ModelsInstalledWindowTests
             Assert.True(Ui.PumpUntil(() => row.HasUpdate, 10), shell.Models.UpdateStatus);
             Assert.Equal("1 update available", shell.Models.UpdateStatus);
             Assert.Contains("newer upload", row.UpdateText, StringComparison.Ordinal);
-            Assert.Equal(NoticeKind.Action, shell.Notice?.Kind);
+            Assert.Contains(shell.Notices.All, n => n.Kind == NoticeKind.Action && n.Key.StartsWith("model-update:", StringComparison.Ordinal)); // "Installed" may still be in the footer
             Ui.Pump(0.2);
             ModelsUi.Shot(window, "models-installed-update");
             world.Hub.Repo(ModelWorld.Coder).Sha = "rev1";

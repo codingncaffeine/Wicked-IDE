@@ -296,6 +296,37 @@ public sealed class AgentWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
+    public async Task AnEditWithNoOldTextIsAnsweredWithHowToAddLines()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "hello world\n");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = (request, ct) => request.Messages.Any(m => m.Role == ChatRole.Tool)
+            ? FakeEngine.Reply("Done.", 2, TimeSpan.FromMilliseconds(5), ct)
+            : Call("c1", "edit_file", """{"path":"notes.txt","old_text":"","new_text":"one more line"}""", ct);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel && chat.AgentMode, 5), "no agent");
+            chat.Draft = "Add a line";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming && world.Engine.Requests.Count == 2, 10), "the turn did not finish");
+            var told = world.Engine.Requests[1].Messages.Single(m => m.Role == ChatRole.Tool).Content;
+            Assert.StartsWith("old_text was empty", told, StringComparison.Ordinal);
+            Assert.Contains("hello world", told, StringComparison.Ordinal);
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
     public async Task ACommandSeesTheEditsMadeBeforeItAndUndoAllTakesThemOffTheDiskAgain()
     {
         if (OperatingSystem.IsWindows()) return; // the command is a shell one
