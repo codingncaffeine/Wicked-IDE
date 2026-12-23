@@ -49,8 +49,10 @@ public readonly struct ColorOverrides(int[]? columns, uint[]? colors, int[]? end
     }
 }
 
-public readonly struct LineKey(string text, LineTokens? tokens, ColorTable? colors, uint defaultColor, int tabSize, int fontVersion, ColorOverrides overrides = default, Inlays inlays = default, uint inlayColor = 0, uint ghostColor = 0) : IEquatable<LineKey>
+public readonly struct LineKey(string text, LineTokens? tokens, ColorTable? colors, uint defaultColor, int tabSize, int fontVersion, ColorOverrides overrides = default, Inlays inlays = default, uint inlayColor = 0, uint ghostColor = 0, uint actionColor = 0) : IEquatable<LineKey>
 {
+    public uint ActionColor { get; } = actionColor;
+
     public ColorOverrides Overrides { get; } = overrides;
 
     public Inlays Inlays { get; } = inlays;
@@ -74,7 +76,7 @@ public readonly struct LineKey(string text, LineTokens? tokens, ColorTable? colo
     public bool Equals(LineKey other) =>
         ReferenceEquals(Tokens, other.Tokens) && ReferenceEquals(Colors, other.Colors) && DefaultColor == other.DefaultColor
         && TabSize == other.TabSize && FontVersion == other.FontVersion && Overrides.Equals(other.Overrides) && Inlays.Equals(other.Inlays)
-        && InlayColor == other.InlayColor && GhostColor == other.GhostColor && string.Equals(Text, other.Text, StringComparison.Ordinal);
+        && InlayColor == other.InlayColor && GhostColor == other.GhostColor && ActionColor == other.ActionColor && string.Equals(Text, other.Text, StringComparison.Ordinal);
 
     public override bool Equals(object? obj) => obj is LineKey other && Equals(other);
 
@@ -192,7 +194,7 @@ public sealed class LayoutService : IDisposable
                 if (_cache.ContainsKey(key) || key.FontVersion != shaperFonts.Version) continue;
                 try
                 {
-                    var line = shaper.Shape(key.Text, key.Tokens, key.Colors, key.DefaultColor, key.TabSize, key.Overrides, key.Inlays, key.InlayColor, key.GhostColor);
+                    var line = shaper.Shape(key.Text, key.Tokens, key.Colors, key.DefaultColor, key.TabSize, key.Overrides, key.Inlays, key.InlayColor, key.GhostColor, key.ActionColor);
                     line.LastUsed = Interlocked.Increment(ref _clock);
                     if (_cache.TryAdd(key, line)) shaped++;
                     else line.Dispose();

@@ -341,6 +341,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             .. EditorActionCommands(),
             .. ViewCommands(),
             .. FileCommands(),
+            .. ConflictCommands(),
             .. RemoteCommands(),
             .. PreviewCommands(),
             .. LayoutCommands(),

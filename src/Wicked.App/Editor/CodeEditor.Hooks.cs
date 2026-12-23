@@ -104,6 +104,31 @@ public sealed partial class CodeEditor
     public int TopLine => _view.FirstVisibleLine;
 
     /// <summary>
+    /// Asked about a label drawn in a line that is not the document's text (its line and its words): whether it is something
+    /// to click. One that is shows a hand under the pointer, and a click on it goes to <see cref="InlayClicked"/> instead
+    /// of moving the caret.
+    /// </summary>
+    public Func<int, string, bool>? InlayIsAction { get; set; }
+
+    /// <summary>A label that <see cref="InlayIsAction"/> said yes to was clicked.</summary>
+    public event Action<int, string>? InlayClicked;
+
+    private (int Line, string Text)? ActionInlayAt(float x, float y) =>
+        InlayIsAction is { } isAction && _view.InlayAt(x, y) is { } inlay && isAction(inlay.Line, inlay.Text) ? inlay : null;
+
+    /// <summary>Where a label drawn in a line is, in the editor's own coordinates (its middle), for a click in a test; null when it is not in sight.</summary>
+    public Point? InlayCenter(int line, string text)
+    {
+        var y = _view.LineTop(line) + _view.LineHeight / 2;
+        for (var x = (float)_view.GutterWidth; x < Bounds.Width; x += 3)
+        {
+            if (_view.InlayAt(x, y) is { } found && found.Line == line && found.Text == text) return new Point(x + 2, y);
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// What the highlighting takes the character at <paramref name="offset"/> for, as TextMate types its tokens: 0 code,
     /// 1 a comment, 2 a string, 3 a regular expression. 0 where the line has no highlighting (yet).
     /// </summary>

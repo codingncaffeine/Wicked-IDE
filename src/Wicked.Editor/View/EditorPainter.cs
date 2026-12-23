@@ -76,7 +76,7 @@ public static class EditorPainter
             {
                 foreach (var inlay in shaped.Inlays)
                 {
-                    if (inlay.Style == InlineStyle.Hint) FillRound(canvas, paint, new SKRect(x + inlay.Left + 1, line.Y + 2, x + inlay.Right - 1, line.Y + lineHeight - 2), theme.InlayBackground, 4);
+                    if (inlay.Style is InlineStyle.Hint or InlineStyle.Action) FillRound(canvas, paint, new SKRect(x + inlay.Left + 1, line.Y + 2, x + inlay.Right - 1, line.Y + lineHeight - 2), theme.InlayBackground, 4);
                 }
 
                 foreach (var run in shaped.Runs)

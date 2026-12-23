@@ -93,6 +93,9 @@ public enum InlineStyle
 
     /// <summary>Faded text in the code's own font: a suggestion that Tab accepts.</summary>
     Ghost,
+
+    /// <summary>A label that does something when clicked (a merge conflict's Accept): on a hint's pill, in the color of a link.</summary>
+    Action,
 }
 
 /// <summary>[Start, End) of the text, marked with a style. An empty range marks the character after it, for sight.</summary>

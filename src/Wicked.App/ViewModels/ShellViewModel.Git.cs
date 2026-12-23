@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using Wicked.App.Git;
+using Wicked.App.Shell;
 using Wicked.App.Workbench;
 using Wicked.Core.Git;
 using Wicked.Editor.Features;
@@ -38,6 +39,18 @@ public sealed partial class ShellViewModel
             }
         };
         Workbench.TabOpened += TrackChanges;
+        Workbench.TabOpened += tab =>
+        {
+            // A file's editor marks the merge conflicts in it and takes the choices made for them.
+            if (tab.ViewFactory is not null) return;
+            void Attach(Wicked.App.Editor.CodeEditor editor) => _conflictMarks.Add(editor, new ConflictMarks(editor, (title, path, current, incoming) =>
+                Workbench.OpenView(title, () => new DiffEditorView(title, path, () => Task.FromResult(current), () => Task.FromResult(incoming), null, Settings))));
+            if (tab.Editor is { } made && !_conflictMarks.TryGetValue(made, out _)) Attach(made);
+            tab.EditorCreated += editor =>
+            {
+                if (!_conflictMarks.TryGetValue(editor, out _)) Attach(editor);
+            };
+        };
         Workbench.TabClosed += tab =>
         {
             if (!_trackers.TryGetValue(tab.Document, out var entry)) return;
@@ -50,6 +63,37 @@ public sealed partial class ShellViewModel
             _trackers.Remove(tab.Document);
             entry.Tracker.Dispose();
         };
+    }
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Wicked.App.Editor.CodeEditor, ConflictMarks> _conflictMarks = [];
+
+    /// <summary>The merge conflicts of an editor (tests and the commands reach them here).</summary>
+    public ConflictMarks? ConflictsOf(Wicked.App.Editor.CodeEditor editor) => _conflictMarks.TryGetValue(editor, out var marks) ? marks : null;
+
+    /// <summary>The merge-conflict commands, for the conflict at the caret or every conflict of the active file (VS Code's ids and names).</summary>
+    private IReadOnlyList<WorkbenchCommand> ConflictCommands()
+    {
+        Task Run(Func<ConflictMarks, bool> act, string nothing)
+        {
+            var done = Workbench.ActiveTab?.Editor is { } editor && ConflictsOf(editor) is { } marks && act(marks);
+            if (!done) Notices.Post(new Wicked.Core.Notice("merge-conflict", nothing, Wicked.Core.NoticeKind.Info));
+            return Task.CompletedTask;
+        }
+
+        const string None = "This file has no merge conflicts";
+        const string NotHere = "The cursor is not in a merge conflict";
+        return
+        [
+            new("merge-conflict.accept.current", "Merge Conflict", "Accept Current", null, () => Run(m => m.Accept(null, ConflictChoice.Current), NotHere)),
+            new("merge-conflict.accept.incoming", "Merge Conflict", "Accept Incoming", null, () => Run(m => m.Accept(null, ConflictChoice.Incoming), NotHere)),
+            new("merge-conflict.accept.both", "Merge Conflict", "Accept Both", null, () => Run(m => m.Accept(null, ConflictChoice.Both), NotHere)),
+            new("merge-conflict.accept.all-current", "Merge Conflict", "Accept All Current", null, () => Run(m => m.AcceptAll(ConflictChoice.Current) > 0, None)),
+            new("merge-conflict.accept.all-incoming", "Merge Conflict", "Accept All Incoming", null, () => Run(m => m.AcceptAll(ConflictChoice.Incoming) > 0, None)),
+            new("merge-conflict.accept.all-both", "Merge Conflict", "Accept All Both", null, () => Run(m => m.AcceptAll(ConflictChoice.Both) > 0, None)),
+            new("merge-conflict.next", "Merge Conflict", "Next Conflict", null, () => Run(m => m.Go(1), None)),
+            new("merge-conflict.previous", "Merge Conflict", "Previous Conflict", null, () => Run(m => m.Go(-1), None)),
+            new("merge-conflict.compare", "Merge Conflict", "Compare Current Conflict", null, () => Run(m => m.CompareAt(null), NotHere)),
+        ];
     }
 
     /// <summary>A diff the Source Control panel asked for, opened as a side-by-side tab.</summary>

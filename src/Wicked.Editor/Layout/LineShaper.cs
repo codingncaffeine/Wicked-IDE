@@ -30,7 +30,7 @@ internal sealed class LineShaper : IDisposable
     }
 
     public ShapedLine Shape(string text, LineTokens? tokens, ColorTable? colors, uint defaultColor, int tabSize, ColorOverrides overrides = default,
-        Inlays inlays = default, uint inlayColor = 0, uint ghostColor = 0)
+        Inlays inlays = default, uint inlayColor = 0, uint ghostColor = 0, uint actionColor = 0)
     {
         var caretX = new float[text.Length + 1];
         var builders = new Dictionary<uint, SKTextBlobBuilder>();
@@ -56,7 +56,9 @@ internal sealed class LineShaper : IDisposable
                 if (!ghost) x += 3;
                 var label = inlay.Text.Replace('\t', ' ').Replace('\n', ' ');
                 var scratch = new float[label.Length + 1];
-                var color = ghost ? (ghostColor == 0 ? defaultColor : ghostColor) : (inlayColor == 0 ? defaultColor : inlayColor);
+                var color = ghost ? (ghostColor == 0 ? defaultColor : ghostColor)
+                    : inlay.Style == Wicked.Editor.Features.InlineStyle.Action && actionColor != 0 ? actionColor
+                    : inlayColor == 0 ? defaultColor : inlayColor;
                 var at = 0;
                 while (at < label.Length)
                 {

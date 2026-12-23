@@ -775,6 +775,13 @@ public sealed partial class CodeEditor : Control
         if (!point.Properties.IsLeftButtonPressed) return;
         Focus();
         var (x, y) = ((float)point.Position.X, (float)point.Position.Y);
+        if (x >= _view.GutterWidth && ActionInlayAt(x, y) is { } action)
+        {
+            // A label that acts (a conflict's Accept): the click is its, not a caret move.
+            InlayClicked?.Invoke(action.Line, action.Text);
+            e.Handled = true;
+            return;
+        }
 
         var stickyRow = (int)(y / _view.LineHeight);
         if (stickyRow < _view.StickyLinesShown.Count && (!_view.ShowMinimap || x < _view.MinimapLeft) && !_view.VerticalThumb.Contains(x, y))
@@ -896,7 +903,8 @@ public sealed partial class CodeEditor : Control
         var overThumb = _view.VerticalThumb.Contains(x, y) || _view.HorizontalThumb.Contains(x, y);
         if (_drag == Drag.None)
         {
-            Cursor = new Cursor(x < _view.GutterWidth || x >= (_view.ShowMinimap ? _view.MinimapLeft : Bounds.Width - 12) ? StandardCursorType.Arrow : StandardCursorType.Ibeam);
+            Cursor = new Cursor(x < _view.GutterWidth || x >= (_view.ShowMinimap ? _view.MinimapLeft : Bounds.Width - 12) ? StandardCursorType.Arrow
+                : ActionInlayAt(x, y) is not null ? StandardCursorType.Hand : StandardCursorType.Ibeam);
             var overGutter = x < _view.GutterWidth;
             if (overGutter != _view.GutterHover)
             {

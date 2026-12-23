@@ -604,6 +604,29 @@ public sealed class TextView
     /// <summary>The text offset under a point in the view (clamped into the text).</summary>
     public int OffsetAt(float x, float y) => PositionAt(x, y).Offset;
 
+    /// <summary>
+    /// The piece of text under a point that is drawn in a line without being the document's (an inlay: a hint, a label that
+    /// acts when clicked): its line and its words, or null. Only on a line's first row, where such labels are put.
+    /// </summary>
+    public (int Line, string Text)? InlayAt(float x, float y)
+    {
+        if (x < TextLeft) return null;
+        var row = (int)MathF.Floor((y + ScrollY) / LineHeight);
+        if (row < 0 || row >= VisualLineCount) return null;
+        var line = DocumentOf(row);
+        if (VisualOf(line) != row || !TryShaped(line, out var shaped) || shaped.Inlays.Count == 0) return null;
+        var inLine = x - TextLeft + ScrollX;
+        for (var i = 0; i < shaped.Inlays.Count; i++)
+        {
+            if (inLine < shaped.Inlays[i].Left || inLine >= shaped.Inlays[i].Right) continue;
+            // The shaped line keeps where each piece is; its words are the decoration's, found again in the same order.
+            var inlays = LineInlays(line, Document.Text.Line(line));
+            return i < inlays.Count ? (line, inlays[i].Text) : null;
+        }
+
+        return null;
+    }
+
     /// <summary>The text offset under a point and its affinity: past the end of a row that wraps, the break held to that row.</summary>
     public (int Offset, bool Upstream) PositionAt(float x, float y)
     {
@@ -1270,7 +1293,7 @@ public sealed class TextView
     {
         var text = LineText(line);
         return new(text, Syntax?[line], Syntax?.Colors, EffectiveTheme.Foreground, Options.TabSize, Fonts.Version, LineOverrides(line, text),
-            LineInlays(line, text), EffectiveTheme.InlayForeground, EffectiveTheme.GhostText);
+            LineInlays(line, text), EffectiveTheme.InlayForeground, EffectiveTheme.GhostText, EffectiveTheme.Link);
     }
 
     private bool TryShaped(int line, out ShapedLine shaped)
