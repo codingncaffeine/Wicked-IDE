@@ -18,7 +18,8 @@ public sealed partial class ShellViewModel
         new("_File", () =>
         [
             C("workbench.action.files.newUntitledFile"), C("wicked.newProject"), C("workbench.action.newWindow"), Line,
-            C("workbench.action.files.openFile"), C("workbench.action.files.openFolder"), new SubMenu("Open Recent", RecentEntries), Line,
+            C("workbench.action.files.openFile"), C("workbench.action.files.openFolder"), C("wicked.remote.openSsh"), C("wicked.remote.openContainer"),
+            new SubMenu("Open Recent", RecentEntries), Line,
             C("workbench.action.files.save"), C("workbench.action.files.saveAs"), C("workbench.action.files.saveAll"), Line,
             C("workbench.action.toggleAutoSave", "Auto Save", () => Settings.AutoSave != "off"),
             new SubMenu("Preferences", () =>

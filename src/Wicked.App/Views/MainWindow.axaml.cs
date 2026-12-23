@@ -482,6 +482,7 @@ public partial class MainWindow : Window, IWorkbenchDialogs, Wicked.App.Editor.I
         if (_shell.Settings.HotExit != "off") await _shell.HotExit.FlushAsync();
         else if (!await _shell.Workbench.ConfirmCloseAllAsync()) return;
         await _shell.SaveSessionAsync();
+        await _shell.LeaveRemoteAsync();
         _closingConfirmed = true;
         Close();
     }

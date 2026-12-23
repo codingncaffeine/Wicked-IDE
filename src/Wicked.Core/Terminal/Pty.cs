@@ -46,6 +46,14 @@ public static class Pty
 {
     public static IPty Start(PtyOptions options, PtyDataHandler onData)
     {
+        if (Remote.RemoteFolders.For(options.WorkingDirectory) is { } remote)
+        {
+            var (file, args, directory, ended) = remote.Terminal(options.WorkingDirectory, options.Environment);
+            var environment = options.Environment.ToDictionary(e => e.Key, e => (string?)e.Value);
+            remote.Prepare(environment);
+            return new Remote.RemotePty(Start(options with { FileName = file, Arguments = args, WorkingDirectory = directory, Environment = environment.Where(e => e.Value is not null).ToDictionary(e => e.Key, e => e.Value!) }, onData), ended);
+        }
+
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return WindowsPty.Start(options, onData);
         return UnixPty.Start(options, onData);
     }

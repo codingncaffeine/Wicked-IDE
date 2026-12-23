@@ -124,7 +124,7 @@ public sealed partial class TestingViewModel : ObservableObject, IDisposable
     /// <summary>A different folder was opened: its tests, not the old folder's.</summary>
     public void FolderChanged()
     {
-        Service.WorkspaceFolder = _shell.Workbench.Root;
+        Service.WorkspaceFolder = _shell.IsRemote ? null : _shell.Workbench.Root;
         if (_started) _ = RefreshAsync();
         else ScheduleRefresh();
     }
@@ -135,7 +135,7 @@ public sealed partial class TestingViewModel : ObservableObject, IDisposable
     private async Task RefreshAsync()
     {
         _started = true;
-        Service.WorkspaceFolder = _shell.Workbench.Root;
+        Service.WorkspaceFolder = _shell.IsRemote ? null : _shell.Workbench.Root;
         if (Service.WorkspaceFolder is null)
         {
             ScheduleRefresh();
@@ -280,7 +280,8 @@ public sealed partial class TestingViewModel : ObservableObject, IDisposable
         {
             Rows.Reset(items);
             IsEmpty = items.Count == 0;
-            EmptyText = root is null ? "Open a folder to find its tests."
+            EmptyText = _shell.IsRemote ? "Tests of a folder on another machine or in a container are not listed here yet. Run them in the terminal."
+                : root is null ? "Open a folder to find its tests."
                 : IsBusy && !hasProjects ? "Looking for tests…"
                 : filter.Trim().Length > 0 && hasProjects ? "No test matches the filter."
                 : "No tests were found. Supported: dotnet (xunit, NUnit, MSTest), cargo, go, pytest, jest and vitest.";

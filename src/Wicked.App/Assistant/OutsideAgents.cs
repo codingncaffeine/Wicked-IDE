@@ -34,6 +34,8 @@ public sealed class OutsideAgents(ShellViewModel shell) : IAsyncDisposable
 
     public Task<IReadOnlyList<AcpAgent>> FindAsync()
     {
+        // Such an agent runs its own commands, and it would run them on this PC, in the copy.
+        if (Wicked.Core.Remote.RemoteFolders.For(Folder) is not null) return Task.FromResult<IReadOnlyList<AcpAgent>>([]);
         JsonElement? own = shell.Settings.Other?.TryGetValue(AgentFinder.Setting, out var value) == true ? value : null;
         return Task.Run(() => AgentFinder.Find(SearchPath ?? PathWithUsual(), own));
     }
@@ -85,6 +87,7 @@ public sealed class OutsideAgents(ShellViewModel shell) : IAsyncDisposable
     /// </summary>
     public async Task<string> AskAsync(AcpAgent agent, Guid conversation, int heard, string earlier, string question, IAgentSteps steps, Action<string> said, Action<string> thought, Action<long, long> context, CancellationToken ct)
     {
+        if (Wicked.Core.Remote.RemoteFolders.For(Folder) is { } remote) throw new AcpException($"{agent.Name} runs on this PC and cannot work in a folder on {remote.Place.Target}. Pick a local model instead.");
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {

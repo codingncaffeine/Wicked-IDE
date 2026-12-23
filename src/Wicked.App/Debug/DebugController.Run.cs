@@ -62,6 +62,12 @@ public sealed partial class DebugController
 
     private async Task LaunchAsync(string root, LaunchFile file, string name, bool noDebug)
     {
+        if (Wicked.Core.Remote.RemoteFolders.For(root) is { } remote)
+        {
+            _notices.Post(new Notice("debug:start", $"The debugger does not work on {remote.Place.Target} yet. Run the program in the terminal instead.", NoticeKind.Warning));
+            return;
+        }
+
         var context = BuildContext(root, file);
         if (Manager.Sessions.Count == 0) Console.Clear();
         try

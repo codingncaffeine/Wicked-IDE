@@ -126,6 +126,7 @@ public sealed partial class ShellViewModel
     private async Task CloseFolderAsync()
     {
         if (Workbench.Root is null || !await Workbench.CloseFolderAsync()) return;
+        await LeaveRemoteAsync();
         _session = _session with { LastFolder = null };
         await SaveSessionAsync();
     }

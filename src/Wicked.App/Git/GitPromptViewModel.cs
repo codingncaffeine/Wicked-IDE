@@ -19,7 +19,7 @@ public sealed partial class GitPromptViewModel : ObservableObject
         _done = done;
         Prompt = request.Prompt.TrimEnd().TrimEnd(':').Trim();
         IsSecret = request.IsSecret;
-        Title = request.IsSecret ? "Git needs a secret" : "Git asks";
+        Title = request.IsSecret ? "A password is needed" : "Git or SSH asks";
     }
 
     public string Title { get; }

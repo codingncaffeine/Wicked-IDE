@@ -51,6 +51,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         SourceControl = new Git.SourceControlViewModel(this, paths, Notices, _post);
         Workbench.ActiveEditorChanged += OnActiveEditorChanged;
         Workbench.FolderOpened += folder => _ = RememberFolderAsync(folder);
+        WireRemote();
         Workbench.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(Workbench.Root)) return;
@@ -311,6 +312,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             .. EditorActionCommands(),
             .. ViewCommands(),
             .. FileCommands(),
+            .. RemoteCommands(),
             .. PreviewCommands(),
             .. LayoutCommands(),
             .. GridCommands(),
@@ -900,6 +902,11 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         if (Debugger.TryNavigate(route)) return true;
+        if (route.StartsWith(ConflictRoute, StringComparison.Ordinal))
+        {
+            OfferConflict(route[ConflictRoute.Length..]);
+            return true;
+        }
 
         if (route.StartsWith("lsp/install/", StringComparison.Ordinal))
         {

@@ -25,6 +25,8 @@ From the [releases page](https://github.com/codingncaffeine/Wicked-IDE/releases/
 - **An assistant that uses your models.** Completions as you type, chat with your project as context, and an agent
   that plans first if you want, asks before it changes anything, and can undo a whole reply. Saved prompts, skills and
   command rules are plain files: see [docs/assistant.md](docs/assistant.md).
+- **Folders on other machines.** Open a folder over SSH or in a container. The terminal, language servers, Git and the
+  assistant's commands run there: see [docs/remote.md](docs/remote.md).
 - **A local API.** Other tools (VS Code extensions, scripts) can use the models Wicked manages.
 - **Yours to restyle.** Built-in themes, VS Code themes, grammars and snippets installed from Open VSX, and for those
   who want it, themes and styles written as code.

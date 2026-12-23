@@ -72,6 +72,9 @@ public sealed class JsonRpcConnection : IAsyncDisposable
     /// <summary>Notifications whose method has no handler (for a log).</summary>
     public event EventHandler<string>? Unhandled;
 
+    /// <summary>Rewrites a message's params or result on its way out and a whole message on its way in, for a server that runs elsewhere.</summary>
+    public (Func<JsonElement, JsonElement> Out, Func<JsonElement, JsonElement> In)? Rewrite { get; set; }
+
     public bool IsClosed => Volatile.Read(ref _closed) != 0;
 
     public void OnNotification(string method, Action<JsonElement> handler) => _notifications[method] = handler;
@@ -151,11 +154,11 @@ public sealed class JsonRpcConnection : IAsyncDisposable
         if (!_outgoing.Writer.TryWrite(frame) && !IsClosed) throw new JsonRpcException(JsonRpcErrors.ConnectionClosed, "The connection is closed");
     }
 
-    private static void WriteParams(Utf8JsonWriter w, JsonElement? parameters)
+    private void WriteParams(Utf8JsonWriter w, JsonElement? parameters)
     {
         if (parameters is not { ValueKind: not JsonValueKind.Undefined } p) return;
         w.WritePropertyName("params");
-        p.WriteTo(w);
+        (Rewrite?.Out(p) ?? p).WriteTo(w);
     }
 
     /// <summary>A whole frame: the header, then <c>{"jsonrpc":"2.0", …}</c> with the members <paramref name="body"/> writes.</summary>
@@ -215,7 +218,7 @@ public sealed class JsonRpcConnection : IAsyncDisposable
                 try
                 {
                     using var doc = JsonDocument.Parse(body);
-                    message = doc.RootElement.Clone();
+                    message = Rewrite is { } rewrite && body.AsSpan().IndexOf("file:"u8) >= 0 ? rewrite.In(doc.RootElement) : doc.RootElement.Clone();
                 }
                 catch (JsonException)
                 {
@@ -294,7 +297,7 @@ public sealed class JsonRpcConnection : IAsyncDisposable
                 WriteId(w, id);
                 w.WritePropertyName("result");
                 if (result.ValueKind == JsonValueKind.Undefined) w.WriteNullValue();
-                else result.WriteTo(w);
+                else (Rewrite?.Out(result) ?? result).WriteTo(w);
             });
         }
         catch (Exception ex)

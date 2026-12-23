@@ -94,6 +94,8 @@ public sealed class LanguageClient : IAsyncDisposable
             foreach (var (k, v) in command.Environment) info.Environment[k] = v;
         }
 
+        await Remote.RemoteFolders.SettleAsync(root, ct).ConfigureAwait(false);
+        var remote = Remote.RemoteFolders.Redirect(info);
         var log = new RotatingLog(logPath);
         var process = await Task.Run(() => Process.Start(info) ?? throw new IOException($"{command.Executable} did not start"), ct).ConfigureAwait(false);
         process.ErrorDataReceived += (_, e) =>
@@ -103,6 +105,7 @@ public sealed class LanguageClient : IAsyncDisposable
         process.BeginErrorReadLine();
 
         var rpc = new JsonRpcConnection(process.StandardOutput.BaseStream, process.StandardInput.BaseStream);
+        if (remote is not null) rpc.Rewrite = (m => Remote.RemoteFolders.Map(m, a => Remote.RemoteFolders.AddressThere(remote, a)), m => Remote.RemoteFolders.Map(m, a => Remote.RemoteFolders.AddressHere(remote, a)));
         var client = new LanguageClient(process, rpc, log, command, [new WorkspaceFolder(LspPaths.ToUri(root), Path.GetFileName(Path.TrimEndingDirectorySeparator(root)))]);
         process.EnableRaisingEvents = true;
         process.Exited += (_, _) => client.Exited?.Invoke(client, SafeExitCode(process));
@@ -179,12 +182,14 @@ public sealed class LanguageClient : IAsyncDisposable
 
     private async Task InitializeAsync(string root, CancellationToken ct)
     {
+        // A server ends itself when this process is gone, and on another machine it never sees it.
+        var remote = Remote.RemoteFolders.For(root);
         var parameters = $$"""
             {
-              "processId": {{Environment.ProcessId}},
+              "processId": {{(remote is null ? Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null")}},
               "clientInfo": { "name": "Wicked IDE", "version": "{{BuildInfo.Version}}" },
               "locale": "en",
-              "rootPath": {{JsonSerializer.Serialize(root, LspJson.Default.String)}},
+              "rootPath": {{JsonSerializer.Serialize(remote?.Place.Root ?? root, LspJson.Default.String)}},
               "rootUri": {{JsonSerializer.Serialize(LspPaths.ToUri(root), LspJson.Default.String)}},
               "workspaceFolders": {{JsonSerializer.Serialize(_folders, LspJson.Default.ListWorkspaceFolder)}},
               "initializationOptions": {{_command.InitializationOptions?.GetRawText() ?? "null"}},

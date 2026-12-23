@@ -56,6 +56,8 @@ public sealed partial class ShellViewModel
     private void OfferServerInstall(string serverId)
     {
         if (Wicked.Core.Lsp.LanguageServerCatalog.ById(serverId) is not { } spec) return;
+        // Wicked installs on this PC, which does nothing for a folder that is somewhere else.
+        if (IsRemote) return;
         if (Wicked.Core.Lsp.LanguageServerInstaller.MissingTool(spec) is { } missing)
         {
             Notices.Post(new Wicked.Core.Notice($"lsp:install:{spec.Id}", missing, Wicked.Core.NoticeKind.Warning));

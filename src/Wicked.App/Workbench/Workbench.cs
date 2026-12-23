@@ -236,9 +236,13 @@ public sealed partial class Workbench : ObservableObject, IDisposable
 
     // ── Folders ──────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>Asked before a folder opens; false leaves the window as it is.</summary>
+    public Func<string, Task<bool>>? BeforeOpenFolder { get; set; }
+
     public async Task OpenFolderAsync(string folder)
     {
         folder = Path.GetFullPath(folder);
+        if (BeforeOpenFolder is { } before && !await before(folder)) return;
         if (!Directory.Exists(folder)) return;
         Root = folder;
         var node = new ExplorerNode(Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar)), folder, true, null);
@@ -402,6 +406,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         LoadedText loaded;
         try
         {
+            if (Wicked.Core.Remote.RemoteFolders.For(path) is { } remote) await Task.Run(() => remote.FetchAsync(path));
             loaded = await TextFile.ReadAsync(path, false, CancellationToken.None);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

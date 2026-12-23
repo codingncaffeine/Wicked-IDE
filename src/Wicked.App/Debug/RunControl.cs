@@ -186,7 +186,8 @@ public sealed partial class RunControl : ObservableObject
         if (await FileToRunAsync() is not { Path: { } path } tab) return;
         var root = _shell.Workbench.Root;
         var language = tab.Language?.Id;
-        var plan = await Task.Run(() => FileRunner.Plan(path, language, root, OperatingSystem.IsWindows()));
+        var remote = Wicked.Core.Remote.RemoteFolders.For(root);
+        var plan = await Task.Run(() => FileRunner.Plan(path, language, root, OperatingSystem.IsWindows() && remote is null));
         if (plan is null)
         {
             _shell.Notices.Post(new Notice("run:file", $"Wicked cannot run {Path.GetFileName(path)} on its own: a launch.json or a task can (Run > Add Configuration)", NoticeKind.Info));
@@ -194,7 +195,7 @@ public sealed partial class RunControl : ObservableObject
         }
 
         _shell.BottomPanel.Show(PanelIds.Terminal);
-        var terminal = await _shell.Terminal.RunInNamedTerminal(RunTerminalName, shell => FileRunner.Format(plan, shell), root ?? Path.GetDirectoryName(path));
+        var terminal = await _shell.Terminal.RunInNamedTerminal(RunTerminalName, shell => remote?.Translate(FileRunner.Format(plan, Wicked.Core.Terminal.ShellKind.Bash)) ?? FileRunner.Format(plan, shell), root ?? Path.GetDirectoryName(path));
         if (terminal != _runTerminal)
         {
             if (_runTerminal is not null) _runTerminal.PropertyChanged -= OnRunTerminalChanged;

@@ -162,6 +162,13 @@ public sealed partial class SourceControlViewModel : ObservableObject, IDisposab
         return _environment = new GitEnvironment { Executable = _baseEnvironment.Executable, Timeout = _baseEnvironment.Timeout, Log = _baseEnvironment.Log, Variables = variables };
     }
 
+    /// <summary>What points ssh at this window's password dialog, for connections other than git's.</summary>
+    public IReadOnlyDictionary<string, string?> PasswordPrompts()
+    {
+        ComposeEnvironment();
+        return _relay?.Variables ?? new Dictionary<string, string?>();
+    }
+
     /// <summary>Finds the repositories of a folder on a worker and shows the first one's changes.</summary>
     public async Task OpenFolderAsync(string folder)
     {

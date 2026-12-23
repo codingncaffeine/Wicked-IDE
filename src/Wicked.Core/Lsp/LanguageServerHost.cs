@@ -55,6 +55,13 @@ public sealed class ServerLocator(string serversFolder, Func<string, string?>? e
         return null;
     }
 
+    /// <summary>The command in a remote folder: the user's own, or the first of the server's programs found there.</summary>
+    public LanguageServerCommand? FindThere(LanguageServerSpec spec, Remote.RemoteFolder folder)
+    {
+        if (userCommands is not null && userCommands.TryGetValue(spec.Id, out var own) && own.Count > 0) return new LanguageServerCommand(own[0], [.. own.Skip(1)]);
+        return spec.Programs.FirstOrDefault(folder.Programs.Contains) is { } program ? new LanguageServerCommand(program, spec.Arguments) : null;
+    }
+
     /// <summary>A server Wicked installed: its folder's <c>bin/&lt;name&gt;</c> (a launcher the installer wrote) or the program itself.</summary>
     private string? Installed(string id, string name)
     {
@@ -159,7 +166,7 @@ public sealed class LanguageServerHost : IAsyncDisposable
         {
             if (Disabled.Contains(spec.Id)) continue;
             first ??= spec;
-            if (_locator.Find(spec) is { } command) return (spec, command);
+            if ((Remote.RemoteFolders.For(Root) is { } remote ? _locator.FindThere(spec, remote) : _locator.Find(spec)) is { } command) return (spec, command);
         }
 
         return first is null ? null : (first, null);
@@ -171,7 +178,8 @@ public sealed class LanguageServerHost : IAsyncDisposable
         if (Volatile.Read(ref _disposed) != 0 || Pick(languageId) is not { } pick) return null;
         if (pick.Command is null)
         {
-            SetStatus(new ServerStatus(pick.Spec.Id, pick.Spec.Name, ServerState.Missing, MissingHint(pick.Spec)));
+            SetStatus(new ServerStatus(pick.Spec.Id, pick.Spec.Name, ServerState.Missing,
+                Remote.RemoteFolders.For(Root) is { } remote ? $"{pick.Spec.Name} was not found on {remote.Place.Target}. Install it there, then open the folder again." : MissingHint(pick.Spec)));
             return null;
         }
 

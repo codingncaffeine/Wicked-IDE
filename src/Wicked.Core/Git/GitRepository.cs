@@ -50,9 +50,12 @@ public sealed partial class GitRepository
         if (!result.Ok) return null;
         var lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         if (lines.Length < 4 || lines[3].Trim() == "true") return null;
-        var root = Path.GetFullPath(lines[0].Trim());
-        var gitDir = lines[1].Trim();
-        var common = Path.GetFullPath(lines[2].Trim(), folder);
+        // git answers with the paths of the machine it ran on.
+        var remote = Remote.RemoteFolders.For(folder);
+        string Here(string path) => remote is not null && path.StartsWith('/') ? remote.ToLocal(path) : path; // not a path of this PC
+        var root = Path.GetFullPath(Here(lines[0].Trim()));
+        var gitDir = Here(lines[1].Trim());
+        var common = Path.GetFullPath(Here(lines[2].Trim()), folder);
         return new GitRepository(root, gitDir, common, env);
     }
 
@@ -88,6 +91,7 @@ public sealed partial class GitRepository
         }
         finally
         {
+            await Remote.RemoteFolders.SettleAsync(Root, CancellationToken.None).ConfigureAwait(false);
             _writes.Release();
         }
     }
@@ -102,6 +106,7 @@ public sealed partial class GitRepository
         }
         finally
         {
+            await Remote.RemoteFolders.SettleAsync(Root, CancellationToken.None).ConfigureAwait(false);
             _writes.Release();
         }
     }

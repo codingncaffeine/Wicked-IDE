@@ -200,7 +200,8 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
     /// <summary>The host for a file: the open folder's when the file is inside it, else one for the file's own folder.</summary>
     private LanguageServerHost HostFor(string path)
     {
-        var root = _bench.Root is { } r && IsUnder(path, r) ? r : Path.GetDirectoryName(path)!;
+        // A library's source on the other side belongs to the project that led to it.
+        var root = _bench.Root is { } r && (IsUnder(path, r) || Wicked.Core.Remote.RemoteFolders.For(path)?.Local == r) ? r : Path.GetDirectoryName(path)!;
         if (_hosts.TryGetValue(root, out var host)) return host;
         var commands = _settings.Servers?.Where(kv => kv.Value.Command is { Count: > 0 })
             .ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value.Command!);
@@ -218,6 +219,16 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
         };
         _hosts[root] = host;
         return host;
+    }
+
+    /// <summary>Ends the servers of folders that are no longer reachable.</summary>
+    public async Task CloseHostsAsync(Func<string, bool> which)
+    {
+        foreach (var (root, host) in _hosts.Where(h => which(h.Key)).ToList())
+        {
+            _hosts.Remove(root);
+            await host.DisposeAsync();
+        }
     }
 
     private static bool IsUnder(string path, string root)

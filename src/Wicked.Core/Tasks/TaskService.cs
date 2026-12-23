@@ -345,7 +345,11 @@ public sealed class TaskService : IDisposable
 
         if (cwd.Length == 0) cwd = Directory.GetCurrentDirectory();
         else if (!Path.IsPathRooted(cwd)) cwd = Path.GetFullPath(Path.Combine(context.WorkspaceFolder, cwd));
-        if (!Directory.Exists(cwd)) return await FailAsync(def, $"The folder {cwd} does not exist").ConfigureAwait(false);
+        var remote = Remote.RemoteFolders.For(context.WorkspaceFolder);
+        // A folder of the other side, written as it is called there.
+        if (remote is not null && !remote.Contains(cwd)) cwd = remote.ToLocal(cwd.Replace('\\', '/')); // not a path of this PC
+        var windows = _windows && remote is null;
+        if (remote is null && !Directory.Exists(cwd)) return await FailAsync(def, $"The folder {cwd} does not exist").ConfigureAwait(false);
 
         var environment = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (k, v) in env) environment[k] = v;
@@ -357,12 +361,12 @@ public sealed class TaskService : IDisposable
             var program = TaskProcess.Find(command, path, cwd);
             if (program is null) return await FailAsync(def, $"The program '{command}' was not found").ConfigureAwait(false);
             spec = new ProcessSpec(program, [.. args.Select(a => a.Value)], cwd, environment);
-            shown = TaskCommandLine.Join(command, args, _windows);
+            shown = TaskCommandLine.Join(command, args, windows);
         }
         else
         {
-            shown = TaskCommandLine.Join(command, args, _windows);
-            var (file, shellArgs) = TaskCommandLine.Shell(shown, def.Shell, _env, _windows);
+            shown = TaskCommandLine.Join(command, args, windows);
+            var (file, shellArgs) = TaskCommandLine.Shell(shown, def.Shell, remote is null ? _env : _ => null, windows);
             spec = new ProcessSpec(file, shellArgs, cwd, environment);
         }
 
@@ -376,6 +380,7 @@ public sealed class TaskService : IDisposable
         var collector = new ProblemCollector(matchers, context.WorkspaceFolder, cwd);
         ProblemsChanged?.Invoke(def.Label, []);
         TaskProcess process;
+        await Remote.RemoteFolders.SettleAsync(cwd, ct).ConfigureAwait(false);
         try
         {
             process = TaskProcess.Start(spec);
@@ -401,7 +406,7 @@ public sealed class TaskService : IDisposable
             {
                 sink.Write(raw);
                 if (matchers.IsDefaultOrEmpty) continue;
-                var e = collector.Feed(AnsiText.Strip(raw));
+                var e = collector.Feed(AnsiText.Strip(remote?.TextHere(raw) ?? raw));
                 if (e.Began)
                 {
                     ProblemsChanged?.Invoke(def.Label, []);
@@ -424,6 +429,7 @@ public sealed class TaskService : IDisposable
             }
 
             var exit = await process.WaitForExitAsync().ConfigureAwait(false);
+            await Remote.RemoteFolders.SettleAsync(cwd, CancellationToken.None).ConfigureAwait(false);
             var problems = collector.Problems.ToImmutableArray();
             if (!matchers.IsDefaultOrEmpty) ProblemsChanged?.Invoke(def.Label, problems);
             var terminated = process.WasTerminated;

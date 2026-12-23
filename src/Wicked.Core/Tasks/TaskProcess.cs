@@ -106,12 +106,23 @@ public sealed class TaskProcess : IDisposable
         if (useSetsid) info.ArgumentList.Add(spec.FileName);
         foreach (var a in spec.Args) info.ArgumentList.Add(a);
         foreach (var (k, v) in spec.Environment) info.Environment[k] = v;
+        var remote = Remote.RemoteFolders.For(spec.WorkingDirectory);
+        if (remote is not null)
+        {
+            // Over there setsid is found by the other side; here the connection's own program leads the group.
+            info.FileName = spec.FileName;
+            if (useSetsid) info.ArgumentList.RemoveAt(0);
+            useSetsid = false;
+            remote.Redirect(info, stoppable: true);
+        }
+
         var process = new Process { StartInfo = info, EnableRaisingEvents = true };
         if (!process.Start()) throw new Win32Exception("The process did not start");
         var task = new TaskProcess(process, useSetsid) { Id = process.Id };
         try
         {
-            process.StandardInput.Close();
+            // A program on the other side is ended by closing its input, so that one stays open.
+            if (remote is null) process.StandardInput.Close();
         }
         catch (IOException)
         {
@@ -198,6 +209,7 @@ public sealed class TaskProcess : IDisposable
     {
         if (Interlocked.Exchange(ref _terminated, 1) == 1) return;
         Signal(15);
+        Remote.RemoteFolders.Ended(_process.StartInfo);
         _ = Task.Run(async () =>
         {
             try
@@ -241,6 +253,8 @@ public sealed class TaskProcess : IDisposable
     /// <summary>The path of a program as the shell would find it, or null.</summary>
     public static string? Find(string program, string? path, string workingDirectory)
     {
+        // The other side looks it up on its own PATH.
+        if (Remote.RemoteFolders.For(workingDirectory) is not null) return program;
         if (program.Contains(Path.DirectorySeparatorChar, StringComparison.Ordinal) || program.Contains(Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
         {
             var full = Path.GetFullPath(program, workingDirectory);

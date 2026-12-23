@@ -288,6 +288,10 @@
                   Classes.failed="{Binding Tasks.LastResultFailed}" ToolTip.Tip="The last task's output" AutomationProperties.Name="Last task result">
             <TextBlock Name="TaskResultText" Text="{Binding Tasks.LastResultText}" VerticalAlignment="Center" />
           </Button>
+          <Button Name="RemoteStatus" Classes="status" Command="{Binding ShowRemoteMenuCommand}" IsVisible="{Binding IsRemote}" Classes.failed="{Binding RemoteIsLost}"
+                  ToolTip.Tip="{Binding RemoteTip}" AutomationProperties.Name="Remote folder">
+            <TextBlock Name="RemoteStatusText" Text="{Binding RemoteStatus}" VerticalAlignment="Center" />
+          </Button>
           <Button Name="ProblemsStatus" Classes="status" Command="{Binding ShowProblemsCommand}" ToolTip.Tip="{Binding ProblemsTip}" AutomationProperties.Name="Problems">
             <StackPanel Orientation="Horizontal" Spacing="5">
               <shell:Icon Data="{StaticResource Icon.CircleX}" Size="13" />

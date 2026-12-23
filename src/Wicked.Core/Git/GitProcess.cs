@@ -100,6 +100,7 @@ public static class GitProcess
             else info.Environment[key] = value;
         }
 
+        Remote.RemoteFolders.Redirect(info);
         return info;
     }
 
@@ -110,6 +111,7 @@ public static class GitProcess
     /// <summary>Like <see cref="RunAsync(GitEnvironment, string, IReadOnlyList{string}, string?, CancellationToken)"/>, handing each stdout line to <paramref name="onLine"/> as it arrives (for incremental parsers).</summary>
     public static async Task<GitResult> RunAsync(GitEnvironment env, string workingDirectory, IReadOnlyList<string> args, string? stdin, Action<string>? onLine, CancellationToken ct)
     {
+        await Remote.RemoteFolders.SettleAsync(workingDirectory, ct).ConfigureAwait(false);
         var started = Stopwatch.StartNew();
         var command = "git " + string.Join(' ', args.Select(Quote));
         int exit;
@@ -178,7 +180,9 @@ public static class GitProcess
     {
         try
         {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            if (process.HasExited) return;
+            process.Kill(entireProcessTree: true);
+            Remote.RemoteFolders.Ended(process.StartInfo);
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {

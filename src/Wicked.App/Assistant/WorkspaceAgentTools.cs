@@ -424,7 +424,9 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
     /// <summary>A shell command with no input, its output (both streams, in order), killed with its children on timeout or cancel.</summary>
     internal static async Task<(int Exit, string Output, bool TimedOut)> RunProcessAsync(string command, string cwd, CancellationToken ct)
     {
-        var info = OperatingSystem.IsWindows() ? new ProcessStartInfo("cmd.exe") { ArgumentList = { "/c", command } } : new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", command } };
+        var remote = Wicked.Core.Remote.RemoteFolders.For(cwd);
+        await Wicked.Core.Remote.RemoteFolders.SettleAsync(cwd, ct);
+        var info = OperatingSystem.IsWindows() && remote is null ? new ProcessStartInfo("cmd.exe") { ArgumentList = { "/c", command } } : new ProcessStartInfo("/bin/sh") { ArgumentList = { "-c", command } };
         info.WorkingDirectory = cwd;
         info.RedirectStandardOutput = true;
         info.RedirectStandardError = true;
@@ -433,8 +435,10 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         info.Environment["TERM"] = "dumb";
         info.Environment["NO_COLOR"] = "1";
         info.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        remote?.Redirect(info, stoppable: true);
         using var process = Process.Start(info) ?? throw new AgentToolException("The command did not start.");
-        process.StandardInput.Close();
+        // A command on the other side is ended by closing its input, so that one stays open.
+        if (remote is null) process.StandardInput.Close();
         var output = new StringBuilder();
         process.OutputDataReceived += (_, e) =>
         {
@@ -459,11 +463,13 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         {
             timedOut = !ct.IsCancellationRequested;
             process.Kill(entireProcessTree: true);
+            Wicked.Core.Remote.RemoteFolders.Ended(info);
             await process.WaitForExitAsync(CancellationToken.None);
             if (ct.IsCancellationRequested) throw;
         }
 
-        lock (output) return (timedOut ? -1 : process.ExitCode, output.ToString(), timedOut);
+        await Wicked.Core.Remote.RemoteFolders.SettleAsync(cwd, CancellationToken.None);
+        lock (output) return (timedOut ? -1 : process.ExitCode, remote?.TextHere(output.ToString()) ?? output.ToString(), timedOut);
     }
 }
 
