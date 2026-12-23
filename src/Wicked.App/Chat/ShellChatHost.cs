@@ -45,7 +45,8 @@ internal sealed class ShellChatHost : IChatHost
         _shell.OpenReview(tab, start, end, text, "from the assistant");
     }
 
-    public Task<string> WithContextAsync(string text, bool activeFile) => Wicked.App.Assistant.MentionContext.ExpandAsync(_shell, text, activeFile);
+    public Task<string> WithContextAsync(string text, bool activeFile, IDictionary<string, int>? sent = null, bool agent = false) =>
+        Wicked.App.Assistant.MentionContext.ExpandAsync(_shell, text, activeFile, sent, agent);
 
     public Task UpdateSettingsAsync(Func<WickedSettings, WickedSettings> change) => _shell.UpdateSettingsAsync(change);
 

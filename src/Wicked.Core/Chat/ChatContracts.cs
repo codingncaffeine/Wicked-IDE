@@ -22,9 +22,16 @@ public sealed record ChatToolCall(string Id, string Name, string Arguments);
 /// <summary>An image attached to a user message (vision models, through the model's mmproj). <c>MediaType</c> is e.g. <c>image/png</c>.</summary>
 public sealed record ChatImage(string MediaType, byte[] Data);
 
-/// <summary>One turn. <c>Reasoning</c> is the model's thinking for an assistant turn, kept apart from the answer and never sent back.</summary>
+/// <summary>A step of an agent turn as the chat showed it ("Read src/app.cs"), kept with a saved conversation. <c>State</c> is the view's step state.</summary>
+public sealed record ChatStepNote(string Icon, string Text, string? Detail, int State);
+
+/// <summary>
+/// One turn. <c>Reasoning</c> is the model's thinking for an assistant turn, kept apart from the answer and never sent back.
+/// <c>Sent</c> and <c>Steps</c> are for a saved conversation only (the engine never sees them): what a user turn carried
+/// to the model when that was more than what was typed (the open file, the mentions), and the steps an agent turn showed.
+/// </summary>
 public sealed record ChatMessage(ChatRole Role, string Content, IReadOnlyList<ChatImage>? Images = null, string? Reasoning = null,
-    IReadOnlyList<ChatToolCall>? ToolCalls = null, string? ToolCallId = null);
+    IReadOnlyList<ChatToolCall>? ToolCalls = null, string? ToolCallId = null, string? Sent = null, IReadOnlyList<ChatStepNote>? Steps = null);
 
 /// <summary>Per-request sampling; null means the model's own default (its preset, then the engine's).</summary>
 public sealed record ChatSampling(double? Temperature = null, double? TopP = null, int? MaxTokens = null);

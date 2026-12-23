@@ -17,7 +17,11 @@ public static partial class MentionContext
     [GeneratedRegex(@"@(?:(file|folder):(\S+)|(problems|git|selection)\b)")]
     private static partial Regex Mention();
 
-    public static async Task<string> ExpandAsync(ShellViewModel shell, string text, bool activeFile)
+    // sent: the open files the conversation carried already, by path, with a mark of their text then. The open file goes
+    // along in full the first time and after it changes; in between, one line says it is unchanged. Sending 20,000
+    // characters of it with every message filled a small model's context in a few turns.
+    // agent: the turn runs as the agent, so a changed file is named, not sent again: the agent can read it.
+    public static async Task<string> ExpandAsync(ShellViewModel shell, string text, bool activeFile, IDictionary<string, int>? sent = null, bool agent = false)
     {
         var blocks = new StringBuilder();
         var root = shell.Workbench.Root;
@@ -56,7 +60,24 @@ public static partial class MentionContext
 
         if (activeFile && shell.Workbench.ActiveTab is { ViewFactory: null, Path: { } open } active && seen.All(s => !s.EndsWith(Path.GetFileName(open), StringComparison.Ordinal)))
         {
-            await AppendFileAsync(shell, blocks, open, root);
+            var name = root is null ? Path.GetFileName(open) : Path.GetRelativePath(root, open).Replace(Path.DirectorySeparatorChar, '/');
+            var rope = active.Document.Text;
+            var mark = await Task.Run(() => string.GetHashCode(rope.ToString(), StringComparison.Ordinal));
+            if (sent is not null && sent.TryGetValue(open, out var before) && before == mark)
+            {
+                blocks.Append("The user still has ").Append(name).Append(" open; it has not changed since it was attached earlier in this conversation.\n");
+            }
+            else if (sent is not null && agent && sent.ContainsKey(open))
+            {
+                sent[open] = mark;
+                blocks.Append("The user still has ").Append(name).Append(" open; it has changed since it was attached earlier in this conversation. Read it again with read_file before you rely on it.\n");
+            }
+            else
+            {
+                if (sent is not null) sent[open] = mark;
+                await AppendFileAsync(shell, blocks, open, root);
+            }
+
             var (line, _) = active.Document.Text.Position(active.Document.Primary.Active);
             blocks.Append("The user's cursor is on line ").Append(line + 1).Append(" of ").Append(active.Title).Append(".\n\n");
         }

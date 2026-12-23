@@ -10,7 +10,7 @@ namespace Wicked.Core.Chat;
 public sealed class ConversationStore : IConversationStore, IDisposable
 {
     /// <summary>The schema this build writes. Older files are migrated in one transaction per step.</summary>
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     private readonly string _connectionString;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -77,13 +77,15 @@ public sealed class ConversationStore : IConversationStore, IDisposable
             var messages = new List<ChatMessage>();
             using (var rows = connection.CreateCommand())
             {
-                rows.CommandText = "SELECT position, role, content, reasoning FROM messages WHERE conversation_id = $id ORDER BY position";
+                rows.CommandText = "SELECT position, role, content, reasoning, tool_calls, tool_call_id, sent, steps FROM messages WHERE conversation_id = $id ORDER BY position";
                 rows.Parameters.AddWithValue("$id", id.ToString());
                 using var reader = rows.ExecuteReader();
                 while (reader.Read())
                 {
                     var position = reader.GetInt32(0);
-                    messages.Add(new ChatMessage((ChatRole)reader.GetInt32(1), reader.GetString(2), images.TryGetValue(position, out var list) ? list : null, reader.IsDBNull(3) ? null : reader.GetString(3)));
+                    messages.Add(new ChatMessage((ChatRole)reader.GetInt32(1), reader.GetString(2), images.TryGetValue(position, out var list) ? list : null, reader.IsDBNull(3) ? null : reader.GetString(3),
+                        reader.IsDBNull(4) ? null : FromJson<List<ChatToolCall>>(reader.GetString(4)), reader.IsDBNull(5) ? null : reader.GetString(5),
+                        reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : FromJson<List<ChatStepNote>>(reader.GetString(7))));
                 }
             }
 
@@ -106,8 +108,11 @@ public sealed class ConversationStore : IConversationStore, IDisposable
             {
                 var message = conversation.Messages[position];
                 Execute(connection, transaction,
-                    "INSERT INTO messages (conversation_id, position, role, content, reasoning) VALUES ($id, $position, $role, $content, $reasoning)",
-                    ("$id", id), ("$position", position), ("$role", (int)message.Role), ("$content", message.Content), ("$reasoning", message.Reasoning));
+                    "INSERT INTO messages (conversation_id, position, role, content, reasoning, tool_calls, tool_call_id, sent, steps) "
+                    + "VALUES ($id, $position, $role, $content, $reasoning, $calls, $call, $sent, $steps)",
+                    ("$id", id), ("$position", position), ("$role", (int)message.Role), ("$content", message.Content), ("$reasoning", message.Reasoning),
+                    ("$calls", message.ToolCalls is { Count: > 0 } calls ? System.Text.Json.JsonSerializer.Serialize(calls) : null), ("$call", message.ToolCallId),
+                    ("$sent", message.Sent), ("$steps", message.Steps is { Count: > 0 } steps ? System.Text.Json.JsonSerializer.Serialize(steps) : null));
                 for (var ordinal = 0; ordinal < (message.Images?.Count ?? 0); ordinal++)
                 {
                     var image = message.Images![ordinal];
@@ -205,7 +210,28 @@ public sealed class ConversationStore : IConversationStore, IDisposable
             "ALTER TABLE conversations ADD COLUMN system_prompt TEXT",
             "CREATE TABLE images (conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, position INTEGER NOT NULL, ordinal INTEGER NOT NULL, media_type TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (conversation_id, position, ordinal))",
         ],
+        // 3: an agent turn's tool calls and their answers, the steps it showed, and what a user turn carried besides its words.
+        [
+            "ALTER TABLE messages ADD COLUMN tool_calls TEXT",
+            "ALTER TABLE messages ADD COLUMN tool_call_id TEXT",
+            "ALTER TABLE messages ADD COLUMN sent TEXT",
+            "ALTER TABLE messages ADD COLUMN steps TEXT",
+        ],
     ];
+
+    /// <summary>A column of JSON back as its list; null when it does not read (a row is never lost to one bad column).</summary>
+    private static T? FromJson<T>(string json)
+        where T : class
+    {
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<T>(json);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 
     private static void Execute(SqliteConnection connection, SqliteTransaction? transaction, string sql, params (string Name, object? Value)[] parameters)
     {

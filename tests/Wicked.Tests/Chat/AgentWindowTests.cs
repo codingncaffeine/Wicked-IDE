@@ -87,6 +87,119 @@ public sealed class AgentWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
+    public async Task AnAgentTurnIsStillThereAfterARestartWithItsStepsAndWhatItLearned()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "hello world\n");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = Agent;
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel && chat.AgentMode, 5), "no agent");
+            _ = chat.StartAsync();
+            chat.Draft = "Change the greeting in notes.txt to say agent";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => chat.Messages.Last().Steps.Any(s => s.IsAsking), 10), "the edit did not ask");
+            Input.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "StepAllow" && b.IsEffectivelyVisible));
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 10), "the turn did not finish");
+            Assert.True(Ui.PumpUntil(() => world.Store.All.Count == 1 && world.Store.All[0].Messages.Count == 6, 5), "the turn was not saved whole");
+            // Saved in the order the model met them: the question, each call with its answer, then what it said.
+            Assert.Equal([ChatRole.User, ChatRole.Assistant, ChatRole.Tool, ChatRole.Assistant, ChatRole.Tool, ChatRole.Assistant], world.Store.All[0].Messages.Select(m => m.Role));
+            var before = world.Engine.Requests.Count;
+            window.Close();
+
+            // A fresh window on the same store: the reply shows the steps it took, finished as they were.
+            var (again, second) = world.Start(profile.Paths);
+            var reopened = second.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => reopened.IsCompleted && second.Workbench.Index is not null, 10));
+            _ = second.Chat.StartAsync();
+            Assert.True(Ui.PumpUntil(() => second.Chat.Messages.Count == 2, 10), "the chat was not reopened");
+            var reply = second.Chat.Messages[1];
+            Assert.Equal("Changed the greeting.", reply.Text);
+            Assert.Equal(2, reply.Steps.Count);
+            Assert.StartsWith("Read notes.txt", reply.Steps[0].Text, StringComparison.Ordinal);
+            Assert.StartsWith("Edited notes.txt", reply.Steps[1].Text, StringComparison.Ordinal);
+            Assert.All(reply.Steps, s => Assert.Equal(StepState.Done, s.State));
+            Assert.True(Ui.PumpUntil(() => again.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text?.StartsWith("Edited notes.txt", StringComparison.Ordinal) == true), 5), "the steps are not on screen");
+
+            // The next question goes out with what the agent read and did before the restart.
+            Assert.True(Ui.PumpUntil(() => second.Chat.HasSelectedModel && second.Chat.AgentMode, 5), "no agent after the restart");
+            second.Chat.Draft = "What did the file say before?";
+            second.Chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => world.Engine.Requests.Count > before && !second.Chat.IsStreaming, 10), "the follow-up did not run");
+            var sent = world.Engine.Requests.Last().Messages;
+            Assert.Contains(sent, m => m.Role == ChatRole.Assistant && m.ToolCalls is { Count: 1 } calls && calls[0].Id == "c1" && calls[0].Name == "read_file");
+            Assert.Contains(sent, m => m.Role == ChatRole.Tool && m.ToolCallId == "c1" && m.Content.Contains("1: hello world", StringComparison.Ordinal));
+            Assert.Contains(sent, m => m.Role == ChatRole.Tool && m.ToolCallId == "c2" && m.Content.StartsWith("Edited notes.txt", StringComparison.Ordinal));
+            again.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheOpenFileGoesToTheModelOnceAndAgainOnlyAfterItChanges()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "hello world\n");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = (_, ct) => FakeEngine.Reply("Noted.", 2, TimeSpan.FromMilliseconds(5), ct);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var file = shell.Workbench.OpenAsync(Path.Combine(root, "notes.txt"));
+            Assert.True(Ui.PumpUntil(() => file.IsCompleted && shell.Workbench.ActiveTab?.Title == "notes.txt", 5));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel, 5), "no model selected");
+            chat.AgentMode = false;
+            string Ask(string question)
+            {
+                var before = world.Engine.Requests.Count;
+                chat.Draft = question;
+                chat.SendCommand.Execute(null);
+                Assert.True(Ui.PumpUntil(() => world.Engine.Requests.Count > before && !chat.IsStreaming, 10), $"\"{question}\" was not answered");
+                return world.Engine.Requests.Last().Messages.Last(m => m.Role == ChatRole.User).Content;
+            }
+
+            var first = Ask("What is this file?");
+            Assert.Contains("<file path=\"notes.txt\">\nhello world", first, StringComparison.Ordinal);
+
+            // The same file, unchanged: one line says so, and the file itself is in the conversation once.
+            var second = Ask("And its first word?");
+            Assert.DoesNotContain("<file", second, StringComparison.Ordinal);
+            Assert.Contains("notes.txt open; it has not changed since it was attached earlier", second, StringComparison.Ordinal);
+            Assert.Contains("cursor is on line 1 of notes.txt", second, StringComparison.Ordinal);
+            Assert.Single(world.Engine.Requests.Last().Messages, m => m.Content.Contains("<file path=\"notes.txt\">", StringComparison.Ordinal));
+
+            // Changed in the editor: a model without tools cannot read it, so it is sent again.
+            var tab = shell.Workbench.ActiveTab!;
+            tab.Document.Apply([new Wicked.Editor.Model.TextChange(0, 5, "howdy")], [Wicked.Editor.Model.Selection.Caret(5)]);
+            var third = Ask("And now?");
+            Assert.Contains("<file path=\"notes.txt\">\nhowdy world", third, StringComparison.Ordinal);
+
+            // A new chat starts with nothing attached.
+            var cleared = chat.NewChat();
+            Assert.True(Ui.PumpUntil(() => cleared.IsCompleted, 5));
+            Assert.Contains("<file path=\"notes.txt\">\nhowdy world", Ask("Start over: what is this file?"), StringComparison.Ordinal);
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
     public async Task AskModeSendsTheUserToAgentAndTheChoiceOutlivesTheProject()
     {
         using var profile = new TempProfile();

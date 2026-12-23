@@ -373,7 +373,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         ComposerNote = "";
         var user = new ChatMessageViewModel(this, ChatRole.User, text, images);
         Messages.Add(user);
-        var sent = await _host.WithContextAsync(text, IncludeActiveFile && _host.ActiveFileName is not null);
+        var sent = await _host.WithContextAsync(text, IncludeActiveFile && _host.ActiveFileName is not null, _sentFiles, AgentMode && CanUseAgent);
         if (sent != text) user.SentText = sent;
         if (Messages.Count == 1 && _title == NewTitle) SetTitle(TitleFrom(text));
         await RunReplyAsync();
@@ -659,6 +659,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         _conversationId = Guid.NewGuid();
         _created = DateTimeOffset.UtcNow;
         Messages.Clear();
+        _sentFiles.Clear();
         Attachments.Clear();
         SetTitle(NewTitle);
         _systemPrompt = DefaultPromptText();
@@ -670,6 +671,12 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         RefreshPromptState();
         OnPropertyChanged(nameof(IsEmpty));
     }
+
+    /// <summary>
+    /// The open files this conversation has carried to the model already, by path, with a mark of their text then: the
+    /// open file goes along once, and again only after it changes, not with every message.
+    /// </summary>
+    private readonly Dictionary<string, int> _sentFiles = new(StringComparer.Ordinal);
 
     public async Task OpenAsync(Guid id)
     {
@@ -697,11 +704,38 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         if (conversation.Model is { } model) _modelId = model;
         Messages.Clear();
         Attachments.Clear();
+        _sentFiles.Clear();
+        // An agent turn's tool calls and their answers were saved before what it said: they go back into that reply.
+        var transcript = new List<ChatMessage>();
         for (var i = 0; i < conversation.Messages.Count; i++)
         {
             var m = conversation.Messages[i];
             if (m.Role == ChatRole.System) continue;
-            var vm = new ChatMessageViewModel(this, m.Role, m.Content, m.Images, m.Reasoning);
+            if (m.Role == ChatRole.Tool || m is { Role: ChatRole.Assistant, ToolCalls.Count: > 0 })
+            {
+                transcript.Add(m);
+                continue;
+            }
+
+            var vm = new ChatMessageViewModel(this, m.Role, m.Content, m.Images, m.Reasoning) { SentText = m.Sent };
+            if (m.Role == ChatRole.Assistant)
+            {
+                vm.Transcript.AddRange(transcript);
+                transcript.Clear();
+                foreach (var note in m.Steps ?? [])
+                {
+                    // A step that was still running or asking when Wicked closed did not finish.
+                    var state = (Wicked.App.Assistant.StepState)note.State;
+                    vm.Steps.Add(new Wicked.App.Assistant.AgentStep(note.Icon, note.Text)
+                    {
+                        Detail = note.Detail ?? "",
+                        State = state is Wicked.App.Assistant.StepState.Running or Wicked.App.Assistant.StepState.Asking ? Wicked.App.Assistant.StepState.Failed : state,
+                    });
+                }
+
+                vm.StepsChanged();
+            }
+
             vm.Show(parsed[i].Content, parsed[i].Reasoning);
             Messages.Add(vm);
         }
@@ -781,8 +815,12 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         var messages = new List<ChatMessage>();
         foreach (var m in Messages)
         {
-            if (m.IsAssistant && m.Text.Length == 0 && m.ReasoningText.Length == 0) continue;
-            messages.Add(new ChatMessage(m.Role, m.Text, m.Images.Count > 0 ? m.Images : null, m.ReasoningText.Length > 0 ? m.ReasoningText : null));
+            if (m.IsAssistant && m.Text.Length == 0 && m.ReasoningText.Length == 0 && m.Transcript.Count == 0) continue;
+            // An agent turn keeps its tool calls and their answers (so the next question still has them after a restart) and
+            // the steps it showed; a user turn keeps what went to the model with it.
+            if (m.IsAssistant) messages.AddRange(m.Transcript);
+            var steps = m.IsAssistant && m.Steps.Count > 0 ? m.Steps.Select(s => new ChatStepNote(s.Icon, s.Text, s.Detail.Length > 0 ? s.Detail : null, (int)s.State)).ToList() : null;
+            messages.Add(new ChatMessage(m.Role, m.Text, m.Images.Count > 0 ? m.Images : null, m.ReasoningText.Length > 0 ? m.ReasoningText : null, Sent: m.SentText, Steps: steps));
         }
 
         var conversation = new Conversation(_conversationId, _title, _modelId, _systemPrompt.Length > 0 ? _systemPrompt : null, messages, _created, DateTimeOffset.UtcNow);

@@ -53,7 +53,9 @@ public interface IChatHost
     }
 
     /// <summary>The message as the model gets it: the @-mentions (@file:, @folder:, @problems, @git, @selection) and, when asked, the open file, filled in.</summary>
-    Task<string> WithContextAsync(string text, bool activeFile) => Task.FromResult(text);
+    // sent: the open files this conversation carried already (path to a mark of their text), kept by the chat.
+    // agent: the turn runs as the agent, which can read a file itself.
+    Task<string> WithContextAsync(string text, bool activeFile, IDictionary<string, int>? sent = null, bool agent = false) => Task.FromResult(text);
 
     /// <summary>The file in front of the user, for the composer's context chip (null when none).</summary>
     string? ActiveFileName => null;

@@ -120,11 +120,38 @@ public sealed class ConversationStoreTests : IDisposable
         Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(2000), loaded.Updated);
         Assert.Equal(["hello", "hi"], loaded.Messages.Select(m => m.Content));
         Assert.Equal("thinking", loaded.Messages[1].Reasoning);
+        Assert.All(loaded.Messages, m => Assert.True(m.ToolCalls is null && m.ToolCallId is null && m.Sent is null && m.Steps is null));
         await store.SaveAsync(loaded with { SystemPrompt = "now with a system prompt", Messages = [new ChatMessage(ChatRole.User, "x", [new ChatImage("image/png", [1])])] }, Ct);
         Assert.Equal("now with a system prompt", (await store.GetAsync(id, Ct))!.SystemPrompt);
         await using var check = new SqliteConnection($"Data Source={path};Pooling=False");
         await check.OpenAsync(Ct);
         Assert.Equal((long)ConversationStore.CurrentVersion, await Scalar(check, "SELECT MAX(version) FROM schema_version"));
+    }
+
+    [Fact]
+    public async Task AnAgentTurnKeepsItsCallsTheirAnswersItsStepsAndWhatTheQuestionCarried()
+    {
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.FromUnixTimeMilliseconds(5000);
+        ChatMessage[] messages =
+        [
+            new(ChatRole.User, "Fix it", Sent: "Context:\n\n<file path=\"a.cs\">\nint x;\n</file>\n\nFix it"),
+            new(ChatRole.Assistant, "Looking.", ToolCalls: [new ChatToolCall("c1", "read_file", """{"path":"a.cs"}"""), new ChatToolCall("c2", "get_problems", "{}")]),
+            new(ChatRole.Tool, "1: int x;", ToolCallId: "c1"),
+            new(ChatRole.Tool, "No problems.", ToolCallId: "c2"),
+            new(ChatRole.Assistant, "Nothing to fix.", Reasoning: "It is fine.", Steps: [new ChatStepNote("Icon.FileText", "Read a.cs", null, 2), new ChatStepNote("Icon.Terminal", "Ran make — exit 1", "error: no rule", 3)]),
+        ];
+        await _store.SaveAsync(new Conversation(id, "Agent", "m", null, messages, now, now), Ct);
+
+        var loaded = (await _store.GetAsync(id, Ct))!.Messages;
+
+        Assert.Equal(messages.Select(m => (m.Role, m.Content, m.Reasoning, m.ToolCallId, m.Sent)), loaded.Select(m => (m.Role, m.Content, m.Reasoning, m.ToolCallId, m.Sent)));
+        Assert.Equal(messages[1].ToolCalls!, loaded[1].ToolCalls!);
+        Assert.Equal(messages[4].Steps!, loaded[4].Steps!);
+        // A plain turn has none of it: nothing is made up for a message that had no calls and no steps.
+        Assert.Null(loaded[0].ToolCalls);
+        Assert.Null(loaded[0].Steps);
+        Assert.Null(loaded[2].Sent);
     }
 
     [Fact]
