@@ -39,10 +39,19 @@ public sealed class ConflictMarks
             _timer.Stop();
             _ = RefreshAsync();
         };
-        editor.Document.Changed += _ =>
+        void Changed(DocumentChange change)
         {
             _timer.Stop();
             _timer.Start();
+        }
+
+        editor.Document.Changed += Changed;
+        // The document outlives its editors (a new one is made when the language changes): a closed editor lets go of it.
+        editor.Closed += () =>
+        {
+            editor.Document.Changed -= Changed;
+            _timer.Stop();
+            _work?.Cancel();
         };
         var before = editor.InlayIsAction;
         editor.InlayIsAction = (line, text) => IsAction(line, text) || before?.Invoke(line, text) == true;
