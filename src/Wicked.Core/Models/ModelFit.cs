@@ -63,7 +63,7 @@ public static class ModelFit
         if (budget.VramBytes >= Recommender.GpuModeVram)
         {
             return fit.Level == FitLevel.FitsInVram
-                || fit.Level == FitLevel.FitsWithOffload && (moe || fit.GpuLayers >= layers * Recommender.MostlyOnGpu);
+                || fit.Level == FitLevel.FitsWithOffload && (moe || fit.GpuLayers >= layers * Recommender.ListedOnGpu);
         }
 
         return fit.Level != FitLevel.WontFit && (activeBillions is not { } active || active <= new RecommenderOptions().CpuOnlyMaxActive);

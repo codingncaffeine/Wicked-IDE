@@ -69,8 +69,22 @@ public static class Recommender
     /// <summary>The least video memory left for the desktop and the engine's spare (see <see cref="BudgetFor"/>).</summary>
     private const long VramReserve = 3 * Gib / 2;
 
-    /// <summary>A dense model offloaded to the CPU stays quick enough only with at least this share of its layers on the GPU.</summary>
-    public const double MostlyOnGpu = 0.75;
+    /// <summary>
+    /// A dense model offloaded to the CPU stays usable only with nearly all of its layers on the GPU: every token passes through
+    /// every layer, so the few on the CPU set the pace. Measured on a 16 GB card with 64 GB of RAM (2026-12-22): a 30B model with
+    /// 72% of its layers on the GPU answered at 5.8 tokens a second, a 27B with 70% at about 10.
+    /// </summary>
+    public const double MostlyOnGpu = 0.9;
+
+    /// <summary>
+    /// A mixture-of-experts model tolerates more offload (a token uses a few experts, and the rest wait in RAM), but not any
+    /// amount. Measured on the same machine: with about three quarters of the weights in video memory, 38 tokens a second; with
+    /// under half (a 32 GB file), 1.5.
+    /// </summary>
+    public const double MoeOnGpu = 0.5;
+
+    /// <summary>What the Browse page still lists for a dense model (slow, but it runs): the looser share the recommender itself used before the measurements above.</summary>
+    public const double ListedOnGpu = 0.75;
 
     /// <summary>Below this much video memory a machine runs models the CPU way (see <see cref="BudgetFor"/>).</summary>
     public const long GpuModeVram = 2 * Gib;
@@ -252,15 +266,14 @@ public static class Recommender
         return fallback;
     }
 
-    /// <summary>For a "Big" pick: the smallest quant that is still good enough (offloaded layers run at memory speed, so smaller is faster), provided the model needs offload but keeps most layers on the GPU or is a mixture-of-experts (cheap to offload).</summary>
+    /// <summary>For a "Big" pick: the smallest quant that is still good enough (offloaded layers run at memory speed, so smaller is faster), provided the model needs offload but keeps enough of itself on the GPU to answer at a usable speed (<see cref="MostlyOnGpu"/>, <see cref="MoeOnGpu"/>).</summary>
     private static (QuantTier Tier, FitResult Fit)? ChooseOffloadTier(CatalogModel model, FitBudget budget, RecommenderOptions o)
     {
         foreach (var tier in model.Tiers.Where(t => t.Quality >= o.QualityFloor).OrderBy(t => t.Quality))
         {
             var fit = FitCalculator.Evaluate(tier.Size, model.Shape, o.MinContext, budget, model.ContextLength, o.Kv);
             if (fit.Level != FitLevel.FitsWithOffload) continue;
-            var mostlyOnGpu = fit.GpuLayers >= model.Shape.Layers * MostlyOnGpu;
-            if (model.Parameters.IsMoe || mostlyOnGpu) return (tier, fit);
+            if (fit.GpuLayers >= model.Shape.Layers * (model.Parameters.IsMoe ? MoeOnGpu : MostlyOnGpu)) return (tier, fit);
         }
 
         return null;

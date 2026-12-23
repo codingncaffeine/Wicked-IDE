@@ -62,18 +62,37 @@ public sealed class RecommenderTests
     }
 
     [Fact]
-    public void ABigPickAppearsWhenOffloadKeepsMostLayersOnTheGpu()
+    public void ADenseModelWithAFifthOfItsLayersOnTheCpuIsNotOfferedAsTheBiggerPick()
     {
-        // 20 GiB of VRAM, 18 of them usable: "big" at Q4 needs 22.0, so it offloads; 18 / (22/32) = 26 of 32 layers (81%) stay on the GPU.
+        // 20 GiB of VRAM, 18 of them usable: "big" at Q4 needs 22.0, so it offloads; 18 / (22/32) = 26 of 32 layers (81%) stay on
+        // the GPU. Measured, a dense model in that state answers at 6 to 10 tokens a second: it is not recommended, and the
+        // quick model takes the third card. (With 30 or 31 of 32 layers on the GPU it is: the 12 and 24 GiB rows above.)
         var picks = Recommender.Recommend(CatalogTestData.Machine(20, 64), Catalog);
 
-        var big = picks.Single(p => p.Kind == PickKind.Big);
-        Assert.Equal("big", big.Model.Id);
-        Assert.Equal("Q4_K_M", big.Tier.Quant);
-        Assert.Equal(FitLevel.FitsWithOffload, big.Fit.Level);
-        Assert.Equal(26, big.Fit.GpuLayers);
+        Assert.DoesNotContain(picks, p => p.Kind == PickKind.Big);
         Assert.Equal("mid-new", picks[0].Model.Id);
-        Assert.Contains("26 of 32 layers on the GPU", big.Reason, StringComparison.Ordinal);
+        Assert.Equal("tiny", picks.Single(p => p.Kind == PickKind.Fast).Model.Id);
+    }
+
+    [Fact]
+    public void AMixtureOfExpertsModelIsTheBiggerPickOnlyWithAtLeastHalfOfItOnTheGpu()
+    {
+        // A 16 GiB card (14.4 usable) with 64 GiB of RAM. Measured on such a machine: a 17 GiB mixture-of-experts file answered at
+        // 38 tokens a second, a 32 GiB one at 1.5. Both score above the everyday pick; only the first is offered.
+        var chat = new[] { Capability.Chat, Capability.Tools };
+        var half = CatalogTestData.Model("moe-17", new(2026, 11, 1), new(Everyday: 91, Coding: 92), CatalogTestData.Moe, new(26, 5), chat, 131072, CatalogTestData.Tier("Q4_K_M", 17));
+        var third = CatalogTestData.Model("moe-32", new(2026, 12, 1), new(Everyday: 95, Coding: 96), CatalogTestData.Moe, new(35, 3), chat, 131072, CatalogTestData.Tier("Q4_K_M", 32));
+        var catalog = CatalogTestData.Catalog();
+        catalog = catalog with { Families = [catalog.Families[0] with { Models = [.. catalog.Families[0].Models, half, third] }] };
+
+        var picks = Recommender.Recommend(CatalogTestData.Machine(16, 64), catalog);
+
+        var big = picks.Single(p => p.Kind == PickKind.Big);
+        Assert.Equal("moe-17", big.Model.Id);
+        Assert.InRange(big.Fit.GpuLayers, 24, 47); // at least half of the 48 layers, not all of them
+        // On a card that holds half of the larger one too, the higher score wins.
+        var roomy = Recommender.Recommend(CatalogTestData.Machine(24, 64), catalog);
+        Assert.Equal("moe-32", roomy.Single(p => p.Kind == PickKind.Big).Model.Id);
     }
 
     [Fact]
