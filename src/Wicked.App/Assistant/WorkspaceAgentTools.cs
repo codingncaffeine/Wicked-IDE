@@ -328,7 +328,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         }, _editsAllowed, () => _editsAllowed = true, ct)) return "The user did not allow this edit.";
         var applied = await Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            var tab = await shell.Workbench.OpenAsync(full);
+            var tab = await shell.Workbench.OpenBesideAsync(full);
             if (tab is null) return false;
             var doc = tab.Document;
             var current = doc.Text.ToString();
@@ -453,7 +453,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
                 continue;
             }
 
-            tab ??= await shell.Workbench.OpenAsync(change.Path);
+            tab ??= await shell.Workbench.OpenBesideAsync(change.Path);
             if (tab is null || tab.Document.Text.ToString() is not { } current || current != change.After)
             {
                 kept.Add(change.Name);
@@ -505,7 +505,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         var written = content.Replace("\r\n", "\n", StringComparison.Ordinal);
         await Wicked.Core.Files.TextFile.WriteAsync(full, written, Wicked.Core.Files.FileEncoding.Utf8, ct);
         await steps.ChangedAsync(new AgentFileChange(full, Relative(full), null, written));
-        await Dispatcher.UIThread.InvokeAsync(() => shell.Workbench.OpenAsync(full));
+        await Dispatcher.UIThread.InvokeAsync(() => shell.Workbench.OpenBesideAsync(full));
         await steps.UpdateAsync(() =>
         {
             step.Text = $"Created {path}";

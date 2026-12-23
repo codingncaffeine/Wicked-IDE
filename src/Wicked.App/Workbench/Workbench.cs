@@ -130,6 +130,12 @@ public sealed partial class Workbench : ObservableObject, IDisposable
     /// <summary>A tab left its group (closed, or replaced as the preview).</summary>
     public event Action<EditorTab>? TabClosed;
 
+    /// <summary>
+    /// A tab was asked for and is to be looked at: a file opened with the keyboard, a view, a new file. Whatever covers the
+    /// editors (the Settings sheet) gets out of its way. Not raised for a tab opened beside what the user is doing.
+    /// </summary>
+    public event Action? TabWanted;
+
     /// <summary>Runs before a file is written (format on save, code actions on save); the save waits for it.</summary>
     public Func<EditorTab, Task>? BeforeSave { get; set; }
 
@@ -486,14 +492,27 @@ public sealed partial class Workbench : ObservableObject, IDisposable
 
     // ── Opening ──────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Opens a file in the active group (or brings its tab forward); <paramref name="preview"/> for a single click in the explorer.</summary>
-    public async Task<EditorTab?> OpenAsync(string path, bool preview = false, EditorGroup? group = null, bool focus = true)
+    /// <summary>
+    /// Opens a file for work done beside the user's own (the assistant changing it). The keyboard stays where it is. While the
+    /// user is typing in an editor the tab is added behind that editor, so no key meant for one file lands in another;
+    /// otherwise it comes to the front, to be watched.
+    /// </summary>
+    public Task<EditorTab?> OpenBesideAsync(string path) =>
+        OpenAsync(path, focus: false, front: !AllTabs.Any(t => t.Editor is { IsKeyboardFocusWithin: true }));
+
+    /// <summary>
+    /// Opens a file in the active group (or brings its tab forward); <paramref name="preview"/> for a single click in the
+    /// explorer. Without <paramref name="front"/> the tab is there but the one in front stays in front.
+    /// </summary>
+    public async Task<EditorTab?> OpenAsync(string path, bool preview = false, EditorGroup? group = null, bool focus = true, bool front = true)
     {
         group ??= ActiveGroup;
         path = Path.GetFullPath(path);
+        if (focus) TabWanted?.Invoke();
         if (group.Tabs.FirstOrDefault(t => t.Path == path) is { } open)
         {
             if (!preview) open.IsPreview = false;
+            if (!front && group.Active is not null) return open;
             open.FocusOnShow = focus;
             group.Activate(open);
             if (focus) group.Reshow(); // already in front (a double click after a click's preview): the keyboard still goes to it
@@ -557,7 +576,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         };
         Track(tab);
         TabMade?.Invoke(tab);
-        group.Add(tab);
+        group.Add(tab, front);
         return tab;
     }
 
@@ -565,6 +584,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
     public EditorTab OpenView(string label, Func<Avalonia.Controls.Control> make, string? viewPath = null, EditorGroup? group = null)
     {
         group ??= ActiveGroup;
+        TabWanted?.Invoke();
         if (group.Tabs.FirstOrDefault(t => t.ViewFactory is not null && t.Label == label && t.ViewPath == viewPath) is { } open)
         {
             group.Activate(open);
@@ -579,6 +599,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
 
     public EditorTab NewFile()
     {
+        TabWanted?.Invoke();
         var tab = new EditorTab(null, new Document(Rope.Empty), null, FileEncoding.Utf8, default);
         ActiveGroup.Add(tab);
         return tab;

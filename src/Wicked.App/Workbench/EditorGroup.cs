@@ -45,8 +45,11 @@ public sealed partial class EditorGroup(Workbench workbench) : ObservableObject
 
     private int PinnedCount => Tabs.Count(t => t.IsPinned);
 
-    /// <summary>Adds a tab after the active one (never among the pinned ones); a preview tab takes the place of the previous preview.</summary>
-    public void Add(EditorTab tab)
+    /// <summary>
+    /// Adds a tab after the active one (never among the pinned ones); a preview tab takes the place of the previous preview.
+    /// The new tab comes to the front unless <paramref name="front"/> is false and another tab is there to stay in front.
+    /// </summary>
+    public void Add(EditorTab tab, bool front = true)
     {
         if (tab.IsPreview && Tabs.FirstOrDefault(t => t.IsPreview) is { } preview)
         {
@@ -64,7 +67,7 @@ public sealed partial class EditorGroup(Workbench workbench) : ObservableObject
 
         Workbench.TabAdded(tab);
 
-        Activate(tab);
+        if (front || Active is null || !Tabs.Contains(Active)) Activate(tab);
     }
 
     /// <summary>Removes a tab (the caller has dealt with unsaved changes); the neighbor to its right, else left, becomes active.</summary>

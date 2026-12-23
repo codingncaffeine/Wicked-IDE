@@ -1182,4 +1182,79 @@ public sealed class AgentWindowTests
             return 0;
         });
     }
+
+    /// <summary>Holds a step back until the test has put the keyboard where it wants it.</summary>
+    private static async IAsyncEnumerable<ChatChunk> WhenTold(Task go, IAsyncEnumerable<ChatChunk> then, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await go.WaitAsync(ct);
+        await foreach (var chunk in then.WithCancellation(ct)) yield return chunk;
+    }
+
+    /// <summary>
+    /// The assistant opens the files it changes. That never moves the keyboard: words typed for the next message stay in the
+    /// composer, and while the user types in a file of their own the assistant's file opens behind it.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheKeyboardStaysWhereItIsWhenTheAssistantOpensAFile()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "hello world\n");
+        File.WriteAllText(Path.Combine(root, "mine.txt"), "my own work\n");
+        File.WriteAllText(Path.Combine(root, "other.txt"), "first draft\n");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        var (second, third) = (new TaskCompletionSource(), new TaskCompletionSource());
+        world.Engine.Script = (request, ct) => request.Messages.Count(m => m.Role == ChatRole.Tool) switch
+        {
+            0 => Call("c1", "edit_file", """{"path":"notes.txt","old_text":"hello world","new_text":"hello agent"}""", ct),
+            1 => WhenTold(second.Task, Call("c2", "create_file", """{"path":"made.txt","content":"made by the agent\n"}""", ct), ct),
+            2 => WhenTold(third.Task, Call("c3", "edit_file", """{"path":"other.txt","old_text":"first draft","new_text":"second draft"}""", ct), ct),
+            _ => FakeEngine.Reply("All three done.", 2, TimeSpan.FromMilliseconds(5), ct),
+        };
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null && WorkbenchWindowTests.Rows(window).Any(), 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel, 5), "no model selected");
+            ChatUi.Send(window, "Change the greeting, then make a file, then fix the draft");
+            Assert.True(Ui.PumpUntil(() => chat.Messages.LastOrDefault()?.Steps.Any(s => s.IsAsking) == true, 10), "the edit did not ask");
+            Input.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "StepAlways" && b.IsEffectivelyVisible));
+            Assert.True(Ui.PumpUntil(() => shell.Workbench.AllTabs.Any(t => t.Title == "notes.txt" && t.Document.Text.ToString() == "hello agent\n"), 10), "the first edit did not land");
+
+            // The next message is being typed while the assistant makes a file: the file shows, the words stay in the composer.
+            var composer = ChatUi.Control<TextBox>(window, "Composer");
+            ChatUi.Type(window, "and then ");
+            Assert.True(composer.IsFocused, "the composer does not have the keyboard");
+            second.SetResult();
+            Assert.True(Ui.PumpUntil(() => shell.Workbench.ActiveTab is { Title: "made.txt", Editor: { } e } && e.IsAttachedToVisualTree(), 10), "the new file is not shown");
+            Ui.Pump(0.3);
+            Assert.True(composer.IsFocused, "the assistant's file took the keyboard from the composer");
+            window.KeyTextInput("the tests");
+            Ui.Pump(0.1);
+            Assert.Equal("and then the tests", chat.Draft);
+            Assert.Equal("made by the agent\n", shell.Workbench.ActiveTab!.Document.Text.ToString());
+
+            // The user is typing in a file of their own while the assistant changes another: theirs stays in front with the
+            // keyboard, the other opens behind it, and no key lands in it.
+            var mine = WorkbenchWindowTests.OpenByClicks(window, shell, "mine.txt");
+            window.KeyTextInput("x");
+            third.SetResult();
+            Assert.True(Ui.PumpUntil(() => shell.Workbench.AllTabs.Any(t => t.Title == "other.txt" && t.Document.Text.ToString() == "second draft\n"), 10), "the third step did not land");
+            Ui.Pump(0.3);
+            Assert.Same(mine, shell.Workbench.ActiveTab);
+            Assert.True(mine.Editor!.IsFocused, "the user's editor lost the keyboard");
+            window.KeyTextInput("y");
+            Ui.Pump(0.1);
+            Assert.Equal("xymy own work\n", mine.Document.Text.ToString());
+            Assert.Equal("second draft\n", shell.Workbench.AllTabs.Single(t => t.Title == "other.txt").Document.Text.ToString());
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 10), "the turn did not finish");
+            window.Close();
+            return 0;
+        });
+    }
 }

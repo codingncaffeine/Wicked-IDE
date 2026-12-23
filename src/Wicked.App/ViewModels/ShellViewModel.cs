@@ -54,6 +54,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             Detail: "Your unsaved text was written on an older version of this file. Saving will ask before it replaces what is on disk. Click to compare the two versions."));
         SourceControl = new Git.SourceControlViewModel(this, paths, Notices, _post);
         Workbench.ActiveEditorChanged += OnActiveEditorChanged;
+        Workbench.TabWanted += UncoverEditors;
         Workbench.FolderOpened += folder => _ = RememberFolderAsync(folder);
         Workbench.AfterOpenFolder = RestoreFolderAsync;
         Workbench.CompareWithSaved = CompareWithSaved;
@@ -357,6 +358,18 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void CloseSettings() => SettingsOpen = false;
+
+    /// <summary>
+    /// A tab was asked for: the sheets that cover the editors close, so that what was asked for is not opened behind them
+    /// (Keyboard Shortcuts from the Settings sheet, a file picked while the model catalog is up).
+    /// </summary>
+    private void UncoverEditors()
+    {
+        if (SettingsOpen) SettingsOpen = false;
+        if (Models.Browse.IsOpen) Models.Browse.Close();
+        if (Notifications.IsOpen) Notifications.IsOpen = false;
+        if (WhatsNew.IsOpen) WhatsNew.IsOpen = false;
+    }
 
     [RelayCommand]
     private void OpenSettings() => SettingsOpen = true;

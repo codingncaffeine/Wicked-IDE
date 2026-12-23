@@ -160,6 +160,7 @@ public sealed partial class Workbench
     /// <summary>A file that does not exist yet, opened as an empty tab with its name (wicked new.md): the first save makes it.</summary>
     public EditorTab OpenNew(string path)
     {
+        TabWanted?.Invoke();
         if (AllTabs.FirstOrDefault(t => t.Path == path) is { } open)
         {
             ActiveGroup.Activate(open);
