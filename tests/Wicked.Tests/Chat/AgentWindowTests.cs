@@ -84,7 +84,7 @@ public sealed class AgentWindowTests
             Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 10), "the turn did not finish");
             Assert.Single(reply.Blocks);
             Assert.Equal("I will look at the greeting.\n\nIt says world; I will change it.\n\nAll done.", reply.Text);
-            Assert.Contains("notes.txt", world.Engine.Requests[0].Messages[0].Content, StringComparison.Ordinal);
+            Assert.Contains("The project's files: App/App.csproj, notes.txt\n", world.Engine.Requests[0].Messages[0].Content, StringComparison.Ordinal);
             Assert.Contains("dotnet run --project App/App.csproj", world.Engine.Requests[0].Messages[0].Content, StringComparison.Ordinal);
             Assert.True(Ui.PumpUntil(() => world.Store.All.Count == 1 && world.Store.All[0].Messages[^1].Steps?.Count == 2 && world.Store.All[0].Messages[^1].Content == reply.Text, 5), "the turn was not saved");
             window.Close();
@@ -102,6 +102,37 @@ public sealed class AgentWindowTests
             Assert.Single(kept.Blocks);
             Assert.True(Ui.PumpUntil(() => again.GetVisualDescendants().OfType<MarkdownView>().Count(v => v.Name == "StepSaid" && v.IsEffectivelyVisible) == 2, 5), "the words are not above their steps after a restart");
             again.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>The paths the model is given are the project's own, wherever Wicked was started from.</summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task AFileLookedForInTheWrongFolderIsNamedByItsPathInTheProject()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(Path.Combine(root, "src"));
+        File.WriteAllText(Path.Combine(root, "src", "notes.txt"), "hello world\n");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = (request, ct) => request.Messages.Any(m => m.Role == ChatRole.Tool)
+            ? FakeEngine.Reply("Done.", 1, TimeSpan.FromMilliseconds(5), ct)
+            : Call("c1", "read_file", """{"path":"bin/notes.txt"}""", ct);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel, 5), "no model selected");
+            chat.Draft = "Read the notes";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming && world.Engine.Requests.Count == 2, 10), "the turn did not finish");
+            Assert.Contains("The project's files: src/notes.txt\n", world.Engine.Requests[0].Messages[0].Content, StringComparison.Ordinal);
+            Assert.EndsWith(" The project has src/notes.txt.", world.Engine.Requests[1].Messages.Single(m => m.Role == ChatRole.Tool).Content, StringComparison.Ordinal);
+            window.Close();
             return 0;
         });
     }

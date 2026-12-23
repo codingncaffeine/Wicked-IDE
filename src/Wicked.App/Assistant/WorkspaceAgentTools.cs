@@ -91,7 +91,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             sb.Append(Path.GetFileName(project) == "Cargo.toml" ? "The program runs with: cargo run\n" : $"The program runs with: dotnet run --project {where}\nIt builds with: dotnet build {where}\n");
         }
 
-        if (shell.Workbench.Index is { } index) sb.Append(await Task.Run(() => FileList([.. index.Files.Select(Relative)]), ct));
+        if (shell.Workbench.Index is { } index) sb.Append(await Task.Run(() => FileList(index.Files), ct));
         if (active is not null) sb.Append("The file in front of the user: ").Append(Relative(active)).Append(" (the request may be about another file: search for the words it uses)\n");
         if (open.Count > 0) sb.Append("Open files: ").Append(string.Join(", ", open.Select(Relative))).Append('\n');
         foreach (var name in new[] { "AGENTS.md", ".wicked/rules.md", "CLAUDE.md", ".github/copilot-instructions.md" })
@@ -355,7 +355,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (IAgentSteps Turn, string After)> _unsaved = new(StringComparer.Ordinal);
 
     /// <summary>The project's files with the name of one that is not there: a model often has the name right and the folder wrong.</summary>
-    private string MeantFor(string path) => shell.Workbench.Index is { } index ? SameName([.. index.Files.Select(Relative)], path) : "";
+    private string MeantFor(string path) => shell.Workbench.Index is { } index ? SameName(index.Files, path) : "";
 
     internal static string SameName(IReadOnlyList<string> files, string path)
     {
