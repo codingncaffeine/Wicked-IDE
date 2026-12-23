@@ -239,6 +239,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         var removed = oldText.Count(c => c == '\n') + 1;
         var added = newText.Count(c => c == '\n') + 1;
         await steps.UpdateAsync(() => step.Detail = Preview(oldText, newText));
+        var (before, after) = ("", "");
         if (!await ConsentAsync(steps, step, $"Change {removed} line{(removed == 1 ? "" : "s")} in {path}?", _editsAllowed, () => _editsAllowed = true, ct)) return "The user did not allow this edit.";
         var applied = await Dispatcher.UIThread.InvokeAsync(async () =>
         {
@@ -248,9 +249,13 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             var current = doc.Text.ToString();
             var where = current.IndexOf(oldText, StringComparison.Ordinal);
             if (where < 0) return false;
-            return doc.Apply([new TextChange(where, oldText.Length, newText)], [Selection.Caret(where + newText.Length)]);
+            if (!doc.Apply([new TextChange(where, oldText.Length, newText)], [Selection.Caret(where + newText.Length)])) return false;
+            before = current;
+            after = doc.Text.ToString();
+            return true;
         });
         if (!applied) throw new AgentToolException($"{path} changed while the edit waited; read it again.");
+        await steps.ChangedAsync(new AgentFileChange(full, Relative(full), before, after));
         await steps.UpdateAsync(() =>
         {
             step.Text = $"Edited {path} (−{removed} +{added})";
@@ -258,6 +263,47 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         });
         return $"Edited {path}: {removed} line(s) replaced by {added}. The change is in the editor, unsaved.";
     }
+
+    public Task<string> UndoAsync(IReadOnlyList<AgentFileChange> changes) => Dispatcher.UIThread.InvokeAsync(async () =>
+    {
+        var undone = 0;
+        var kept = new List<string>();
+        foreach (var change in changes.Reverse())
+        {
+            var tab = shell.Workbench.AllTabs.FirstOrDefault(t => t.Path == change.Path);
+            if (change.Before is null)
+            {
+                // A file the turn created goes, unless something was written in it since.
+                if (!File.Exists(change.Path)) continue;
+                var now = tab?.Document.Text.ToString() ?? (await File.ReadAllTextAsync(change.Path)).Replace("\r\n", "\n", StringComparison.Ordinal);
+                if (now != change.After)
+                {
+                    kept.Add(change.Name);
+                    continue;
+                }
+
+                if (tab is not null && shell.Workbench.Groups.FirstOrDefault(g => g.Tabs.Contains(tab)) is { } group) await shell.Workbench.CloseAsync(tab, group);
+                File.Delete(change.Path);
+                undone++;
+                continue;
+            }
+
+            tab ??= await shell.Workbench.OpenAsync(change.Path);
+            if (tab is null || tab.Document.Text.ToString() is not { } current || current != change.After)
+            {
+                kept.Add(change.Name);
+                continue;
+            }
+
+            // One edit in the editor, so the editor's own Undo brings the agent's work back.
+            if (tab.Document.Apply([new TextChange(0, current.Length, change.Before)], [Selection.Caret(0)])) undone++;
+            else kept.Add(change.Name);
+        }
+
+        var said = undone == 0 ? "" : undone == 1 ? "Put 1 file back as it was." : $"Put {undone} files back as they were.";
+        if (kept.Count > 0) said += (said.Length > 0 ? " " : "") + $"{string.Join(", ", kept)} {(kept.Count == 1 ? "was" : "were")} changed afterwards and left alone.";
+        return said;
+    });
 
     private static string Preview(string oldText, string newText)
     {
@@ -272,7 +318,9 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         await steps.UpdateAsync(() => step.Detail = string.Join('\n', content.Split('\n').Take(12)));
         if (!await ConsentAsync(steps, step, $"Create {path}?", _editsAllowed, () => _editsAllowed = true, ct)) return "The user did not allow creating this file.";
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        await Wicked.Core.Files.TextFile.WriteAsync(full, content.Replace("\r\n", "\n", StringComparison.Ordinal), Wicked.Core.Files.FileEncoding.Utf8, ct);
+        var written = content.Replace("\r\n", "\n", StringComparison.Ordinal);
+        await Wicked.Core.Files.TextFile.WriteAsync(full, written, Wicked.Core.Files.FileEncoding.Utf8, ct);
+        await steps.ChangedAsync(new AgentFileChange(full, Relative(full), null, written));
         await Dispatcher.UIThread.InvokeAsync(() => shell.Workbench.OpenAsync(full));
         await steps.UpdateAsync(() =>
         {

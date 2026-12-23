@@ -95,9 +95,18 @@ public sealed partial class AgentStep : ObservableObject
     }
 }
 
+/// <summary>
+/// A file an agent turn changed, for taking the turn back: its text before the turn's first change (null when the turn
+/// created the file) and after its last.
+/// </summary>
+public sealed record AgentFileChange(string Path, string Name, string? Before, string After);
+
 /// <summary>Where an agent's steps are shown (the assistant turn that is running); any thread.</summary>
 public interface IAgentSteps
 {
+    /// <summary>The turn changed a file (noted on the UI thread), so the whole turn can be taken back later.</summary>
+    Task ChangedAsync(AgentFileChange change) => Task.CompletedTask;
+
     /// <summary>A new step in the turn, made on the UI thread; awaits until it is there.</summary>
     Task<AgentStep> AddAsync(string icon, string text);
 
@@ -115,4 +124,10 @@ public interface IAgentTools
 
     /// <summary>Runs one call (asking first when it changes something), and gives the model's view of the result.</summary>
     Task<string> RunAsync(ChatToolCall call, IAgentSteps steps, CancellationToken ct);
+
+    /// <summary>
+    /// Takes a turn's changes back: an edited file gets the text it had, a created file is deleted. A file changed since
+    /// (by the user, or by a later turn) is left alone. Says what was done, in a sentence for the chat.
+    /// </summary>
+    Task<string> UndoAsync(IReadOnlyList<AgentFileChange> changes) => Task.FromResult("");
 }

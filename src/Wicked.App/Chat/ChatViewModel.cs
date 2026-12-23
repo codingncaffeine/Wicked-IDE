@@ -374,6 +374,12 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         var user = new ChatMessageViewModel(this, ChatRole.User, text, images);
         Messages.Add(user);
         var sent = await _host.WithContextAsync(text, IncludeActiveFile && _host.ActiveFileName is not null, _sentFiles, AgentMode && CanUseAgent);
+        if (_noteForModel.Length > 0)
+        {
+            sent = _noteForModel + sent;
+            _noteForModel = "";
+        }
+
         if (sent != text) user.SentText = sent;
         if (Messages.Count == 1 && _title == NewTitle) SetTitle(TitleFrom(text));
         await RunReplyAsync();

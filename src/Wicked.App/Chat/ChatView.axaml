@@ -286,6 +286,13 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
+                  <Border Name="TurnChanges" Classes="agentstep" IsVisible="{Binding HasChanges}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <TextBlock Name="ChangesText" Text="{Binding ChangesText}" FontSize="{DynamicResource Font.Size.Small}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="4,0,0,0" />
+                      <Button Name="UndoChanges" Grid.Column="1" Classes="secondary small" Content="Undo all" Command="{Binding UndoChangesCommand}" IsVisible="{Binding CanUndoChanges}"
+                              ToolTip.Tip="Put every file this reply changed back as it was" VerticalAlignment="Center" />
+                    </Grid>
+                  </Border>
                   <TextBlock Name="WaitingText" Text="{Binding Status}" Classes="muted" IsVisible="{Binding IsWaiting}" />
                   <chat:MarkdownView Name="AnswerView" Blocks="{Binding Blocks}" />
                   <Border Classes="replyerror" IsVisible="{Binding HasError}">

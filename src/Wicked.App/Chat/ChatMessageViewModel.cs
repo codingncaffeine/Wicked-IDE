@@ -39,6 +39,41 @@ public sealed partial class ChatMessageViewModel : ObservableObject
 
     internal void StepsChanged() => OnPropertyChanged(nameof(HasSteps));
 
+    private readonly List<Wicked.App.Assistant.AgentFileChange> _changes = [];
+
+    /// <summary>The files this agent turn changed, each once: as it was before the turn and as the turn left it.</summary>
+    public IReadOnlyList<Wicked.App.Assistant.AgentFileChange> Changes => _changes;
+
+    public bool HasChanges => _changes.Count > 0;
+
+    /// <summary>The line under the steps: what the turn changed, or what taking it back did.</summary>
+    [ObservableProperty]
+    private string _changesText = "";
+
+    /// <summary>"Undo all" is offered until it has been used.</summary>
+    [ObservableProperty]
+    private bool _canUndoChanges;
+
+    internal void RecordChange(Wicked.App.Assistant.AgentFileChange change)
+    {
+        var at = _changes.FindIndex(c => c.Path == change.Path);
+        // A file changed twice in the turn goes back to how it was before the first change.
+        if (at >= 0) _changes[at] = _changes[at] with { After = change.After };
+        else _changes.Add(change);
+        ChangesText = _changes.Count == 1 ? $"Changed {_changes[0].Name}" : $"Changed {_changes.Count} files: {string.Join(", ", _changes.Select(c => c.Name))}";
+        CanUndoChanges = true;
+        OnPropertyChanged(nameof(HasChanges));
+    }
+
+    internal void ChangesTakenBack(string said)
+    {
+        ChangesText = said;
+        CanUndoChanges = false;
+    }
+
+    [RelayCommand]
+    private Task UndoChanges() => _owner.UndoChangesAsync(this);
+
     /// <summary>The turn's tool calls and their answers, sent back to the model with the later turns (never shown as text).</summary>
     public List<ChatMessage> Transcript { get; } = [];
 

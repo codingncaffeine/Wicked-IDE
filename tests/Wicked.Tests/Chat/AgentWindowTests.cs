@@ -143,6 +143,97 @@ public sealed class AgentWindowTests
         });
     }
 
+    /// <summary>A turn that changes one file and makes another, then says so.</summary>
+    private static IAsyncEnumerable<ChatChunk> TwoChanges(ChatRequest request, CancellationToken ct)
+    {
+        // Counted from the last question on, so a second question starts the same plan again.
+        var answers = request.Messages.Reverse().TakeWhile(m => m.Role != ChatRole.User).Count(m => m.Role == ChatRole.Tool);
+        return answers switch
+        {
+            0 => Call("c1", "edit_file", """{"path":"notes.txt","old_text":"hello world","new_text":"hello agent"}""", ct),
+            1 => Call("c2", "create_file", """{"path":"docs/new.txt","content":"made by the agent\n"}""", ct),
+            _ => FakeEngine.Reply("Both done.", 2, TimeSpan.FromMilliseconds(5), ct),
+        };
+    }
+
+    [Trait("Tier", "Window")]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UndoAllPutsBackEveryFileATurnChangedAndLeavesAloneWhatTheUserChangedSince(bool userEditsAfter)
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "hello world\n");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = TwoChanges;
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel && chat.AgentMode, 5), "no agent");
+            chat.Draft = "Change the greeting and add a doc";
+            chat.SendCommand.Execute(null);
+            var reply = () => chat.Messages.Last();
+            Assert.True(Ui.PumpUntil(() => reply().Steps.Any(s => s.IsAsking), 10), "the edit did not ask");
+            Assert.False(reply().HasChanges);
+            Input.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "StepAlways" && b.IsEffectivelyVisible));
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 10), "the turn did not finish");
+            var made = Path.Combine(root, "docs", "new.txt");
+            Assert.True(File.Exists(made));
+            var notes = shell.Workbench.AllTabs.Single(t => t.Title == "notes.txt");
+            Assert.Equal("hello agent\n", notes.Document.Text.ToString());
+
+            // Under the steps: what the turn changed, and one button to take all of it back.
+            var line = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ChangesText" && t.IsEffectivelyVisible);
+            Assert.Equal("Changed 2 files: notes.txt, docs/new.txt", line.Text);
+            Wicked.Tests.Models.ModelsUi.Shot(window, userEditsAfter ? "agent-undo-all-edited" : "agent-undo-all");
+            if (userEditsAfter) notes.Document.Apply([new Wicked.Editor.Model.TextChange(0, 0, "// mine\n")], [Wicked.Editor.Model.Selection.Caret(0)]);
+            Input.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "UndoChanges" && b.IsEffectivelyVisible));
+            Assert.True(Ui.PumpUntil(() => !reply().CanUndoChanges, 5), "Undo all did nothing");
+
+            // The file the turn made is gone with its tab. The edited one is as it was, unless the user wrote in it afterwards.
+            Assert.False(File.Exists(made));
+            Assert.DoesNotContain(shell.Workbench.AllTabs, t => t.Title == "new.txt");
+            if (userEditsAfter)
+            {
+                Assert.Equal("// mine\nhello agent\n", notes.Document.Text.ToString());
+                Assert.Equal("Put 1 file back as it was. notes.txt was changed afterwards and left alone.", line.Text);
+            }
+            else
+            {
+                Assert.Equal("hello world\n", notes.Document.Text.ToString());
+                Assert.Equal("Put 2 files back as they were.", line.Text);
+                // The editor's own Undo brings the agent's edit back: taking a turn back is one more edit, not a loss.
+                notes.Document.Undo();
+                Assert.Equal("hello agent\n", notes.Document.Text.ToString());
+                notes.Document.Redo();
+            }
+
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), b => b.Name == "UndoChanges" && b.IsEffectivelyVisible);
+
+            // The model hears of it with the next question, once.
+            world.Engine.Script = (_, ct) => FakeEngine.Reply("Understood.", 2, TimeSpan.FromMilliseconds(5), ct);
+            string Ask(string question)
+            {
+                var before = world.Engine.Requests.Count;
+                chat.Draft = question;
+                chat.SendCommand.Execute(null);
+                Assert.True(Ui.PumpUntil(() => world.Engine.Requests.Count > before && !chat.IsStreaming, 10), $"\"{question}\" was not answered");
+                return world.Engine.Requests.Last().Messages.Last(m => m.Role == ChatRole.User).Content;
+            }
+
+            Assert.Contains("the user took back the file changes of an earlier turn of yours", Ask("Never mind that."), StringComparison.Ordinal);
+            Assert.DoesNotContain("took back", Ask("Thanks."), StringComparison.Ordinal);
+            window.Close();
+            return 0;
+        });
+    }
+
     [Trait("Tier", "Window")]
     [Fact]
     public async Task TheOpenFileGoesToTheModelOnceAndAgainOnlyAfterItChanges()

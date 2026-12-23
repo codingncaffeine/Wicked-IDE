@@ -79,6 +79,21 @@ public sealed partial class ChatViewModel
         }).GetTask();
 
         public Task UpdateAsync(Action change) => Dispatcher.UIThread.InvokeAsync(change).GetTask();
+
+        public Task ChangedAsync(AgentFileChange change) => Dispatcher.UIThread.InvokeAsync(() => message.RecordChange(change)).GetTask();
+    }
+
+    /// <summary>What the next question tells the model first (the user took a turn's changes back), then nothing again.</summary>
+    private string _noteForModel = "";
+
+    /// <summary>"Undo all" on a reply: every file the turn changed goes back, and the model is told with the next question.</summary>
+    internal async Task UndoChangesAsync(ChatMessageViewModel message)
+    {
+        if (_host.Agent is not { } tools || !message.CanUndoChanges) return;
+        if (IsStreaming) await StopAndWaitAsync();
+        var said = await tools.UndoAsync(message.Changes);
+        message.ChangesTakenBack(said.Length > 0 ? said : "Nothing was left to put back.");
+        _noteForModel = "Note: the user took back the file changes of an earlier turn of yours. " + said + " Read a file again before you rely on what it holds.\n\n";
     }
 
     /// <summary>
