@@ -121,9 +121,12 @@ public sealed class PolishWindowTests
             var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, root);
             try
             {
+                // The code starts in a theme named here (Wicked Dark, whose code colors are Dark+), not in whatever theme the
+                // test before this one left on the editor services they share.
+                shell.Themes.Apply(shell.Themes.Find("Wicked Dark"), Wicked.App.Editor.EditorServices.Ready.Result);
+                Wicked.App.Editor.EditorServices.Ready.Result.Apply(new Wicked.Core.Settings.WickedSettings());
                 var view = WorkbenchWindowTests.OpenByClicks(window, shell, "a.cs").Editor!.View;
-                Assert.True(Ui.PumpUntil(() => view.Syntax is { } s && s.ValidLines == view.Document.Text.LineCount, 20), "the file was not highlighted");
-                Assert.Equal(darkPlus, ColorAt(view.Syntax!, 0, 0));
+                Assert.True(Ui.PumpUntil(() => view.Syntax is { } s && s.ValidLines == view.Document.Text.LineCount && ColorAt(s, 0, 0) == darkPlus, 20), "the file was not highlighted in Dark+");
 
                 // The user's path: Settings, the theme box, Neon (whose code colors are Dracula's).
                 shell.SettingsOpen = true;
@@ -135,7 +138,7 @@ public sealed class PolishWindowTests
             finally
             {
                 var services = Wicked.App.Editor.EditorServices.Ready.Result;
-                shell.Themes.Apply(shell.Themes.Builtins[0], services);
+                shell.Themes.Apply(shell.Themes.Find("Wicked Dark"), services); // what a window no test has themed draws with
                 services.Apply(new Wicked.Core.Settings.WickedSettings());
                 window.Close();
             }

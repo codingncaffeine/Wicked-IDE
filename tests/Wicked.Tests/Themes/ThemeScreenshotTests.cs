@@ -60,7 +60,7 @@ public sealed class ThemeScreenshotTests
             finally
             {
                 var services = EditorServices.Ready.Result;
-                shell.Themes.Apply(shell.Themes.Builtins[0], services);
+                shell.Themes.Apply(shell.Themes.Find("Wicked Dark"), services); // what a window no test has themed draws with
                 services.Apply(new Wicked.Core.Settings.WickedSettings());
                 window.Close();
             }
