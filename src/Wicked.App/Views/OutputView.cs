@@ -1,28 +1,35 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Wicked.App.Editor;
 using Wicked.App.Shell;
+using Wicked.Core.Terminal;
+using Wicked.Editor.Features;
 
 namespace Wicked.App.Views;
 
 /// <summary>
 /// The Output panel: a channel picker and Clear, over a read-only editor showing the channel (so its text can be searched,
-/// selected and copied like any file's). One editor per channel, made when the channel is first shown.
+/// selected and copied like any file's). One editor per channel, made when the channel is first shown. A file reference
+/// or an address in the text is a link: underlined under the pointer, followed with Ctrl+click, as in the terminal.
 /// </summary>
 public sealed class OutputView : DockPanel
 {
     private readonly OutputLog _log;
     private readonly Func<Wicked.Core.Settings.WickedSettings> _settings;
+    private readonly Action<TerminalLink>? _follow;
     private readonly Dictionary<OutputChannel, CodeEditor> _editors = [];
     private readonly ContentControl _host = new();
     private readonly ComboBox _picker;
 
-    public OutputView(OutputLog log, Func<Wicked.Core.Settings.WickedSettings> settings)
+    /// <summary>The panel over <paramref name="log"/>'s channels; <paramref name="follow"/> opens what a link in the text points at (a file at its line, an address).</summary>
+    public OutputView(OutputLog log, Func<Wicked.Core.Settings.WickedSettings> settings, Action<TerminalLink>? follow = null)
     {
         _log = log;
         _settings = settings;
+        _follow = follow;
         _picker = new ComboBox
         {
             Name = "OutputChannel",
@@ -65,10 +72,81 @@ public sealed class OutputView : DockPanel
             {
                 editor = new CodeEditor(services, channel.Document, null) { Name = "OutputEditor" };
                 editor.ApplySettings(_settings() with { Minimap = false, WordWrap = "on" });
+                if (_follow is not null) _ = new OutputLinks(editor, _follow);
                 _editors[channel] = editor;
             }
         }
 
         _host.Content = editor;
+    }
+}
+
+/// <summary>
+/// The links in a channel's text: what a build prints about a file (<c>src/cart.ts(3,5)</c>, <c>main.rs:12:9</c>,
+/// <c>File "x.py", line 3</c>) and addresses. The one under the pointer is underlined and shows a hand; Ctrl+click follows
+/// it. A plain click still places the caret, so the text can be selected and copied.
+/// </summary>
+internal sealed class OutputLinks
+{
+    public const string Layer = "output-link";
+
+    /// <summary>What the pointer's tip says over a link.</summary>
+    public const string Tip = "Follow link (Ctrl+click)";
+
+    // A line longer than this is a dump, not a message: nobody clicks a path in it, and reading it for links costs.
+    private const int LongestLine = 4000;
+
+    private readonly CodeEditor _editor;
+    private readonly Action<TerminalLink> _follow;
+    private (int Start, int End) _shown = (-1, -1);
+
+    public OutputLinks(CodeEditor editor, Action<TerminalLink> follow)
+    {
+        _editor = editor;
+        _follow = follow;
+        editor.PointerOverText += OnPointer;
+        editor.ClickPreview = OnClick;
+    }
+
+    private (int Start, int End, TerminalLink Link)? LinkAt(int offset)
+    {
+        var text = _editor.Document.Text;
+        if (offset < 0 || offset >= text.Length) return null;
+        var (line, column) = text.Position(offset);
+        var words = text.Line(line);
+        if (words.Length > LongestLine || LinkDetector.At(words, column) is not { } link) return null;
+        var start = text.LineStart(line) + link.Start;
+        return (start, start + link.Length, link);
+    }
+
+    private void OnPointer(int offset, Point at, KeyModifiers mods)
+    {
+        if (LinkAt(offset) is not { } found)
+        {
+            Clear();
+            return;
+        }
+
+        if (_shown == (found.Start, found.End)) return;
+        _shown = (found.Start, found.End);
+        _editor.SetDecorations(Layer, DecorationSet.OfRanges([new RangeDecoration(found.Start, found.End, RangeStyle.Link)]), _editor.Document.Version);
+        _editor.Cursor = new Cursor(StandardCursorType.Hand);
+        ToolTip.SetTip(_editor, Tip);
+    }
+
+    private void Clear()
+    {
+        if (_shown.Start < 0) return;
+        _shown = (-1, -1);
+        _editor.SetDecorations(Layer, DecorationSet.Empty, _editor.Document.Version);
+        _editor.Cursor = new Cursor(StandardCursorType.Ibeam);
+        ToolTip.SetTip(_editor, null);
+    }
+
+    private bool OnClick(int offset, KeyModifiers mods)
+    {
+        if (!mods.HasFlag(KeyModifiers.Control) || LinkAt(offset) is not { } found) return false;
+        _follow(found.Link);
+        return true;
     }
 }

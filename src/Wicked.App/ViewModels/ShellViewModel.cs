@@ -94,7 +94,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(ProblemsTip));
         };
         BottomPanel.Add(PanelIds.Problems, "Problems", () => new Views.ProblemsView { DataContext = Language.Problems });
-        BottomPanel.Add(PanelIds.Output, "Output", () => new Views.OutputView(Output, () => Settings));
+        BottomPanel.Add(PanelIds.Output, "Output", () => new Views.OutputView(Output, () => Settings, link => _ = FollowOutputLinkAsync(link)));
         BottomPanel.IsVisible = false;
         WireLanguage();
         WireSourceControl();
@@ -193,6 +193,39 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         tab.Document.SetSelections([new Selection(start, end)]);
         if (tab.Editor is { } editor) editor.Select(start, end);
         else _post(() => tab.Editor?.Select(start, end));
+    }
+
+    /// <summary>
+    /// A link in the Output panel was followed. An address opens in the browser. A file opens at the line and column its
+    /// message names: a path is read from the open folder, where builds run, and a path written from somewhere below it
+    /// (a task with a folder of its own) is matched to the one file of the project that ends the same way.
+    /// </summary>
+    internal async Task FollowOutputLinkAsync(Wicked.Core.Terminal.TerminalLink link)
+    {
+        if (link.Kind == Wicked.Core.Terminal.LinkKind.Url && !link.Target.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+        {
+            _ = Task.Run(() => Wicked.App.Models.Opener.Open(link.Target));
+            return;
+        }
+
+        var written = link.Kind == Wicked.Core.Terminal.LinkKind.Url && Uri.TryCreate(link.Target, UriKind.Absolute, out var uri) ? Uri.UnescapeDataString(uri.AbsolutePath) : link.Target;
+        var (root, index) = (Workbench.Root, Workbench.Index);
+        var path = await Task.Run(() =>
+        {
+            if (Wicked.App.Terminal.TerminalPanelViewModel.ResolvePath(written, root) is { } direct) return direct;
+            if (root is null || index is null || Path.IsPathRooted(written)) return null;
+            // The index names every file with forward slashes, whatever the system: the written path is read the same way.
+            var tail = written.Replace('\\', '/').TrimStart('.', '/'); // not a path
+            var same = index.Files.Where(f => f == tail || f.EndsWith("/" + tail, StringComparison.Ordinal)).Take(2).ToList(); // not a path
+            return same.Count == 1 ? Path.GetFullPath(Path.Combine(root, same[0])) : null;
+        });
+        if (path is null)
+        {
+            Notices.Post(new Notice("output-link", $"{written} was not found in this folder", NoticeKind.Info));
+            return;
+        }
+
+        await OpenAtAsync(path, Math.Max(0, (link.Line ?? 1) - 1), Math.Max(0, (link.Column ?? 1) - 1));
     }
 
     /// <summary>The panel under the editors: Problems, Output, Terminal and the rest.</summary>
