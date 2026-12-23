@@ -63,7 +63,25 @@ public interface IChatEngine
     IAsyncEnumerable<ChatChunk> StreamAsync(ChatRequest request, CancellationToken ct = default);
 }
 
-public sealed class ChatException(string message, Exception? inner = null) : IOException(message, inner);
+public sealed class ChatException(string message, Exception? inner = null) : IOException(message, inner)
+{
+    /// <summary>How many more times a reply the engine could not read is asked for before the turn ends with the error.</summary>
+    public const int UnreadableRetries = 2;
+
+    /// <summary>
+    /// The engine could not read what the model wrote (a tool call or an answer that broke the model's own format). Nothing
+    /// is wrong with the request, and the model does not write the same words twice, so asking again usually works.
+    /// </summary>
+    public bool OutputUnreadable { get; init; }
+
+    /// <summary>An error the engine sent, in words to show: its own, except where it only says that it could not read the model.</summary>
+    public static ChatException FromEngine(string message)
+    {
+        if (!message.Contains("does not match the expected", StringComparison.OrdinalIgnoreCase)) return new ChatException(message);
+        Log.Warn($"The engine could not read the model's output: {message}");
+        return new ChatException("The model wrote a reply the engine could not read, because it did not follow the model's own format. Send the message again, or try another model.") { OutputUnreadable = true };
+    }
+}
 
 public enum RunState
 {

@@ -188,29 +188,46 @@ public sealed partial class ChatViewModel
             {
                 var calls = new SortedDictionary<int, (string? Id, string? Name, StringBuilder Arguments)>();
                 var said = new StringBuilder();
-                await foreach (var chunk in _services.Chat.StreamAsync(request with { Messages = messages, Tools = offered }, ct).WithCancellation(ct).ConfigureAwait(false))
+                for (var attempt = 0; ; attempt++)
                 {
-                    switch (chunk)
+                    // Whether anything of this round's reply has been shown: a reply that broke off before that can be asked for again unseen.
+                    var shown = false;
+                    try
                     {
-                        case ContentDelta delta:
-                            said.Append(delta.Text);
-                            content.Append(delta.Text);
-                            renderer.AppendContent(delta.Text);
-                            break;
-                        case ReasoningDelta delta:
-                            reasoning.Append(delta.Text);
-                            renderer.AppendReasoning(delta.Text);
-                            break;
-                        case ToolCallDelta call:
-                            if (!calls.TryGetValue(call.Index, out var entry)) calls[call.Index] = entry = (null, null, new StringBuilder());
-                            calls[call.Index] = (call.Id ?? entry.Id, call.Name ?? entry.Name, entry.Arguments.Append(call.Arguments));
-                            break;
-                        case ChatUsage u:
-                            usage = u;
-                            break;
-                        case ChatFinished finished:
-                            reason = finished.Reason;
-                            break;
+                        await foreach (var chunk in _services.Chat.StreamAsync(request with { Messages = messages, Tools = offered }, ct).WithCancellation(ct).ConfigureAwait(false))
+                        {
+                            switch (chunk)
+                            {
+                                case ContentDelta delta:
+                                    shown = true;
+                                    said.Append(delta.Text);
+                                    content.Append(delta.Text);
+                                    renderer.AppendContent(delta.Text);
+                                    break;
+                                case ReasoningDelta delta:
+                                    shown = true;
+                                    reasoning.Append(delta.Text);
+                                    renderer.AppendReasoning(delta.Text);
+                                    break;
+                                case ToolCallDelta call:
+                                    shown = true;
+                                    if (!calls.TryGetValue(call.Index, out var entry)) calls[call.Index] = entry = (null, null, new StringBuilder());
+                                    calls[call.Index] = (call.Id ?? entry.Id, call.Name ?? entry.Name, entry.Arguments.Append(call.Arguments));
+                                    break;
+                                case ChatUsage u:
+                                    usage = u;
+                                    break;
+                                case ChatFinished finished:
+                                    reason = finished.Reason;
+                                    break;
+                            }
+                        }
+
+                        break;
+                    }
+                    catch (ChatException ex) when (ex.OutputUnreadable && !shown && attempt < ChatException.UnreadableRetries && !ct.IsCancellationRequested)
+                    {
+                        // The model began a step in a form the engine could not read: the same request again, which it answers differently.
                     }
                 }
 

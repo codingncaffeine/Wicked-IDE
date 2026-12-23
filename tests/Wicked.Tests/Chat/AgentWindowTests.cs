@@ -106,6 +106,61 @@ public sealed class AgentWindowTests
         });
     }
 
+    /// <summary>What the engine says when the model's reply does not fit the model's own format; nothing of the reply is shown before it.</summary>
+    private static async IAsyncEnumerable<ChatChunk> Unreadable([EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await Task.Delay(5, ct);
+        if (ct.IsCancellationRequested) yield break;
+        throw ChatException.FromEngine("The model produced output that does not match the expected peg-native format");
+    }
+
+    /// <summary>A model that begins a step in a form the engine cannot read: asked again, the turn goes on as if nothing happened.</summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task AReplyTheEngineCouldNotReadIsAskedForAgain()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "hello world\n");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        // The second request of the turn (after the file was read) fails twice before the model gets it right.
+        var failures = 0;
+        world.Engine.Script = (request, ct) => request.Messages.Count(m => m.Role == ChatRole.Tool) == 1 && failures++ < 2 ? Unreadable(ct) : Agent(request, ct);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel, 5), "no model selected");
+            chat.Draft = "Change the greeting";
+            chat.SendCommand.Execute(null);
+            // The step after the two failed tries is the edit, which asks as always.
+            Assert.True(Ui.PumpUntil(() => chat.Messages.LastOrDefault()?.Steps.Any(s => s.IsAsking) == true, 15), $"the edit did not ask: {world.Engine.Requests.Count} requests, error '{chat.Messages.LastOrDefault()?.Error}'");
+            Ui.Pump(0.2);
+            Input.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "StepAllow" && b.IsEffectivelyVisible));
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming && world.Engine.Requests.Count == 5, 15), $"the turn did not finish: {world.Engine.Requests.Count} requests");
+            var reply = chat.Messages[^1];
+            Assert.Null(reply.Error);
+            Assert.Contains("Changed the greeting.", reply.Text, StringComparison.Ordinal);
+            Assert.True(Ui.PumpUntil(() => shell.Workbench.AllTabs.Any(t => t.Document.Text.ToString() == "hello agent\n"), 5), "the edit did not land");
+
+            // A plain question to a model that keeps failing ends with words a person can act on, after the same number of tries.
+            failures = int.MinValue;
+            world.Engine.Script = (_, ct) => Unreadable(ct);
+            var before = world.Engine.Requests.Count;
+            chat.Draft = "And again";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming && chat.Messages[^1].Error is not null, 15), "the failing turn did not end");
+            Assert.Equal(1 + ChatException.UnreadableRetries, world.Engine.Requests.Count - before);
+            Assert.StartsWith("The model wrote a reply the engine could not read", chat.Messages[^1].Error, StringComparison.Ordinal);
+            window.Close();
+            return 0;
+        });
+    }
+
     /// <summary>The paths the model is given are the project's own, wherever Wicked was started from.</summary>
     [Trait("Tier", "Window")]
     [Fact]

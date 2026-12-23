@@ -561,24 +561,39 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         var clock = Stopwatch.StartNew();
         try
         {
-            await foreach (var chunk in _services.Chat.StreamAsync(request, ct).WithCancellation(ct).ConfigureAwait(false))
+            for (var attempt = 0; ; attempt++)
             {
-                switch (chunk)
+                // A reply the engine could not read, before any of it was shown, is asked for again unseen.
+                var shown = false;
+                try
                 {
-                    case ContentDelta delta:
-                        content.Append(delta.Text);
-                        renderer.AppendContent(delta.Text);
-                        break;
-                    case ReasoningDelta delta:
-                        reasoning.Append(delta.Text);
-                        renderer.AppendReasoning(delta.Text);
-                        break;
-                    case ChatUsage u:
-                        usage = u;
-                        break;
-                    case ChatFinished finished:
-                        reason = finished.Reason;
-                        break;
+                    await foreach (var chunk in _services.Chat.StreamAsync(request, ct).WithCancellation(ct).ConfigureAwait(false))
+                    {
+                        switch (chunk)
+                        {
+                            case ContentDelta delta:
+                                shown = true;
+                                content.Append(delta.Text);
+                                renderer.AppendContent(delta.Text);
+                                break;
+                            case ReasoningDelta delta:
+                                shown = true;
+                                reasoning.Append(delta.Text);
+                                renderer.AppendReasoning(delta.Text);
+                                break;
+                            case ChatUsage u:
+                                usage = u;
+                                break;
+                            case ChatFinished finished:
+                                reason = finished.Reason;
+                                break;
+                        }
+                    }
+
+                    break;
+                }
+                catch (ChatException ex) when (ex.OutputUnreadable && !shown && attempt < ChatException.UnreadableRetries && !ct.IsCancellationRequested)
+                {
                 }
             }
         }

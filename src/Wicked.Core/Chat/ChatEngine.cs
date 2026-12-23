@@ -62,7 +62,7 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new ChatException(await ErrorTextAsync(response, ct).ConfigureAwait(false));
+                throw ChatException.FromEngine(await ErrorTextAsync(response, ct).ConfigureAwait(false));
             }
 
             var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
@@ -164,7 +164,7 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
             if (root.TryGetProperty("error", out var error))
             {
                 if (OutOfContext(error) is { } full) throw new ChatException(full);
-                throw new ChatException(error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString()! : error.ToString());
+                throw ChatException.FromEngine(error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString()! : error.ToString());
             }
 
             ContentDelta? content = null;
