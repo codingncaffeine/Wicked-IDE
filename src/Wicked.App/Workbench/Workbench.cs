@@ -329,14 +329,14 @@ public sealed partial class Workbench : ObservableObject, IDisposable
                 IncludeSubdirectories = true,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
             };
-            FileSystemEventHandler changed = (_, e) => Changed(e.FullPath);
+            FileSystemEventHandler changed = (_, e) => Changed(e.FullPath, e.ChangeType);
             _watcher.Created += changed;
             _watcher.Deleted += changed;
             _watcher.Changed += changed;
             _watcher.Renamed += (_, e) =>
             {
-                Changed(e.OldFullPath);
-                Changed(e.FullPath);
+                Changed(e.OldFullPath, WatcherChangeTypes.Deleted);
+                Changed(e.FullPath, WatcherChangeTypes.Created);
             };
             _watcher.Error += (_, e) => Log.Warn($"Watching {folder} failed: {e.GetException().Message}");
             _watcher.EnableRaisingEvents = true;
@@ -351,11 +351,15 @@ public sealed partial class Workbench : ObservableObject, IDisposable
     /// <summary>A file or folder under the open folder changed on disk (raised on the watcher's thread, git's own folder left out); Source Control listens.</summary>
     public event Action<string>? PathChanged;
 
+    /// <summary>The same, with what happened to it: made, written or gone (a rename is the old name gone and the new one made). The language servers listen.</summary>
+    public event Action<string, WatcherChangeTypes>? PathEvent;
+
     // On the watcher's thread: note the path, settle on the UI thread.
-    private void Changed(string path)
+    private void Changed(string path, WatcherChangeTypes kind)
     {
         if (path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.Ordinal)) return;
         PathChanged?.Invoke(path);
+        PathEvent?.Invoke(path, kind);
         lock (_changedPaths) _changedPaths.Add(path);
         Dispatcher.UIThread.Post(() =>
         {

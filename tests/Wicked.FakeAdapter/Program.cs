@@ -4,10 +4,20 @@ using System.Net.Sockets;
 using Wicked.FakeAdapter;
 
 // Runs the scripted debug adapter: over standard input and output, or (with --port N) as a TCP server for one client.
-// With --acp it is a coding agent that speaks the Agent Client Protocol (ScriptedAgent) instead.
+// With --acp it is a coding agent that speaks the Agent Client Protocol (ScriptedAgent) instead, and with --lsp a
+// language server (ScriptedLanguageServer).
 // Flags: --no-terminate (the adapter does not offer a terminate request), --restart (it offers restart).
 
 var arguments = args.ToList();
+if (arguments.Contains("--lsp"))
+{
+    // A language server (ScriptedLanguageServer); --busy N turns its first N diagnostic requests away as "not ready",
+    // --push makes it send some problems by itself as well.
+    var busy = arguments.IndexOf("--busy");
+    await ScriptedLanguageServer.RunAsync(busy >= 0 ? int.Parse(arguments[busy + 1], CultureInfo.InvariantCulture) : 0, arguments.Contains("--push"));
+    return;
+}
+
 if (arguments.Contains("--acp"))
 {
     await ScriptedAgent.RunAsync(arguments.Contains("--sign-in"));

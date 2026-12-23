@@ -26,6 +26,20 @@ public enum InstallKind
 public sealed record ReleaseAsset(string Platform, string Pattern, string Packing, string Program);
 
 /// <summary>
+/// A server that fits only some projects, told by the project's own copy of an npm package. TypeScript is the case: from
+/// version 7 the package carries its own language server, and the versions before it are served through their tsserver.
+/// </summary>
+/// <param name="Package">The package looked for in the project's node_modules.</param>
+/// <param name="MinMajor">The lowest major version of it the server fits, or null for any.</param>
+/// <param name="MaxMajor">The highest, or null for any.</param>
+/// <param name="WithoutIt">Whether the server also fits a project that has no copy of the package.</param>
+/// <param name="OwnProgram">The program in the project's node_modules/.bin that is the server itself, when the package brings it.</param>
+public sealed record ProjectFit(string Package, int? MinMajor, int? MaxMajor, bool WithoutIt, string? OwnProgram = null)
+{
+    public bool Fits(int major) => (MinMajor is null || major >= MinMajor) && (MaxMajor is null || major <= MaxMajor);
+}
+
+/// <summary>
 /// A language server the IDE knows how to find, start and install (D14): which languages it serves, the program names it
 /// goes by, the arguments it takes, and the package that provides it on common systems.
 /// </summary>
@@ -44,6 +58,9 @@ public sealed record LanguageServerSpec(
 {
     /// <summary>The packages that provide it on Arch, Debian/Ubuntu and Fedora, for the hint when it is missing.</summary>
     public IReadOnlyDictionary<string, string> SystemPackages { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Which projects the server fits, when it does not fit them all.</summary>
+    public ProjectFit? Project { get; init; }
 }
 
 /// <summary>The servers the IDE knows. Each language takes the first one in this list that is installed.</summary>
@@ -72,10 +89,18 @@ public static class LanguageServerCatalog
         {
             SystemPackages = new Dictionary<string, string> { ["arch"] = "pyright" },
         },
-        new("typescript-language-server", "TypeScript", ["typescript", "typescriptreact", "javascript", "javascriptreact"], ["typescript-language-server"], ["--stdio"],
-            InstallKind.Npm, Package: "typescript-language-server typescript", Homepage: "https://github.com/typescript-language-server/typescript-language-server", RootMarkers: ["package.json", "tsconfig.json", "jsconfig.json"])
+        // TypeScript 7 and later are their own language server (tsc --lsp): a project's own copy is used, and so are projects
+        // without one. A project still on an earlier TypeScript keeps the server that speaks to that version's tsserver.
+        new("typescript", "TypeScript", ["typescript", "typescriptreact", "javascript", "javascriptreact"], ["tsc"], ["--lsp", "--stdio"],
+            InstallKind.Npm, Package: "typescript", Homepage: "https://www.typescriptlang.org", RootMarkers: ["package.json", "tsconfig.json", "jsconfig.json"])
+        {
+            Project = new ProjectFit("typescript", MinMajor: 7, MaxMajor: null, WithoutIt: true, OwnProgram: "tsc"),
+        },
+        new("typescript-language-server", "TypeScript 6 and earlier", ["typescript", "typescriptreact", "javascript", "javascriptreact"], ["typescript-language-server"], ["--stdio"],
+            InstallKind.Npm, Package: "typescript-language-server typescript@6", Homepage: "https://github.com/typescript-language-server/typescript-language-server", RootMarkers: ["package.json", "tsconfig.json", "jsconfig.json"])
         {
             SystemPackages = new Dictionary<string, string> { ["arch"] = "typescript-language-server" },
+            Project = new ProjectFit("typescript", MinMajor: null, MaxMajor: 6, WithoutIt: false),
         },
         new("gopls", "gopls", ["go"], ["gopls"], [], InstallKind.Go, Package: "golang.org/x/tools/gopls@latest", Homepage: "https://go.dev/gopls", RootMarkers: ["go.mod", "go.work"])
         {

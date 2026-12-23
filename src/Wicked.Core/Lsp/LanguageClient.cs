@@ -30,7 +30,7 @@ public static class LspPaths
 /// capabilities, kept in step with open documents, asked for completions, hovers, definitions and the rest. stderr goes to a
 /// rotating log. Every call is async and none waits on the caller's thread; events are raised on the reader task.
 /// </summary>
-public sealed class LanguageClient : IAsyncDisposable
+public sealed partial class LanguageClient : IAsyncDisposable
 {
     private static readonly TimeSpan ShutdownGrace = TimeSpan.FromSeconds(3);
 
@@ -50,8 +50,14 @@ public sealed class LanguageClient : IAsyncDisposable
         _folders = folders;
     }
 
-    /// <summary>The diagnostics of one document, replacing its previous set.</summary>
+    /// <summary>The diagnostics the server sent for one document by itself, replacing the set it sent before.</summary>
     public event EventHandler<PublishDiagnosticsParams>? Diagnostics;
+
+    /// <summary>
+    /// The diagnostics the server gave for one document when asked (see the part of this class that asks), replacing the
+    /// set it gave before. A server may do both, each for other problems, so the two sets stand side by side.
+    /// </summary>
+    public event EventHandler<PublishDiagnosticsParams>? PulledDiagnostics;
 
     /// <summary><c>window/logMessage</c> and <c>window/showMessage</c> lines (type 1 error … 4 log).</summary>
     public event EventHandler<(int Type, string Message)>? Message;
@@ -139,8 +145,8 @@ public sealed class LanguageClient : IAsyncDisposable
         _rpc.OnRequest("workspace/configuration", (p, _) => Task.FromResult(Configuration(p)));
         _rpc.OnRequest("workspace/workspaceFolders", (_, _) => Task.FromResult(LspShapes.Write(_folders)));
         _rpc.OnRequest("window/workDoneProgress/create", (_, _) => Task.FromResult(default(JsonElement)));
-        _rpc.OnRequest("client/registerCapability", (_, _) => Task.FromResult(default(JsonElement)));
-        _rpc.OnRequest("client/unregisterCapability", (_, _) => Task.FromResult(default(JsonElement)));
+        WireWatch();
+        WirePull();
         _rpc.OnRequest("window/showMessageRequest", (p, _) =>
         {
             OnMessage(p);
@@ -229,8 +235,11 @@ public sealed class LanguageClient : IAsyncDisposable
 
     // ── Documents ────────────────────────────────────────────────────────────────────────────────
 
-    public void Open(string uri, string languageId, int version, string text) =>
+    public void Open(string uri, string languageId, int version, string text)
+    {
         _rpc.Notify("textDocument/didOpen", LspShapes.Write(new DidOpenTextDocumentParams(new TextDocumentItem(uri, languageId, version, text))));
+        PullOpened(uri, version);
+    }
 
     /// <summary>
     /// A document changed to <paramref name="version"/>: the incremental <paramref name="changes"/> (applied in order, each against the
@@ -241,12 +250,20 @@ public sealed class LanguageClient : IAsyncDisposable
         if (SyncKind == 0) return;
         IReadOnlyList<TextDocumentContentChangeEvent> sent = SyncKind == 2 ? changes : [new TextDocumentContentChangeEvent(fullText())];
         _rpc.Notify("textDocument/didChange", LspShapes.Write(new DidChangeTextDocumentParams(new VersionedTextDocumentIdentifier(uri, version), sent)));
+        PullChanged(uri, version);
     }
 
-    public void Save(string uri, string? text = null) =>
+    public void Save(string uri, string? text = null)
+    {
         _rpc.Notify("textDocument/didSave", LspShapes.Write(new DidSaveTextDocumentParams(new TextDocumentIdentifier(uri), IncludesTextOnSave ? text : null)));
+        PullChanged(uri, null);
+    }
 
-    public void Close(string uri) => _rpc.Notify("textDocument/didClose", LspShapes.Write(new DidCloseTextDocumentParams(new TextDocumentIdentifier(uri))));
+    public void Close(string uri)
+    {
+        _rpc.Notify("textDocument/didClose", LspShapes.Write(new DidCloseTextDocumentParams(new TextDocumentIdentifier(uri))));
+        PullClosed(uri);
+    }
 
     private bool IncludesTextOnSave => Initialized.Capabilities.TryGetProperty("textDocumentSync", out var sync) && sync.ValueKind == JsonValueKind.Object
         && sync.TryGetProperty("save", out var save) && save.ValueKind == JsonValueKind.Object
@@ -431,6 +448,7 @@ public sealed class LanguageClient : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        StopPulling();
         try
         {
             if (!_rpc.IsClosed)
@@ -489,12 +507,15 @@ public sealed class LanguageClient : IAsyncDisposable
             "configuration": true,
             "workspaceFolders": true,
             "didChangeConfiguration": { "dynamicRegistration": false },
+            "didChangeWatchedFiles": { "dynamicRegistration": true, "relativePatternSupport": true },
             "symbol": { "dynamicRegistration": false },
-            "executeCommand": { "dynamicRegistration": false }
+            "executeCommand": { "dynamicRegistration": false },
+            "diagnostics": { "refreshSupport": true }
           },
           "textDocument": {
             "synchronization": { "dynamicRegistration": false, "didSave": true, "willSave": false, "willSaveWaitUntil": false },
             "publishDiagnostics": { "relatedInformation": true, "versionSupport": true, "tagSupport": { "valueSet": [1, 2] }, "codeDescriptionSupport": true },
+            "diagnostic": { "dynamicRegistration": false, "relatedDocumentSupport": false },
             "completion": {
               "contextSupport": true,
               "completionItem": {

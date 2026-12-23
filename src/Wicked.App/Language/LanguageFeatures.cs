@@ -46,6 +46,20 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
         bench.TabOpened += OnTabOpened;
         bench.TabClosed += OnTabClosed;
         bench.TabLanguageChanged += OnTabLanguageChanged;
+        // Files that change on disk, straight from the watcher's thread to the servers that asked to hear of them.
+        bench.PathEvent += (path, kind) =>
+        {
+            var type = kind switch
+            {
+                WatcherChangeTypes.Created => FileChangeType.Created,
+                WatcherChangeTypes.Deleted => FileChangeType.Deleted,
+                _ => FileChangeType.Changed,
+            };
+            foreach (var host in Volatile.Read(ref _watching))
+            {
+                if (IsUnder(path, host.Root)) host.FileChanged(path, type);
+            }
+        };
         bench.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Bench.ActiveTab)) ShowStatus();
@@ -100,7 +114,8 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
         "rust-analyzer" => "Rust",
         "csharp-ls" => "C#",
         "pyright" => "Python",
-        "typescript-language-server" => "JavaScript and TypeScript",
+        "typescript" => "JavaScript and TypeScript",
+        "typescript-language-server" => "JavaScript and TypeScript (projects on TypeScript 6 or earlier)",
         "gopls" => "Go",
         "bash-language-server" => "Shell script",
         "marksman" => "Markdown",
@@ -266,8 +281,12 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
             return done.Task;
         };
         _hosts[root] = host;
+        Volatile.Write(ref _watching, [.. _hosts.Values]);
         return host;
     }
+
+    /// <summary>The hosts as the watcher's thread reads them (the dictionary belongs to the UI thread).</summary>
+    private LanguageServerHost[] _watching = [];
 
     /// <summary>Ends the servers of folders that are no longer reachable.</summary>
     public async Task CloseHostsAsync(Func<string, bool> which)
@@ -275,6 +294,7 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
         foreach (var (root, host) in _hosts.Where(h => which(h.Key)).ToList())
         {
             _hosts.Remove(root);
+            Volatile.Write(ref _watching, [.. _hosts.Values]);
             await host.DisposeAsync();
         }
     }
@@ -477,6 +497,7 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
     {
         foreach (var doc in _documents.Values) await doc.DisposeAsync();
         _documents.Clear();
+        Volatile.Write(ref _watching, []);
         foreach (var host in _hosts.Values) await host.DisposeAsync();
         _hosts.Clear();
     }

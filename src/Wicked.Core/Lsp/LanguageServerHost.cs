@@ -35,8 +35,11 @@ public sealed class ServerLocator(string serversFolder, Func<string, string?>? e
 
     public string ServersFolder { get; } = serversFolder;
 
-    /// <summary>The command to run <paramref name="spec"/> here, or null when it is not installed.</summary>
-    public LanguageServerCommand? Find(LanguageServerSpec spec)
+    /// <summary>
+    /// The command to run <paramref name="spec"/> here, or null when it is not installed. <paramref name="projectProgram"/>
+    /// is the project's own copy of the server, which comes before Wicked's and the system's.
+    /// </summary>
+    public LanguageServerCommand? Find(LanguageServerSpec spec, string? projectProgram = null)
     {
         if (userCommands is not null && userCommands.TryGetValue(spec.Id, out var own) && own.Count > 0)
         {
@@ -44,12 +47,15 @@ public sealed class ServerLocator(string serversFolder, Func<string, string?>? e
             return program is null ? null : new LanguageServerCommand(program, [.. own.Skip(1)]);
         }
 
+        if (projectProgram is not null) return new LanguageServerCommand(projectProgram, spec.Arguments);
         foreach (var name in spec.Programs)
         {
             var installed = Installed(spec.Id, name);
             if (installed is not null) return new LanguageServerCommand(installed, spec.Arguments);
             var onPath = OnPath(name);
-            if (onPath is not null) return new LanguageServerCommand(onPath, spec.Arguments);
+            // A program of the system's that goes by the right name may still be the wrong generation (a tsc from before
+            // TypeScript was its own server): only a version the server's rule accepts counts.
+            if (onPath is not null && (spec.Project is not { } fit || (NpmPackages.MajorOfProgram(onPath, fit.Package) is { } major && fit.Fits(major)))) return new LanguageServerCommand(onPath, spec.Arguments);
         }
 
         return null;
@@ -100,6 +106,69 @@ public sealed class ServerLocator(string serversFolder, Func<string, string?>? e
         yield return path;
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) yield break;
         foreach (var ext in new[] { ".exe", ".cmd", ".bat" }) yield return path + ext;
+    }
+}
+
+/// <summary>What is known of npm packages on disk without running npm: where a project's copy is, and which version.</summary>
+public static class NpmPackages
+{
+    /// <summary>The copy of <paramref name="package"/> a file in <paramref name="folder"/> would get (node's rule: the nearest node_modules, from the folder up), and its major version.</summary>
+    public static (string Folder, int Major)? Nearest(string folder, string package)
+    {
+        for (var dir = folder; !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+        {
+            var candidate = Path.Combine(dir, "node_modules", package);
+            if (MajorIn(candidate, package) is { } major) return (candidate, major);
+        }
+
+        return null;
+    }
+
+    /// <summary>The package's program as its project runs it: node_modules/.bin/&lt;name&gt; beside the package's folder.</summary>
+    public static string? ProgramOf(string packageFolder, string program)
+    {
+        var bin = Path.Combine(Path.GetDirectoryName(packageFolder)!, ".bin", program);
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) bin += ".cmd";
+        return File.Exists(bin) ? bin : null;
+    }
+
+    /// <summary>The major version of the <paramref name="package"/> that <paramref name="program"/> belongs to (through its links, up from where it really is), or null when it belongs to none.</summary>
+    public static int? MajorOfProgram(string program, string package)
+    {
+        try
+        {
+            var real = File.ResolveLinkTarget(program, returnFinalTarget: true)?.FullName ?? program;
+            for (var dir = Path.GetDirectoryName(real); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+            {
+                if (MajorIn(dir, package) is { } major) return major;
+                // A launcher beside node_modules (npm's .cmd on Windows, a global install's bin folder).
+                if (MajorIn(Path.Combine(dir, "node_modules", package), package) is { } beside) return beside;
+                if (MajorIn(Path.Combine(dir, "lib", "node_modules", package), package) is { } global) return global;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+
+        return null;
+    }
+
+    private static int? MajorIn(string packageFolder, string package)
+    {
+        var file = Path.Combine(packageFolder, "package.json");
+        try
+        {
+            if (!File.Exists(file)) return null;
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));
+            var root = doc.RootElement;
+            if (root.ValueKind != System.Text.Json.JsonValueKind.Object || !root.TryGetProperty("name", out var name) || name.GetString() != package) return null;
+            if (!root.TryGetProperty("version", out var version) || version.GetString() is not { } text) return null;
+            return int.TryParse(text.AsSpan(0, Math.Max(0, text.IndexOf('.'))), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var major) ? major : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 }
 
@@ -158,18 +227,58 @@ public sealed class LanguageServerHost : IAsyncDisposable
 
     public ServerStatus? StatusOf(string serverId) => _status.TryGetValue(serverId, out var s) ? s : null;
 
-    /// <summary>The server that would serve <paramref name="languageId"/>: the first installed one in the catalog, else the first known (missing).</summary>
+    /// <summary>
+    /// The server that would serve <paramref name="languageId"/>: the first one in the catalog that fits this project and is
+    /// installed, else the first that fits (missing).
+    /// </summary>
     public (LanguageServerSpec Spec, LanguageServerCommand? Command)? Pick(string languageId)
     {
         LanguageServerSpec? first = null;
+        LanguageServerSpec? last = null;
+        var remote = Remote.RemoteFolders.For(Root);
         foreach (var spec in LanguageServerCatalog.For(languageId))
         {
             if (Disabled.Contains(spec.Id)) continue;
+            string? projectProgram = null;
+            if (spec.Project is { } fit)
+            {
+                if (remote is not null)
+                {
+                    // The project's packages stay on the other side, so which version is there is not known here: a server
+                    // that is the package's own program is tried only when no other server for the language is found there.
+                    if (fit.OwnProgram is not null)
+                    {
+                        last ??= spec;
+                        continue;
+                    }
+                }
+                else
+                {
+                    var copy = ProjectCopy(fit.Package);
+                    if (copy is null ? !fit.WithoutIt : !fit.Fits(copy.Value.Major)) continue;
+                    if (copy is not null && fit.OwnProgram is { } program) projectProgram = NpmPackages.ProgramOf(copy.Value.Folder, program);
+                }
+            }
+
             first ??= spec;
-            if ((Remote.RemoteFolders.For(Root) is { } remote ? _locator.FindThere(spec, remote) : _locator.Find(spec)) is { } command) return (spec, command);
+            if ((remote is not null ? _locator.FindThere(spec, remote) : _locator.Find(spec, projectProgram)) is { } command) return (spec, command);
         }
 
+        if (last is not null && remote is not null && _locator.FindThere(last, remote) is { } found) return (last, found);
+        first ??= last;
         return first is null ? null : (first, null);
+    }
+
+    private readonly ConcurrentDictionary<string, (DateTime Read, (string Folder, int Major)? Copy)> _copies = new();
+
+    /// <summary>The project's own copy of an npm package (the nearest node_modules from the folder up), read again after a few seconds: an install changes it.</summary>
+    private (string Folder, int Major)? ProjectCopy(string package)
+    {
+        var now = _time.GetUtcNow().UtcDateTime;
+        if (_copies.TryGetValue(package, out var known) && now - known.Read < TimeSpan.FromSeconds(5)) return known.Copy;
+        var copy = NpmPackages.Nearest(Root, package);
+        _copies[package] = (now, copy);
+        return copy;
     }
 
     /// <summary>The running client for a language, starting its server on first use; null when none is installed or it failed.</summary>
@@ -187,6 +296,19 @@ public sealed class LanguageServerHost : IAsyncDisposable
         var lazy = _clients.GetOrAdd(pick.Spec.Id, _ => new Lazy<Task<LanguageClient?>>(() => StartAsync(pick.Spec, command)));
         var client = await lazy.Value.WaitAsync(ct).ConfigureAwait(false);
         return client is { IsRunning: true } ? client : null;
+    }
+
+    /// <summary>
+    /// A file or folder under the root changed on disk (any thread; the IDE's own watcher says so): every running server that
+    /// asked to hear about such files is told. Nothing is said for a folder that is somewhere else: its paths are not these.
+    /// </summary>
+    public void FileChanged(string path, FileChangeType type)
+    {
+        if (Volatile.Read(ref _disposed) != 0 || _clients.IsEmpty || Remote.RemoteFolders.For(Root) is not null) return;
+        foreach (var lazy in _clients.Values)
+        {
+            if (lazy.IsValueCreated && lazy.Value.IsCompletedSuccessfully && lazy.Value.Result is { IsRunning: true, WatchesFiles: true } client) client.FileChanged(path, type);
+        }
     }
 
     /// <summary>What to install, for a server that is missing.</summary>
@@ -212,7 +334,8 @@ public sealed class LanguageServerHost : IAsyncDisposable
             Directory.CreateDirectory(_logs);
             var client = await LanguageClient.StartAsync(command, Root, Path.Combine(_logs, $"lsp-{spec.Id}.log")).ConfigureAwait(false);
             client.ApplyEdit = ApplyEdit;
-            client.Diagnostics += (_, d) => OnDiagnostics(spec.Id, d);
+            client.Diagnostics += (_, d) => OnDiagnostics(spec.Id, d, pulled: false);
+            client.PulledDiagnostics += (_, d) => OnDiagnostics(spec.Id, d, pulled: true);
             client.Message += (_, m) => Output?.Invoke(spec.Id, m.Message);
             client.Exited += (_, code) => OnExited(spec, command, client, code);
             void Up() => SetStatus(new ServerStatus(spec.Id, client.ServerName, ServerState.Running, command.Executable, client.Loading.IsLoading));
@@ -285,12 +408,40 @@ public sealed class LanguageServerHost : IAsyncDisposable
 
     public DocumentDiagnostics? DiagnosticsFor(string uri) => _diagnostics.TryGetValue(Key(uri), out var d) ? d : null;
 
-    private void OnDiagnostics(string serverId, PublishDiagnosticsParams p)
+    /// <summary>What a server sent by itself and what it gave when asked, per document: each replaces only its own earlier set.</summary>
+    private readonly ConcurrentDictionary<string, (IReadOnlyList<Diagnostic> Pushed, IReadOnlyList<Diagnostic> Pulled)> _parts = new();
+
+    private void OnDiagnostics(string serverId, PublishDiagnosticsParams p, bool pulled)
     {
         var key = Key(p.Uri);
-        if (p.Diagnostics.Count == 0) _diagnostics.TryRemove(key, out _);
-        else _diagnostics[key] = new DocumentDiagnostics(p.Uri, serverId, p.Version, p.Diagnostics);
+        var (pushedNow, pulledNow) = _parts.AddOrUpdate(key,
+            _ => pulled ? ([], p.Diagnostics) : (p.Diagnostics, []),
+            (_, old) => pulled ? (old.Pushed, p.Diagnostics) : (p.Diagnostics, old.Pulled));
+        IReadOnlyList<Diagnostic> all = pulledNow.Count == 0 ? pushedNow : pushedNow.Count == 0 ? pulledNow : Merged(pushedNow, pulledNow);
+        if (all.Count == 0)
+        {
+            _parts.TryRemove(key, out _);
+            _diagnostics.TryRemove(key, out _);
+        }
+        else
+        {
+            _diagnostics[key] = new DocumentDiagnostics(p.Uri, serverId, p.Version, all);
+        }
+
         DiagnosticsChanged?.Invoke(p.Uri);
+    }
+
+    /// <summary>Both sets as one list; a problem a server reports both ways is listed once.</summary>
+    private static List<Diagnostic> Merged(IReadOnlyList<Diagnostic> pushed, IReadOnlyList<Diagnostic> pulled)
+    {
+        var seen = new HashSet<(Range, string, DiagnosticSeverity?, string?)>();
+        var all = new List<Diagnostic>(pushed.Count + pulled.Count);
+        foreach (var d in pushed.Concat(pulled))
+        {
+            if (seen.Add((d.Range, d.Message, d.Severity, d.Source))) all.Add(d);
+        }
+
+        return all;
     }
 
     private void ClearDiagnosticsOf(string serverId)
@@ -298,6 +449,7 @@ public sealed class LanguageServerHost : IAsyncDisposable
         foreach (var (key, d) in _diagnostics)
         {
             if (d.ServerId != serverId || !_diagnostics.TryRemove(key, out _)) continue;
+            _parts.TryRemove(key, out _);
             DiagnosticsChanged?.Invoke(d.Uri);
         }
     }
