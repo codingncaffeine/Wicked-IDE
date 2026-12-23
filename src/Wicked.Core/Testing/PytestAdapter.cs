@@ -5,8 +5,10 @@ using System.Xml.Linq;
 namespace Wicked.Core.Testing;
 
 /// <summary>
-/// Python projects that use pytest, when pytest is installed (a virtual environment in the folder, or on the PATH): tests
-/// listed with <c>pytest --collect-only -q</c>, run by node id, results read from the JUnit XML file pytest writes.
+/// Python projects that use pytest: tests listed with <c>pytest --collect-only -q</c>, run by node id, results read from the
+/// JUnit XML file pytest writes. pytest is run where the project is (the folder with its pyproject.toml, setup.py,
+/// requirements or virtual environment, the opened folder when nothing says), also when all that marks a Python project
+/// is a tests folder with test files in it, and it is taken from the project's virtual environment before the PATH.
 /// </summary>
 public sealed partial class PytestAdapter : ITestAdapter
 {
@@ -17,34 +19,78 @@ public sealed partial class PytestAdapter : ITestAdapter
 
     public string Name => "pytest";
 
-    private static string? Pytest(ToolEnv tools, string folder) =>
-        tools.Find(OperatingSystem.IsWindows() ? "pytest.exe" : "pytest", folder, Local);
+    /// <summary>What makes a folder the place a Python project is run from.</summary>
+    private static readonly string[] ProjectFiles = ["pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile", "tox.ini", "pytest.ini"];
+
+    /// <summary>
+    /// pytest for a project: from its own virtual environment, in its folder or a folder above it up to
+    /// <paramref name="top"/> (a project inside a larger one shares that one's), else from the PATH.
+    /// </summary>
+    private static string? Pytest(ToolEnv tools, string folder, string top)
+    {
+        var name = OperatingSystem.IsWindows() ? "pytest.exe" : "pytest";
+        for (var dir = folder; !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+        {
+            foreach (var local in Local)
+            {
+                var candidate = Path.Combine(dir, local, name);
+                if (File.Exists(candidate)) return candidate;
+            }
+
+            if (dir == top || !dir.StartsWith(top + Path.DirectorySeparatorChar, StringComparison.Ordinal)) break;
+        }
+
+        return tools.Find(name, folder);
+    }
+
+    /// <summary>The folder a set of test files belongs to: the nearest one at or above them (up to <paramref name="top"/>) that is a Python project, else <paramref name="top"/>.</summary>
+    private static string ProjectOf(string folder, string top)
+    {
+        for (var dir = folder; !string.IsNullOrEmpty(dir) && (dir == top || dir.StartsWith(top + Path.DirectorySeparatorChar, StringComparison.Ordinal)); dir = Path.GetDirectoryName(dir))
+        {
+            if (ProjectFiles.Any(f => File.Exists(Path.Combine(dir, f))) || Local.Any(l => Directory.Exists(Path.Combine(dir, l)))) return dir;
+        }
+
+        return top;
+    }
 
     public async Task<IReadOnlyList<TestNode>> DiscoverAsync(TestWorkspace ws, CancellationToken ct)
     {
         var roots = new List<string>();
         foreach (var folder in AdapterSupport.Folders(ws.Root, 2))
         {
-            var marker = new[] { "pytest.ini", "tox.ini", "setup.cfg", "conftest.py" }.Any(m => File.Exists(Path.Combine(folder, m)))
-                || (File.Exists(Path.Combine(folder, "pyproject.toml")) && File.ReadAllText(Path.Combine(folder, "pyproject.toml")).Contains("pytest", StringComparison.Ordinal))
-                || Directory.GetFiles(folder, "test_*.py").Length > 0;
-            if (marker && !roots.Any(r => folder.StartsWith(r + Path.DirectorySeparatorChar, StringComparison.Ordinal))) roots.Add(folder);
+            // Its own pytest settings make a folder a project by itself; test files alone belong to the project around them.
+            var configured = new[] { "pytest.ini", "tox.ini", "setup.cfg" }.Any(m => File.Exists(Path.Combine(folder, m)))
+                || (File.Exists(Path.Combine(folder, "pyproject.toml")) && File.ReadAllText(Path.Combine(folder, "pyproject.toml")).Contains("pytest", StringComparison.Ordinal));
+            var tests = File.Exists(Path.Combine(folder, "conftest.py")) || Directory.GetFiles(folder, "test_*.py").Length > 0 || Directory.GetFiles(folder, "*_test.py").Length > 0;
+            if (!configured && !tests) continue;
+            var root = configured ? folder : ProjectOf(folder, ws.Root);
+            if (roots.Any(r => r == root || root.StartsWith(r + Path.DirectorySeparatorChar, StringComparison.Ordinal))) continue;
+            // One run from the folder above lists what the folders below it would have listed again.
+            roots.RemoveAll(r => r.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+            roots.Add(root);
         }
 
         var nodes = new List<TestNode>();
         foreach (var folder in roots)
         {
-            if (Pytest(ws.Tools, folder) is not { } pytest) continue;
-            var result = await ToolRunner.RunAsync(ws.Tools, pytest, ["--collect-only", "-q", "-p", "no:cacheprovider"], folder, null, ct).ConfigureAwait(false);
             var project = new TestNode("pytest:" + folder, Path.GetFileName(folder), TestKind.Project) { Adapter = this, ProjectPath = folder };
+            nodes.Add(project);
+            if (Pytest(ws.Tools, folder, ws.Root) is not { } pytest)
+            {
+                // Python tests are here and nothing can run them: said, instead of a panel that claims there are no tests.
+                project.State = TestState.Failed;
+                project.Message = "This folder has Python tests, but pytest is not installed. Install it in the project's virtual environment (python -m pip install pytest) or on the PATH, then refresh.";
+                continue;
+            }
+
+            var result = await ToolRunner.RunAsync(ws.Tools, pytest, ["--collect-only", "-q", "-p", "no:cacheprovider"], folder, null, ct).ConfigureAwait(false);
             ParseCollect(project, result.Lines);
             if (project.Children.Count == 0 && result.ExitCode is not (0 or 5))
             {
                 project.State = TestState.Failed;
                 project.Message = string.Join('\n', result.Lines.Where(l => l.Length > 0).TakeLast(12));
             }
-
-            nodes.Add(project);
         }
 
         return nodes;
@@ -74,7 +120,7 @@ public sealed partial class PytestAdapter : ITestAdapter
     {
         var project = request.Project;
         var tests = request.All ? project.Leaves.ToList() : [.. request.Tests.SelectMany(t => t.Leaves).DistinctBy(l => l.Id)];
-        var pytest = Pytest(ws.Tools, project.ProjectPath);
+        var pytest = Pytest(ws.Tools, project.ProjectPath, ws.Root);
         if (pytest is null)
         {
             foreach (var t in tests) sink.Result(new TestResult(t.Id, TestState.Failed, Message: "pytest is not installed"));

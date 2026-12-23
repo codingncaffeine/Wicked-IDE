@@ -192,10 +192,36 @@ public sealed class TestExplorerTests
         var sub = Find(service, "test_sub");
         Assert.Equal((TestState.Failed, "assert 1 == 2", TimeSpan.FromSeconds(0.5)), (sub.State, sub.Message, sub.Duration));
 
-        // Without pytest on the path there is simply nothing to list (no failure to explain).
+        // Without pytest anywhere the project is still listed, and it says what is missing.
         using var without = Service(box, new ToolEnv { Path = box.Path_("empty") }, [new PytestAdapter()]);
         await without.DiscoverAsync(TestContext.Current.CancellationToken).Within();
-        Assert.False(without.HasProjects);
+        var missing = Assert.Single(without.Roots);
+        Assert.Equal(TestState.Failed, missing.State);
+        Assert.Contains("pytest is not installed", missing.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PythonTestsInATestsFolderAreFoundWithoutAnyPytestSettings()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs /bin/sh");
+        using var box = new Sandbox();
+        // A plain project: sources, a tests folder, pytest in the project's own virtual environment and nowhere else.
+        box.Write(Path.Combine("shop", "cart.py"), "def total(): return 1\n");
+        box.Write(Path.Combine("tests", "test_cart.py"), "def test_total(): pass\n");
+        box.Write(Path.Combine("tests", "unit", "test_more.py"), "def test_more(): pass\n");
+        box.Write("collect.txt", "tests/test_cart.py::test_total\ntests/unit/test_more.py::test_more\n\n2 tests collected in 0.01s\n");
+        var venv = box.Path_(Path.Combine(".venv", "bin"));
+        Directory.CreateDirectory(venv);
+        File.WriteAllText(Path.Combine(venv, "pytest"), $"#!/bin/sh\necho \"in $(pwd): $@\" >> \"$FAKE_LOG\"\ncat '{box.Path_("collect.txt")}'\n");
+        MakeExecutable(Path.Combine(venv, "pytest"));
+        using var service = Service(box, Tools(box, box.Path_("none")), [new PytestAdapter()]);
+
+        await service.DiscoverAsync(TestContext.Current.CancellationToken).Within();
+        // One project, the opened folder, with both files' tests; pytest ran there, not inside tests.
+        var project = Assert.Single(service.Roots);
+        Assert.Equal(box.Root, project.ProjectPath);
+        Assert.Equal(["test_total", "test_more"], project.Leaves.Select(l => l.Name));
+        Assert.StartsWith($"in {box.Root}: --collect-only", Logged(box).Single(), StringComparison.Ordinal);
     }
 
     [Fact]

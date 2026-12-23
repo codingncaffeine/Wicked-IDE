@@ -51,6 +51,15 @@ public sealed class TestService : IDisposable
         }
     }
 
+    /// <summary>The projects found, as they stand now.</summary>
+    public IReadOnlyList<TestNode> Roots
+    {
+        get
+        {
+            lock (_gate) return [.. _roots];
+        }
+    }
+
     private TestWorkspace Workspace()
     {
         Directory.CreateDirectory(_workFolder);
