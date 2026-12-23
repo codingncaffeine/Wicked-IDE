@@ -57,7 +57,7 @@ internal static class RunPlanner
             .ToList();
         var byId = variants.ToDictionary(x => x.Variant.Id, x => x.Variant, StringComparer.Ordinal);
         var budget = hardware is null ? null : Recommender.BudgetFor(hardware);
-        var modelsMax = Math.Max(1, modelsMaxInForce ?? modelsMaxSetting ?? AutoModelsMax(variants.Select(x => (x.Model, x.Variant)), catalog, budget, backend));
+        var modelsMax = Math.Max(1, modelsMaxInForce ?? modelsMaxSetting ?? AutoModelsMax(variants.Where(x => !ModelUse.Of(x.Model, x.Variant, catalog).Embeds).Select(x => (x.Model, x.Variant)), catalog, budget, backend));
 
         var globals = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -116,6 +116,13 @@ internal static class RunPlanner
         // A quantized value cache only works with flash attention, so it is not left to the engine's own choice.
         if (quantizedValue && settings.FlashAttention is null) flash = true;
         if (flash is { } f) extra["flash-attn"] = f ? "on" : "off";
+
+        if (use.Embeds)
+        {
+            // Without it the engine refuses the embeddings route. A text has to fit in one batch.
+            extra["embeddings"] = "true";
+            extra["ubatch-size"] = "2048";
+        }
 
         if (settings.KvCacheType is { } cache)
         {

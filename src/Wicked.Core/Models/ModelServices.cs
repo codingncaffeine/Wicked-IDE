@@ -95,6 +95,8 @@ public sealed partial class ModelServices : IAsyncDisposable
         Runtime = new ModelRuntime(this, paths, _http);
         Speeds = new ModelSpeeds(Path.Combine(paths.State, "model-speeds.json"));
         Chat = new ChatEngine(Runtime, _http) { Measured = (id, usage) => Speeds.Record(id, usage.TokensPerSecond, usage.CompletionTokens) };
+        Embedder = new ProjectIndex.EmbeddingServer(paths, _http,
+            () => Runtime.Plan?.Models.FirstOrDefault(m => m.Use.Embeds) is { } m ? (m.Id, m.ModelPath) : null, () => Engines.Current?.ServerPath);
         Conversations = new ConversationStore(Path.Combine(paths.Data, "conversations.db"));
         _updateState = new UpdateStateStore(Path.Combine(paths.State, "updates.json"), Path.Combine(paths.State, "updates-pending.json"));
         _appReleases = new AppReleases(_http, Path.Combine(paths.Cache, "app-release.json"), githubBase);
@@ -109,6 +111,9 @@ public sealed partial class ModelServices : IAsyncDisposable
 
     /// <summary>Streamed chat replies from the models in <see cref="Runtime"/>.</summary>
     public ChatEngine Chat { get; }
+
+    /// <summary>The model behind the project index, in an engine of its own that starts on first use.</summary>
+    public ProjectIndex.EmbeddingServer Embedder { get; }
 
     /// <summary>The saved conversations.</summary>
     public ConversationStore Conversations { get; }
@@ -748,6 +753,7 @@ public sealed partial class ModelServices : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await Updates.DisposeAsync().ConfigureAwait(false);
+        await Embedder.DisposeAsync().ConfigureAwait(false);
         await Runtime.DisposeAsync().ConfigureAwait(false);
         Conversations.Dispose();
         await Downloads.DisposeAsync().ConfigureAwait(false);

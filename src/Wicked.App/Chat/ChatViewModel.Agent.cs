@@ -38,7 +38,7 @@ public sealed partial class ChatViewModel
         """;
 
     /// <summary>The tools that only look, which are all a plan may use.</summary>
-    public static readonly IReadOnlySet<string> PlanTools = new HashSet<string>(StringComparer.Ordinal) { "read_file", "list_files", "search_text", "get_problems", "read_skill", "read_web_page", "search_web" };
+    public static readonly IReadOnlySet<string> PlanTools = new HashSet<string>(StringComparer.Ordinal) { "read_file", "list_files", "search_text", "search_code", "get_problems", "read_skill", "read_web_page", "search_web" };
 
     /// <summary>What the Run button under a plan sends.</summary>
     public const string RunPlanText = "Carry out the plan above.";

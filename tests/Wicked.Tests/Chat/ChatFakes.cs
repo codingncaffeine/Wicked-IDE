@@ -261,6 +261,33 @@ internal sealed class FakeNextEdits : INextEditEngine
 }
 
 /// <summary>The assistant's services for one test, and the hook that hands them to the window.</summary>
+/// <summary>Puts a text on the axis of the first of its words it knows, so what is close to what is plain.</summary>
+internal sealed class FakeEmbedder : Wicked.Core.ProjectIndex.ITextEmbedder
+{
+    private static readonly string[][] Topics = [["upload", "resend"], ["price", "total"], ["window", "title"]];
+
+    public string? Model { get; set; }
+
+    public System.Collections.Concurrent.ConcurrentQueue<string> Texts { get; } = new();
+
+    public Func<CancellationToken, Task>? Before { get; set; }
+
+    public async Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken ct = default)
+    {
+        if (Before is { } before) await before(ct);
+        foreach (var t in texts) Texts.Enqueue(t);
+        return [.. texts.Select(t =>
+        {
+            var v = new float[Topics.Length + 1];
+            var axis = Array.FindIndex(Topics, words => words.Any(w => t.Contains(w, StringComparison.OrdinalIgnoreCase)));
+            v[axis < 0 ? Topics.Length : axis] = 2;
+            return v;
+        })];
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
+
 internal sealed class ChatWorld
 {
     public FakeRuntime Runtime { get; } = new();
@@ -273,7 +300,9 @@ internal sealed class ChatWorld
 
     public FakeNextEdits NextEdits { get; } = new();
 
-    public AssistantServices Services => new(Runtime, Engine, Store, Infill, NextEdits);
+    public FakeEmbedder Embedder { get; } = new();
+
+    public AssistantServices Services => new(Runtime, Engine, Store, Infill, NextEdits, Embedder);
 
     /// <summary>The main window on a profile of its own, its assistant wired to this world. Call inside <c>Ui.Run</c>.</summary>
     public (App.Views.MainWindow Window, App.ViewModels.ShellViewModel Shell) Start(WickedPaths paths)

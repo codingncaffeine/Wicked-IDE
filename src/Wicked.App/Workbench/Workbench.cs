@@ -277,6 +277,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         try
         {
             Index = await Task.Run(() => FileIndex.Build(root, cts.Token), cts.Token);
+            OnPropertyChanged(nameof(Index));
             Log.Info($"Indexed {Index.Files.Length} files under {root}");
         }
         catch (OperationCanceledException)

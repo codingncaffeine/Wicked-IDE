@@ -11,7 +11,7 @@ namespace Wicked.Tests.Chat;
 /// <summary>Agent mode in the window: the model's tool calls run as steps, a change waits for Allow, the edit lands in the editor.</summary>
 public sealed class AgentWindowTests
 {
-    private static async IAsyncEnumerable<ChatChunk> Call(string id, string name, string arguments, [EnumeratorCancellation] CancellationToken ct = default)
+    internal static async IAsyncEnumerable<ChatChunk> Call(string id, string name, string arguments, [EnumeratorCancellation] CancellationToken ct = default)
     {
         await Task.Delay(10, ct);
         yield return new ToolCallDelta(0, id, name, "");

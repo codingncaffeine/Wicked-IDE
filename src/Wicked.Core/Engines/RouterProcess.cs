@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 
 namespace Wicked.Core.Engines;
 
-/// <summary>How to start the router. <see cref="Port"/> null picks a free loopback port; <see cref="ModelsDirectory"/> null starts with presets only.</summary>
+/// <summary>How to start the router. <see cref="Port"/> null picks a free loopback port; <see cref="ModelsDirectory"/> null starts with presets only. <see cref="Arguments"/> starts the server on one model in place of the router: only the address is added.</summary>
 public sealed record RouterOptions(
     string ServerPath,
     string PresetPath,
@@ -19,7 +19,8 @@ public sealed record RouterOptions(
     IReadOnlyDictionary<string, string>? Environment = null,
     bool Supervise = true,
     int MaxConsecutiveFailures = 8,
-    TimeSpan? RestartDelayBase = null);
+    TimeSpan? RestartDelayBase = null,
+    IReadOnlyList<string>? Arguments = null);
 
 /// <summary>One end of the router process's life. <see cref="RestartIn"/> is set when the supervisor will start it again.</summary>
 public sealed record RouterExit(int? Code, bool Intentional, bool WillRestart, TimeSpan? RestartIn, int ConsecutiveFailures);
@@ -106,6 +107,7 @@ public sealed class RouterProcess : IRouterHandle
     /// <summary>The command line the router is started with (the same on every restart).</summary>
     public IReadOnlyList<string> BuildArguments(int port)
     {
+        if (_options.Arguments is { } single) return [.. single, "--host", "127.0.0.1", "--port", port.ToString(CultureInfo.InvariantCulture)];
         var args = new List<string>();
         if (_options.ModelsDirectory is not null) args.AddRange(["--models-dir", _options.ModelsDirectory]);
         args.AddRange(["--models-preset", _options.PresetPath, "--host", "127.0.0.1", "--port", port.ToString(CultureInfo.InvariantCulture),

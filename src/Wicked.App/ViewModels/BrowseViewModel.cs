@@ -87,6 +87,7 @@ public sealed partial class CatalogRow : ObservableObject, IInstallable
     public string UseNote => Use switch
     {
         { NextEdits: true } => "Next edits only: suggests your next change as you work, cannot chat",
+        { Embeds: true } => "Code search only: finds code in your project from a plain question, cannot chat",
         { CompletionOnly: true } => "Code completion only: fills in code as you type, cannot chat",
         { Chats: true, Completes: true } => "Chats, and completes code as you type",
         _ => "",
@@ -441,7 +442,7 @@ public sealed partial class BrowseViewModel : ObservableObject
         var roles = Chips.Where(c => c.Selected).ToList();
         var query = Filter.Trim();
         var completion = ShowCompletion;
-        bool OfKind(CatalogRow r) => completion ? r.Use.Completes || r.Use.NextEdits : r.Use.Chats && !r.Model.Has(Capability.Embeddings);
+        bool OfKind(CatalogRow r) => completion ? r.Use.Completes || r.Use.NextEdits || r.Use.Embeds : r.Use.Chats && !r.Use.Embeds;
         bool Keep(CatalogRow r) =>
             OfKind(r) && r.Usable
             && (completion || roles.Count == 0 || roles.Any(c => c.Matches(r.Model)))

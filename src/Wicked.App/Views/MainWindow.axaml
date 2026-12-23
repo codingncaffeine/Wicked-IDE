@@ -296,6 +296,8 @@
               <TextBlock Name="WarningCount" Text="{Binding Language.Problems.Warnings}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+          <TextBlock Name="ProjectIndexStatus" Text="{Binding ProjectIndex.Status}" IsVisible="{Binding ProjectIndex.IsBusy}" Classes="status"
+                     ToolTip.Tip="Indexing the project so the agent can find code from a plain question" />
           <TextBlock Name="LanguageStatus" Text="{Binding Language.StatusText}" Classes="status" />
         </StackPanel>
         </Grid>

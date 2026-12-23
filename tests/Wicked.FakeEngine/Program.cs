@@ -24,7 +24,8 @@ string Take(string name)
 
 var folder = Take("--fake-dir");
 var port = int.Parse(Take("--port"), CultureInfo.InvariantCulture);
-var presetPath = Take("--models-preset");
+var single = arguments.Contains("--embeddings");
+var presetPath = single ? "" : Take("--models-preset");
 var logPath = Path.Combine(folder, "fake-log.jsonl");
 var logLock = new object();
 var models = new Dictionary<string, Model>(StringComparer.Ordinal);
@@ -52,6 +53,7 @@ JsonNode Script()
 
 Dictionary<string, Dictionary<string, string>> ReadPreset()
 {
+    if (single) return new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
     preset = File.ReadAllText(presetPath);
     var sections = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
     Dictionary<string, string>? current = null;
@@ -402,7 +404,7 @@ async Task Reply(HttpContext http, string kind, JsonNode? parsed = null)
     });
     var script = Script();
     var name = body["model"]?.GetValue<string>() ?? "";
-    if (!IsLoaded(name))
+    if (!single && !IsLoaded(name))
     {
         await NotLoaded(http, name);
         return;
@@ -442,7 +444,7 @@ async Task Reply(HttpContext http, string kind, JsonNode? parsed = null)
             "embeddings" => new JsonObject
             {
                 ["object"] = "list", ["model"] = name,
-                ["data"] = new JsonArray(new JsonObject { ["object"] = "embedding", ["index"] = 0, ["embedding"] = new JsonArray(0.1, 0.2, 0.3) }),
+                ["data"] = new JsonArray([.. (body["input"] as JsonArray ?? [null]).Select((_, i) => (JsonNode)new JsonObject { ["object"] = "embedding", ["index"] = i, ["embedding"] = new JsonArray(0.1, 0.2, 0.3) })]),
                 ["usage"] = new JsonObject { ["prompt_tokens"] = promptTokens, ["total_tokens"] = promptTokens },
             },
             "responses" => new JsonObject

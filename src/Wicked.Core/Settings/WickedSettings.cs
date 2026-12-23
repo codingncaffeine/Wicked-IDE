@@ -300,6 +300,11 @@ public sealed record WickedSettings
     [JsonPropertyName("wicked.nextEditSuggestions.enabled")]
     public bool NextEditSuggestions { get; init; } = true;
 
+    /// <summary>The index the agent searches by meaning; nothing happens while no embedding model is installed.</summary>
+    [Setting("Keeps an index of the open project on this PC, so the agent can find code from a plain question. Needs a code search model installed.")]
+    [JsonPropertyName("wicked.projectIndex.enabled")]
+    public bool ProjectIndex { get; init; } = true;
+
     /// <summary>The model the assistant's chat, edits and agent use for code (a runtime id); empty uses the chat's choice.</summary>
     [Setting("The model the assistant's chat, edits and agent use for code, by its id; empty uses the chat's choice.")]
     [JsonPropertyName("wicked.assistantModel")]

@@ -26,7 +26,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
 
     private static JsonElement Schema(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
-    public IReadOnlyList<ChatTool> Definitions => [.. BuiltIn, .. _skills.Count > 0 ? [ReadSkill] : Array.Empty<ChatTool>(), .. WebDefinitions, .. McpDefinitions];
+    public IReadOnlyList<ChatTool> Definitions => [.. BuiltIn, .. _skills.Count > 0 ? [ReadSkill] : Array.Empty<ChatTool>(), .. shell.ProjectIndex.CanSearch ? [SearchCode] : Array.Empty<ChatTool>(), .. WebDefinitions, .. McpDefinitions];
 
     /// <summary>The skills found when the turn began (the config folder's and the project's); the tool for them is offered while there are any.</summary>
     private IReadOnlyList<Skill> _skills = [];
@@ -125,6 +125,9 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
                 case "search_text":
                     step = await steps.AddAsync("Icon.Search", $"Searched for {Str("query")}");
                     return await Done(steps, step, await SearchAsync(Str("query"), Bool("regex"), Str("include"), ct));
+                case "search_code" when shell.ProjectIndex.CanSearch:
+                    step = await steps.AddAsync("Icon.Search", $"Looked for {Str("question")}");
+                    return await Done(steps, step, await SearchCodeAsync(Str("question"), ct));
                 case "get_problems":
                     step = await steps.AddAsync("Icon.CircleAlert", "Looked at the problems");
                     return await Done(steps, step, await ProblemsAsync(Str("path")));
@@ -156,7 +159,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             if (step is not null) await Failed(steps, step, ex.Message);
             return ex.Message;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Wicked.Core.Web.WebReadException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ChatException or Wicked.Core.Web.WebReadException)
         {
             if (step is not null) await Failed(steps, step, ex.Message);
             return $"{call.Name} failed: {ex.Message}";

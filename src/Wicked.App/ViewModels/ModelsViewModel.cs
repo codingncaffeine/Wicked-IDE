@@ -194,7 +194,7 @@ public sealed partial class InstalledRow(string id, ModelsViewModel owner) : Obs
         OnPropertyChanged(nameof(CanUpdate));
         Policy = owner.Services.PolicyOf(model);
         var use = ModelUse.Of(model, null, owner.Services.State.Catalog?.Catalog);
-        CompletionOnly = use.CompletionOnly || use.NextEdits;
+        CompletionOnly = use.CompletionOnly || use.NextEdits || use.Embeds;
         OnPropertyChanged(nameof(CompletionOnly));
     }
 

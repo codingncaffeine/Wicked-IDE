@@ -92,8 +92,22 @@ name you changed, or the body of a method that got a new parameter. The suggesti
 to it, and Tab again to accept it. Escape dismisses it.
 
 The model is [Sweep Next-Edit](https://huggingface.co/sweepai/sweep-next-edit-1.5B) 1.5B. Install it from the
-Code completion tab under Browse in the Models panel. The smaller 0.5B version, from the Hugging Face tab, works too. It only makes these suggestions and never shows up in the chat. Set
+Helper models tab under Browse in the Models panel. The smaller 0.5B version, from the Hugging Face tab, works too. It only makes these suggestions and never shows up in the chat. Set
 `wicked.nextEditSuggestions.enabled` to `false` to turn them off.
+
+## Finding code from a question
+
+With a code search model installed, the agent can find code from a plain question, such as "where do we retry a failed
+upload?", even when the code uses different words. Install EmbeddingGemma 2 (310 MB) from the Helper models tab under
+Browse in the Models panel. Wicked then indexes the open project in the background and shows its progress in the status
+bar. After that, it only looks again at the files that change.
+
+- The model runs on the processor, so it doesn't use your graphics card or unload your chat model.
+- The first pass over a large project can take a while. The agent can already search the part that's done.
+- Ignored files, files over 256 KB and `.env` files are left out.
+- The index stays on your PC, in Wicked's data folder. It holds line numbers and vectors, not your code.
+
+Set `wicked.projectIndex.enabled` to `false` to turn it off.
 
 ## Looking things up on the web
 

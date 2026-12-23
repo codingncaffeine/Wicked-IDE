@@ -96,6 +96,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Assistant = AssistantServices.Resolve(paths, Models.Services);
         Chat = new ChatViewModel(Assistant, new ShellChatHost(this));
         Models.AttachRuntime(Chat.Runtime);
+        ProjectIndex = new Wicked.App.Assistant.ProjectIndexing(Workbench, Assistant, paths, () => Settings, _post);
         Snippets = new SnippetLibrary(Path.Combine(paths.Config, "snippets"));
         Workbench.Snippets = Snippets;
         Models.RouteRequested += route => Navigate(route);
@@ -178,6 +179,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         QuickInput.OpenList(placeholder, items, selected, null);
         PaletteRequested?.Invoke("");
     }
+
+    /// <summary>The open folder's index, for the agent's search by meaning.</summary>
+    public Wicked.App.Assistant.ProjectIndexing ProjectIndex { get; }
 
     /// <summary>The Assistant panel.</summary>
     public ChatViewModel Chat { get; }
@@ -339,6 +343,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         var keymapChanged = Settings.Keymap != settings.Keymap;
         Settings = settings;
         Workbench.Settings = settings;
+        ProjectIndex?.SettingsChanged();
         Models.Configure(settings);
         Language.ApplySettings(settings);
         Terminal?.ApplySettings(settings);
@@ -1007,6 +1012,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _ = Language.DisposeAsync().AsTask();
         Terminal.Dispose();
         ApiLog.Dispose();
+        ProjectIndex.Dispose();
         _ = Models.DisposeAsync().AsTask();
         _ = Extensions.DisposeAsync().AsTask();
         _stop.Cancel();

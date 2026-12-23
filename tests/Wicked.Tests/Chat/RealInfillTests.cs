@@ -80,7 +80,7 @@ public sealed class RealInfillTests
         await services.Runtime.UnloadAsync(model.Id, Ct);
     }
 
-    private static string Scratch()
+    internal static string Scratch()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
