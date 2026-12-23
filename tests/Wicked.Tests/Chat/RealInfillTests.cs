@@ -9,6 +9,7 @@ namespace Wicked.Tests.Chat;
 /// Ghost text against the real engine: a small coding model with fill-in-the-middle tokens, its /infill answered through
 /// the router. Skipped unless WICKED_REAL_ENGINE=1 (it downloads the CPU engine and a ~400 MB model into scratch/).
 /// </summary>
+[Collection(RealEngineCollection.Name)]
 public sealed class RealInfillTests
 {
     private const string Repo = "bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF";

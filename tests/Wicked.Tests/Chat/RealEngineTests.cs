@@ -11,6 +11,7 @@ namespace Wicked.Tests.Chat;
 /// Skipped unless <c>WICKED_REAL_ENGINE=1</c>. Downloads are kept in the repository's gitignored <c>scratch/real-engine</c>
 /// so a second run starts at once.
 /// </summary>
+[Collection(RealEngineCollection.Name)]
 public sealed class RealEngineTests
 {
     private const string Repo = "bartowski/SmolLM2-135M-Instruct-GGUF";
@@ -82,9 +83,12 @@ public sealed class RealEngineTests
         var changes = 0;
         runtime.Changed += (_, _) => Interlocked.Increment(ref changes);
         await runtime.LoadAsync(Id, Ct);
+        Assert.Equal(RunState.Loaded, runtime.Models.Single(m => m.Id == Id).State);
+        // The context is the engine's own answer, asked for once the model is loaded: it follows the load by a moment.
+        for (var i = 0; i < 100 && runtime.Models.Single(m => m.Id == Id).ContextSize is null; i++) await Task.Delay(50, Ct);
         var loaded = runtime.Models.Single(m => m.Id == Id);
-        Assert.Equal(RunState.Loaded, loaded.State);
-        Assert.True(loaded.ContextSize > 0);
+        // The engine's fit may not go below the floor the preset gives it (the model was trained with 8192).
+        Assert.Equal(8192, loaded.ContextSize);
 
         var (content, _, usage, finished) = await AskAsync(services, "Say hello in one short sentence.");
 
@@ -107,27 +111,40 @@ public sealed class RealEngineTests
         var logBefore = File.Exists(runtime.LogPath) ? new FileInfo(runtime.LogPath).Length : 0; // the log of earlier runs does not count
         await runtime.SaveSettingsAsync(Id, new ModelRunSettings(
             ContextSize: 4096, GpuLayers: "0", KvCacheType: "q8_0", FlashAttention: true, DraftModelId: DraftId, Reasoning: false, Sampling: new ChatSampling(0.3, 0.9, 16)), Ct);
-
-        await runtime.LoadAsync(Id, Ct);
-        var loaded = runtime.Models.Single(m => m.Id == Id);
-        var (content, _, usage, _) = await AskAsync(services, "Name a colour.", maxTokens: 8);
-
-        Say($"preset:\n{await File.ReadAllTextAsync(runtime.PresetPath, Ct)}");
-        Say($"reply: {content}; usage {usage}; context {loaded.ContextSize}");
-        Assert.Equal(RunState.Loaded, loaded.State);
-        Assert.Equal(4096, loaded.ContextSize);
-        // The draft model is not just loaded, it drafts: the engine reports how many of its tokens were accepted.
-        var drafted = false;
-        for (var i = 0; i < 60 && !drafted; i++)
+        try
         {
-            drafted = (await File.ReadAllTextAsync(runtime.LogPath, Ct)).AsSpan((int)Math.Min(logBefore, int.MaxValue)).Contains("draft acceptance", StringComparison.Ordinal);
-            if (!drafted) await Task.Delay(50, Ct);
+            await CheckAsync();
+        }
+        finally
+        {
+            // Leave the shared profile as it was, whatever happened: a 4096 context left behind fails the next test's run.
+            await runtime.SaveSettingsAsync(Id, new ModelRunSettings(), CancellationToken.None);
         }
 
-        Assert.True(drafted, "the engine never reported draft acceptance");
-        Assert.False(string.IsNullOrWhiteSpace(content));
-        await runtime.SaveSettingsAsync(Id, new ModelRunSettings(), Ct); // leave the shared profile as it was
         await runtime.UnloadAsync(Id, Ct);
+        return;
+
+        async Task CheckAsync()
+        {
+            await runtime.LoadAsync(Id, Ct);
+            var loaded = runtime.Models.Single(m => m.Id == Id);
+            var (content, _, usage, _) = await AskAsync(services, "Name a colour.", maxTokens: 8);
+
+            Say($"preset:\n{await File.ReadAllTextAsync(runtime.PresetPath, Ct)}");
+            Say($"reply: {content}; usage {usage}; context {loaded.ContextSize}");
+            Assert.Equal(RunState.Loaded, loaded.State);
+            Assert.Equal(4096, loaded.ContextSize);
+            // The draft model is not just loaded, it drafts: the engine reports how many of its tokens were accepted.
+            var drafted = false;
+            for (var i = 0; i < 60 && !drafted; i++)
+            {
+                drafted = (await File.ReadAllTextAsync(runtime.LogPath, Ct)).AsSpan((int)Math.Min(logBefore, int.MaxValue)).Contains("draft acceptance", StringComparison.Ordinal);
+                if (!drafted) await Task.Delay(50, Ct);
+            }
+
+            Assert.True(drafted, "the engine never reported draft acceptance");
+            Assert.False(string.IsNullOrWhiteSpace(content));
+        }
     }
 
     [Fact]
@@ -172,4 +189,11 @@ public sealed class RealEngineTests
 
         throw new InvalidOperationException("Wicked.slnx not found above the test binaries");
     }
+}
+
+/// <summary>The tests that run a real engine share one profile and one router: one at a time.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class RealEngineCollection
+{
+    public const string Name = "Real engine";
 }
