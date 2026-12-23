@@ -93,7 +93,18 @@ public static class Recommender
     {
         options ??= new RecommenderOptions();
         var budget = BudgetFor(hardware);
-        var gpuMode = budget.VramBytes >= GpuModeVram;
+        // The CPU way counts no video memory at all: what a small card holds is the engine's to use, not a promise on a card.
+        var onCpu = budget with { VramBytes = 0 };
+        if (budget.VramBytes < GpuModeVram) return Recommend(catalog, onCpu, gpuMode: false, options);
+        var picks = Recommend(catalog, budget, gpuMode: true, options);
+        // A card too small for two models worth having (4 GB holds one tiny one): the machine is judged by its RAM, as one
+        // without a card is, when that offers more.
+        if (picks.Count < 2 && Recommend(catalog, onCpu, gpuMode: false, options) is { } cpu && cpu.Count > picks.Count) return cpu;
+        return picks;
+    }
+
+    private static List<Pick> Recommend(ModelCatalog catalog, FitBudget budget, bool gpuMode, RecommenderOptions options)
+    {
         var chat = catalog.Models.Where(m => m.Has(Capability.Chat) && !m.Has(Capability.Embeddings)).ToList();
         var picks = new List<Pick>();
 

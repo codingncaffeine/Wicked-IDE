@@ -50,6 +50,36 @@ public sealed class RecommenderTests
         Assert.Equal("Everyday+Coding:big:Q4_K_M:16384 | Fast:tiny:Q8_0:32768", Summary(picks));
     }
 
+    [Theory]
+    // Integrated graphics that report a little memory of their own (0.5, 2 GiB) and a 3 GiB card: under the 2 GiB a model
+    // may use once the desktop has its share, so the machine is judged by its RAM, exactly as one with no card. Before,
+    // a model small enough for that sliver of video memory (the tiny one) was dropped for fitting too well.
+    [InlineData(0.5)]
+    [InlineData(2.0)]
+    [InlineData(3.0)]
+    public void ACardTooSmallToCountIsJudgedByItsRamLikeAMachineWithoutOne(double vram)
+    {
+        // A 0.2 GiB model beside the others: small enough to sit whole in what a 3 GiB card has left, which is what got it dropped.
+        var nano = CatalogTestData.Model("nano", new(2026, 5, 1), new(Fast: 95), CatalogTestData.Small, new(0.3), [Capability.Chat, Capability.Tools], 32768, CatalogTestData.Tier("Q8_0", 0.2));
+        var catalog = Catalog with { Families = [.. Catalog.Families, new CatalogFamily("nano", "Nano", "Tests", null, [nano])] };
+        var none = Summary(Recommender.Recommend(CatalogTestData.Machine(null, 36), catalog));
+        var small = Recommender.Recommend(CatalogTestData.Machine(vram, 36), catalog);
+
+        Assert.Equal("Everyday+Coding:coder-moe:Q4_K_M:32768 | Fast:nano:Q8_0:32768", none);
+        Assert.Equal(none, Summary(small));
+        Assert.All(small, p => Assert.Contains("Runs on your CPU", p.Reason, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ACardThatHoldsOnlyOneTinyModelIsJudgedByItsRamWhenThatOffersMore()
+    {
+        // 4 GiB leaves 2.5 for a model: only the tiny one fits there, one card where the same machine without the card gets two.
+        var picks = Recommender.Recommend(CatalogTestData.Machine(4, 36), Catalog);
+
+        Assert.Equal("Everyday+Coding:coder-moe:Q4_K_M:32768 | Fast:tiny:Q8_0:32768", Summary(picks));
+        Assert.All(picks, p => Assert.DoesNotContain("GPU", p.Reason, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void AGpuWithoutKnownMemoryCountsAsCpuOnly()
     {
