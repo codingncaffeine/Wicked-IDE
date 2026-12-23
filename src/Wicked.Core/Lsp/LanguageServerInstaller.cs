@@ -17,9 +17,10 @@ public sealed class ServerInstallException(string message, Exception? inner = nu
 /// dotnet tool, go install) pointed at the same folder. Afterward <c>servers/&lt;id&gt;/bin/&lt;program&gt;</c> runs it, which
 /// is where <see cref="ServerLocator"/> looks first. Everything runs on workers; progress is reported as lines.
 /// </summary>
-public sealed class LanguageServerInstaller(HttpClient http, string serversFolder, Uri? githubApi = null)
+public sealed class LanguageServerInstaller(HttpClient http, string serversFolder, Uri? githubApi = null, Uri? nugetPackages = null)
 {
     private readonly Uri _api = githubApi ?? new Uri("https://api.github.com/");
+    private readonly Uri _nuget = nugetPackages ?? new Uri("https://api.nuget.org/v3-flatcontainer/");
 
     /// <summary>This machine's platform as the catalog's assets name it (linux-x64, linux-arm64, win-x64, osx-arm64).</summary>
     public static string Platform
@@ -64,7 +65,9 @@ public sealed class LanguageServerInstaller(HttpClient http, string serversFolde
                 LinkPrograms(spec, folder, Path.Combine(folder, "node_modules", ".bin"));
                 break;
             case InstallKind.DotnetTool:
-                await RunAsync("dotnet", ["tool", "install", spec.Package!, "--tool-path", Path.Combine(folder, "bin")], folder, progress, ct).ConfigureAwait(false);
+                await InstallToolAsync(spec.Package!,
+                    version => RunAsync("dotnet", ["tool", "install", spec.Package!, "--tool-path", Path.Combine(folder, "bin"), .. version is null ? Array.Empty<string>() : ["--version", version]], folder, progress, ct),
+                    () => ToolVersionsAsync(spec.Package!, ct), progress).ConfigureAwait(false);
                 break;
             case InstallKind.Go:
                 await RunAsync("go", ["install", spec.Package!], folder, progress, ct, new Dictionary<string, string> { ["GOBIN"] = Path.Combine(folder, "bin") }).ConfigureAwait(false);
@@ -176,6 +179,69 @@ public sealed class LanguageServerInstaller(HttpClient http, string serversFolde
             var source = Path.Combine(from, name);
             if (File.Exists(source) || File.Exists(source + ".cmd")) WriteLauncher(folder, Path.GetFileName(File.Exists(source) ? source : source + ".cmd"), File.Exists(source) ? source : source + ".cmd");
         }
+    }
+
+    /// <summary>How many earlier versions of a tool are tried when the newest does not install.</summary>
+    internal const int EarlierVersionsTried = 8;
+
+    /// <summary>
+    /// Installs a .NET tool: its newest version, or, when that one does not install, the newest earlier one that does. A
+    /// tool's newest version may need a newer .NET than the SDK on this PC; dotnet then refuses it in words about a missing
+    /// settings file, and every version made for a newer .NET fails the same way. Returns the version installed (null: the
+    /// newest). <paramref name="install"/> installs one version (null: the newest) and throws when it cannot;
+    /// <paramref name="versions"/> lists the released versions, oldest first.
+    /// </summary>
+    internal static async Task<string?> InstallToolAsync(string package, Func<string?, Task> install, Func<Task<IReadOnlyList<string>>> versions, IProgress<string>? progress)
+    {
+        ServerInstallException first;
+        try
+        {
+            await install(null).ConfigureAwait(false);
+            return null;
+        }
+        catch (ServerInstallException ex)
+        {
+            first = ex;
+        }
+
+        IReadOnlyList<string> released;
+        try
+        {
+            released = await versions().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or System.Text.Json.JsonException or TaskCanceledException)
+        {
+            throw first; // nothing more is known than what dotnet said
+        }
+
+        // Newest first, the newest itself left out (it has just failed), test versions left out.
+        var earlier = released.Where(v => !v.Contains('-', StringComparison.Ordinal)).Reverse().Skip(1).Take(EarlierVersionsTried).ToList();
+        foreach (var version in earlier)
+        {
+            progress?.Report($"The newest {package} did not install on the .NET SDK on this PC. Trying {version}.");
+            try
+            {
+                await install(version).ConfigureAwait(false);
+                progress?.Report($"Installed {package} {version}, the newest version that the .NET SDK on this PC can install.");
+                return version;
+            }
+            catch (ServerInstallException)
+            {
+            }
+        }
+
+        throw new ServerInstallException($"{package} did not install, and neither did its {earlier.Count} versions before the newest. It may need a newer .NET SDK than the one on this PC; the Output panel has dotnet's messages", first);
+    }
+
+    /// <summary>A NuGet package's released versions, oldest first.</summary>
+    private async Task<IReadOnlyList<string>> ToolVersionsAsync(string package, CancellationToken ct)
+    {
+        using var response = await http.GetAsync(new Uri(_nuget, $"{package.ToLowerInvariant()}/index.json"), ct).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+        return json.RootElement.TryGetProperty("versions", out var list) && list.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? [.. list.EnumerateArray().Select(v => v.GetString() ?? "").Where(v => v.Length > 0)]
+            : [];
     }
 
     internal static async Task RunAsync(string program, IReadOnlyList<string> args, string cwd, IProgress<string>? progress, CancellationToken ct, IReadOnlyDictionary<string, string>? env = null)
