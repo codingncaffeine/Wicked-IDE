@@ -327,7 +327,7 @@ public sealed class ModelRuntime : IModelRuntime, IAsyncDisposable
         await EnsureSettingsAsync(ct).ConfigureAwait(false);
         await ReloadSettingsIfChangedAsync(ct).ConfigureAwait(false);
         var state = _services.State;
-        var hardware = _hardware ??= state.Hardware ?? await HardwareProbe.DetectAsync(ct).ConfigureAwait(false);
+        var hardware = _hardware ??= await _services.HardwareAsync(ct).ConfigureAwait(false);
         var backend = BackendOf(state.Engine ?? _services.Engines.Current);
         Dictionary<string, ModelRunSettings> settings;
         int? max;

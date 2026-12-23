@@ -241,7 +241,7 @@ public sealed partial class ModelServices
     {
         var before = State.Catalog;
         var load = await _catalog.LoadAsync(allowNetwork: true, ct).ConfigureAwait(false);
-        var hardware = State.Hardware ?? await Hardware.HardwareProbe.DetectAsync(ct).ConfigureAwait(false);
+        var hardware = await HardwareAsync(ct).ConfigureAwait(false);
         var picks = Recommender.Recommend(hardware, load.Catalog);
         Update(s => s with { Catalog = load, Picks = picks });
         var changed = before is null || before.Catalog.Generated != load.Catalog.Generated;

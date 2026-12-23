@@ -167,7 +167,17 @@ internal sealed class ModelWorld : IAsyncDisposable
 
     /// <summary>Services wired to this world, for a window that builds its own (see <see cref="Start"/>).</summary>
     public ModelServices Services(WickedPaths paths, Func<bool>? offline = null) =>
-        new(paths, WickedHttp.CreateClient(offline: () => false), hubBase: Hub.Server.Url("/"), catalogBase: Hub.Server.Url("/"), githubBase: Hub.Server.Url("/"), catalogKey: PublicKey, offline: offline ?? (() => false));
+        new(paths, WickedHttp.CreateClient(offline: () => false), hubBase: Hub.Server.Url("/"), catalogBase: Hub.Server.Url("/"), githubBase: Hub.Server.Url("/"), catalogKey: PublicKey, offline: offline ?? (() => false),
+            hardware: _ => Task.FromResult(Machine));
+
+    /// <summary>
+    /// The PC this world's tests run on, whatever machine runs them: a 16 GiB card that is not NVIDIA's (the stand-in
+    /// GitHub has a CPU build and a Vulkan build of the engine) and 32 GiB of RAM. Looking at the real machine made the
+    /// picks and the engine build follow it: no card gave the CPU build, integrated graphics alone gave no picks.
+    /// </summary>
+    public static readonly Wicked.Core.Hardware.HardwareInfo Machine = new(
+        new Wicked.Core.Hardware.CpuInfo("Test CPU", 8, true, false), 32L << 30, 24L << 30,
+        [new Wicked.Core.Hardware.GpuInfo(Wicked.Core.Hardware.GpuVendor.Amd, "Test GPU", 16L << 30, 15L << 30, null, null, "1002:0001")]);
 
     /// <summary>
     /// The main window on a profile of its own, its model half wired to this world. Call it inside <c>Ui.Run</c>: those bodies run one

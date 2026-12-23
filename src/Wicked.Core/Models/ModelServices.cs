@@ -69,11 +69,20 @@ public sealed partial class ModelServices : IAsyncDisposable
     private string? _token;
     private EngineBackendKind? _backend;
     private bool _rootsDirty;
+    private readonly Func<CancellationToken, Task<HardwareInfo>> _detectHardware;
+
+    /// <summary>The machine's hardware: what start-up found, or a look now when it has not run yet.</summary>
+    internal async Task<HardwareInfo> HardwareAsync(CancellationToken ct) => State.Hardware ?? await _detectHardware(ct).ConfigureAwait(false);
+
     private UpdatePolicy _defaultPolicy = UpdatePolicy.Notify;
     private bool _checksEnabled = true;
 
-    public ModelServices(WickedPaths paths, HttpClient? http = null, Uri? hubBase = null, Uri? catalogBase = null, Uri? githubBase = null, string? catalogKey = null, Func<bool>? offline = null)
+    // hardware: what tells the machine's hardware; null looks at this machine (HardwareProbe). Tests name a machine, so
+    // their picks and their engine build do not follow the PC they run on.
+    public ModelServices(WickedPaths paths, HttpClient? http = null, Uri? hubBase = null, Uri? catalogBase = null, Uri? githubBase = null, string? catalogKey = null, Func<bool>? offline = null,
+        Func<CancellationToken, Task<HardwareInfo>>? hardware = null)
     {
+        _detectHardware = hardware ?? (ct => HardwareProbe.DetectAsync(ct));
         _paths = paths;
         _http = http ?? WickedHttp.CreateClient();
         _hub = new HubClient(_http, () => Token, baseAddress: hubBase);
@@ -196,7 +205,7 @@ public sealed partial class ModelServices : IAsyncDisposable
     /// <summary>Detects the hardware, loads the catalog (online when allowed, else the built-in copy), scans the store, and recommends.</summary>
     public async Task InitializeAsync(bool allowNetwork, CancellationToken ct = default)
     {
-        var hardware = await HardwareProbe.DetectAsync(ct).ConfigureAwait(false);
+        var hardware = await _detectHardware(ct).ConfigureAwait(false);
         Update(s => s with { Hardware = hardware });
         await Downloads.LoadAsync(ct).ConfigureAwait(false);
         await LoadRootsAsync(ct).ConfigureAwait(false);
@@ -279,7 +288,7 @@ public sealed partial class ModelServices : IAsyncDisposable
     public async Task<EngineInstall> EnsureEngineAsync(CancellationToken ct = default)
     {
         if (Engines.Current is { } current) return current;
-        var hardware = State.Hardware ?? await HardwareProbe.DetectAsync(ct).ConfigureAwait(false);
+        var hardware = await HardwareAsync(ct).ConfigureAwait(false);
         Busy("engine", true);
         try
         {
@@ -325,7 +334,7 @@ public sealed partial class ModelServices : IAsyncDisposable
     /// <summary>The engine in use, the one kept for rollback, what the engine says about itself and the builds this machine could run.</summary>
     public async Task<RuntimeStatus> GetRuntimeAsync(CancellationToken ct = default)
     {
-        var hardware = State.Hardware ?? await HardwareProbe.DetectAsync(ct).ConfigureAwait(false);
+        var hardware = await HardwareAsync(ct).ConfigureAwait(false);
         var current = Engines.Current;
         var report = current is null ? null : await EngineInstaller.ProbeAsync(current, ct).ConfigureAwait(false);
         EngineBackendKind? preferred;
@@ -339,7 +348,7 @@ public sealed partial class ModelServices : IAsyncDisposable
     /// </summary>
     public async Task<EngineUpdate?> CheckEngineUpdateAsync(CancellationToken ct = default)
     {
-        var hardware = State.Hardware ?? await HardwareProbe.DetectAsync(ct).ConfigureAwait(false);
+        var hardware = await HardwareAsync(ct).ConfigureAwait(false);
         var current = Engines.Current;
         var releases = await _releases.ListAsync(10, ct).ConfigureAwait(false);
         EngineBackendKind? preferred;
