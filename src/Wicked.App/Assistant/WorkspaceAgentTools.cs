@@ -315,7 +315,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         if (!whole && string.IsNullOrWhiteSpace(oldText)) throw new AgentToolException($"old_text was empty, so nothing says where in {path} the new text goes. To add lines, send the existing line they go after as old_text, and that same line followed by the new lines as new_text.", NowReads(text));
         // The text as it stands goes back with the refusal: a small model otherwise sends the same wrong guess again and again.
         if (!whole && at < 0) throw new AgentToolException($"old_text was not found in {path}. Copy the lines to replace exactly from the file, or use create_file with overwrite set to true to replace all of it.", NowReads(text));
-        if (!whole && text.IndexOf(oldText, at + 1, StringComparison.Ordinal) >= 0) throw new AgentToolException($"old_text appears more than once in {path}; include more lines around it.");
+        if (!whole && text.IndexOf(oldText, at + 1, StringComparison.Ordinal) >= 0) throw new AgentToolException($"old_text appears more than once in {path}. Send it again with the line above or below the one you mean, in both old_text and new_text.", Places(text, oldText));
         // A model sends the lines around a change too: only the ones that differ are counted and shown.
         var (removed, added, preview) = blank ? (0, newText.Count(c => c == '\n') + 1, Preview("", newText).Text) : Preview(oldText, newText);
         await steps.UpdateAsync(() => step.Detail = preview);
@@ -353,6 +353,23 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
 
     /// <summary>The files the agent edited in the editor since they were last saved, with the turn that did it and the text it left.</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (IAgentSteps Turn, string After)> _unsaved = new(StringComparer.Ordinal);
+
+    /// <summary>Each place (the first few) that holds the text, with the lines around it: what a model needs to say which one it means.</summary>
+    internal static string Places(string text, string wanted)
+    {
+        var lines = text.Split('\n');
+        var sb = new StringBuilder("It is in these places:");
+        var shown = 0;
+        for (var at = text.IndexOf(wanted, StringComparison.Ordinal); at >= 0 && shown < 4; at = text.IndexOf(wanted, at + wanted.Length, StringComparison.Ordinal), shown++)
+        {
+            var first = text.AsSpan(0, at).Count('\n');
+            var last = first + wanted.TrimEnd('\n').Count(c => c == '\n');
+            sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"\n\nLine {first + 1}:\n");
+            sb.AppendJoin('\n', lines[Math.Max(0, first - 2)..Math.Min(lines.Length, Math.Min(last, first + 6) + 3)]);
+        }
+
+        return sb.ToString();
+    }
 
     private static string NowReads(string text) =>
         string.IsNullOrWhiteSpace(text) ? "The file is empty: leave old_text empty to fill it."

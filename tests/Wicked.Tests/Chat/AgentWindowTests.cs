@@ -134,6 +134,10 @@ public sealed class AgentWindowTests
     }
 
     [Fact]
+    public void ATextFoundTwiceIsShownInBothPlacesWithTheLinesAroundIt() =>
+        Assert.Equal("It is in these places:\n\nLine 2:\na\nx\nb\nc\n\nLine 5:\nb\nc\nx\nd", WorkspaceAgentTools.Places("a\nx\nb\nc\nx\nd", "x"));
+
+    [Fact]
     public void AnEditsPreviewShowsOnlyTheLinesThatDiffer()
     {
         var (removed, added, text) = WorkspaceAgentTools.Preview("for (a)\n{\n    x;\n}", "for (b)\n{\n    x;\n}");
