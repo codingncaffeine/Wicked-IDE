@@ -169,7 +169,9 @@ public sealed class LanguageServerInstaller(HttpClient http, string serversFolde
         var link = Path.Combine(bin, name);
         if (File.Exists(link) || new FileInfo(link).LinkTarget is not null) File.Delete(link);
         if (OperatingSystem.IsWindows()) File.Copy(program, link);
-        else File.CreateSymbolicLink(link, program);
+        // A link that names its program from where the link stands: the folder still works after it is moved or copied
+        // (a profile restored from a backup, or kept on another drive).
+        else File.CreateSymbolicLink(link, Path.GetRelativePath(bin, program));
     }
 
     private static void LinkPrograms(LanguageServerSpec spec, string folder, string from)
