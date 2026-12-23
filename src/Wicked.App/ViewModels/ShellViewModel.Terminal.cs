@@ -26,9 +26,15 @@ public sealed partial class ShellViewModel
             BottomPanel.Show(PanelIds.Terminal);
             instance.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(TerminalInstanceViewModel.Pane) && instance.Pane is { } pane) pane.View.SkipShell = KeepsKey;
+                if (e.PropertyName == nameof(TerminalInstanceViewModel.Pane) && instance.Pane is { } pane) Wire(pane.View);
             };
-            if (instance.Pane is { } ready) ready.View.SkipShell = KeepsKey;
+            if (instance.Pane is { } ready) Wire(ready.View);
+
+            void Wire(TerminalView view)
+            {
+                view.SkipShell = KeepsKey;
+                view.FixRequested += () => _ = FixFailedCommandAsync(instance);
+            }
         };
         Terminal.AllClosed += () =>
         {

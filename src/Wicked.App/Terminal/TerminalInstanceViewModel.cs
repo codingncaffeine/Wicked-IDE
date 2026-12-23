@@ -110,10 +110,34 @@ public sealed partial class TerminalInstanceViewModel : ObservableObject, IDispo
         });
     }
 
+    private const int FailureLines = 300;
+    private const int FailureCharacters = 6000;
+
+    /// <summary>
+    /// The newest command that failed, with the end of what it printed. Null when none did, or when the shell does not
+    /// mark its commands. One stopped with Ctrl+C (exit 130) did not fail.
+    /// </summary>
+    public async Task<FailedCommand?> LastFailureAsync()
+    {
+        if (Session is not { } session) return null;
+        var commands = await session.GetCommandsAsync();
+        var at = commands.FindLastIndex(c => c.Record is { Finished: true, ExitCode: not (null or 0 or 130) });
+        if (at < 0) return null;
+        var failed = commands[at];
+        // Up to the next prompt; without one, as far as there is text.
+        var end = at + 1 < commands.Count ? commands[at + 1].Line - 1 : failed.Line + FailureLines;
+        var start = Math.Max(failed.Line, end - FailureLines);
+        var text = end < start ? "" : (await session.GetTextAsync(new TerminalSelection(new(start, 0), new(end, int.MaxValue)))).TrimEnd();
+        if (text.Length > FailureCharacters) text = "…" + text[^FailureCharacters..];
+        return new FailedCommand(failed.Record.CommandLine ?? "", failed.Record.ExitCode!.Value, failed.Record.Directory, text);
+    }
+
     public void Dispose()
     {
         Session?.Dispose();
         Pane?.View.Detach();
     }
-
 }
+
+/// <summary>A command that ended with an error: what was typed, its exit code, where it ran (when the shell said) and the end of its output.</summary>
+public sealed record FailedCommand(string CommandLine, int ExitCode, string? Directory, string Output);

@@ -130,8 +130,43 @@ public sealed partial class ShellViewModel
             }),
             new("wicked.assistant.installCodingPack", "Assistant", "Install Coding Pack", null, InstallCodingPackAsync),
             new("wicked.assistant.explainSelection", "Assistant", "Explain with the Assistant", null, () => SelectionToChat(send: true)),
+            new("wicked.assistant.fixLastCommand", "Assistant", "Fix the Last Failed Terminal Command", null, () => FixFailedCommandAsync(Terminal.ActiveTerminal)),
             new("wicked.assistant.addSelectionToChat", "Assistant", "Add Selection to Chat", null, () => SelectionToChat(send: false)),
         ];
+    }
+
+    /// <summary>
+    /// A terminal's newest failed command into the assistant, with its exit code and the end of its output: sent at once
+    /// when the chat is free, else (a reply is coming, no model, a message half written) added to the message box.
+    /// </summary>
+    private async Task FixFailedCommandAsync(Wicked.App.Terminal.TerminalInstanceViewModel? terminal)
+    {
+        if (terminal is null || await terminal.LastFailureAsync() is not { } failed)
+        {
+            var why = terminal is null ? "No terminal is open"
+                : !Settings.TerminalShellIntegration ? "Wicked can't tell which command failed while terminal shell integration is off"
+                : "No failed command was found in this terminal";
+            Notices.Post(new Wicked.Core.Notice("fix-command", why, Wicked.Core.NoticeKind.Info));
+            return;
+        }
+
+        // The output may hold fences of its own; the one around it is longer than any of them.
+        var longest = 0;
+        for (int i = 0, run = 0; i < failed.Output.Length; i++) longest = Math.Max(longest, run = failed.Output[i] == (char)96 ? run + 1 : 0);
+        var fence = new string((char)96, Math.Max(3, longest + 1));
+        var where = failed.Directory is { Length: > 0 } dir && dir != Workbench.Root ? $" in {dir}" : "";
+        var message = $"This command failed in the terminal{where} with exit code {failed.ExitCode}. Find out why and fix it.\n\n"
+            + (failed.CommandLine.Length > 0 ? $"Command:\n{fence}\n{failed.CommandLine}\n{fence}\n" : "")
+            + $"Terminal:\n{fence}\n{failed.Output}\n{fence}";
+        AssistantVisible = true;
+        if (Chat.Draft.Trim().Length > 0)
+        {
+            Chat.Draft = Chat.Draft.TrimEnd() + "\n\n" + message;
+            return;
+        }
+
+        Chat.Draft = message;
+        if (Chat.CanSend) Chat.SendCommand.Execute(null);
     }
 
     /// <summary>

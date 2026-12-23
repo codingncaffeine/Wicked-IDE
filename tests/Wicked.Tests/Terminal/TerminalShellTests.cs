@@ -58,4 +58,64 @@ public sealed class TerminalShellTests
             return 0;
         });
     }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheLastFailedCommandGoesToTheAssistantWithItsExitCodeAndItsOutput()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a POSIX shell");
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        // The marks a shell with integration sends, around a command that fails and one that works after it.
+        File.WriteAllText(Path.Combine(root, "marks.sh"), """
+            printf '\033]633;A\007> \033]633;B\007make it\033]633;E;make it\007\n\033]633;C\007'
+            printf 'error: no rule for it\n\033]633;D;2\007'
+            printf '\033]633;A\007> \033]633;B\007echo fine\033]633;E;echo fine\007\n\033]633;C\007'
+            printf 'fine\n\033]633;D;0\007\033]633;A\007> \033]633;B\007'
+            """ + "\n");
+        File.WriteAllText(Path.Combine(root, "empty-rc"), "");
+        Directory.CreateDirectory(profile.Paths.Config);
+        File.WriteAllText(profile.Paths.SettingsFile, """{ "terminal.integrated.defaultProfile": "sh" }""");
+        Environment.SetEnvironmentVariable("ENV", Path.Combine(root, "empty-rc"));
+        var world = new Wicked.Tests.Chat.ChatWorld();
+        world.Runtime.Set(new Wicked.Core.Chat.RunningModel("agent:Q4", "Agent Model", Wicked.Core.Chat.RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = (_, ct) => Wicked.Tests.Chat.FakeEngine.Reply("Looking.", 1, TimeSpan.FromMilliseconds(5), ct);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var start = shell.StartAsync();
+            Assert.True(Ui.PumpUntil(() => start.IsCompleted, 10));
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Chat.HasSelectedModel, 10));
+            var fix = shell.Commands.Single(c => c.Id == "wicked.assistant.fixLastCommand");
+
+            // Nothing has failed yet: it says so and sends nothing.
+            var early = fix.Run();
+            Assert.True(Ui.PumpUntil(() => early.IsCompleted, 10));
+            Assert.Empty(world.Engine.Requests);
+
+            var terminal = shell.Terminal.NewTerminal()!;
+            Assert.True(Ui.PumpUntil(() => terminal.Pane is not null && terminal.Session is not null, 20), "the shell did not start");
+            var typed = shell.Terminal.RunInActiveTerminal("sh ./marks.sh");
+            Assert.True(Ui.PumpUntil(() => typed.IsCompleted && ScreenOf(terminal).Contains("\nfine", StringComparison.Ordinal), 20), ScreenOf(terminal));
+
+            var run = fix.Run();
+            Assert.True(Ui.PumpUntil(() => run.IsCompleted && world.Engine.Requests.Count == 1 && !shell.Chat.IsStreaming, 20), "nothing was sent");
+            var sent = world.Engine.Requests[0].Messages.Last(m => m.Role == Wicked.Core.Chat.ChatRole.User).Content;
+            Assert.Contains("exit code 2", sent, StringComparison.Ordinal);
+            Assert.Contains("make it", sent, StringComparison.Ordinal);
+            Assert.Contains("error: no rule for it", sent, StringComparison.Ordinal);
+            Assert.DoesNotContain("fine", sent, StringComparison.Ordinal);
+
+            // A message half written is kept, with the command added under it and nothing sent.
+            shell.Chat.Draft = "Before you do anything:";
+            var again = fix.Run();
+            Assert.True(Ui.PumpUntil(() => again.IsCompleted, 10));
+            Assert.StartsWith("Before you do anything:\n\nThis command failed", shell.Chat.Draft, StringComparison.Ordinal);
+            Assert.Single(world.Engine.Requests);
+            window.Close();
+            return 0;
+        });
+    }
 }

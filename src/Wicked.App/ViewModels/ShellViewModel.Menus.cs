@@ -131,7 +131,7 @@ public sealed partial class ShellViewModel
             C("workbench.action.terminal.new", "New Terminal"), C("workbench.action.terminal.split", "Split Terminal"), Line,
             C("workbench.action.tasks.runTask", "Run Task..."), C("workbench.action.tasks.build", "Run Build Task..."),
             C("workbench.action.tasks.test", "Run Test Task..."), C("workbench.action.tasks.rebuild", "Rebuild"), C("wicked.tasks.clean", "Clean"),
-            C("workbench.action.terminal.runSelectedText", "Run Selected Text"), Line,
+            C("workbench.action.terminal.runSelectedText", "Run Selected Text"), C("wicked.assistant.fixLastCommand", "Fix the Last Failed Command"), Line,
             C("workbench.action.tasks.showTasks", "Show Running Tasks..."), C("workbench.action.tasks.restartTask", "Restart Running Task..."),
             C("workbench.action.tasks.terminate", "Terminate Task..."), Line,
             C("workbench.action.tasks.configureTaskRunner", "Configure Tasks..."),

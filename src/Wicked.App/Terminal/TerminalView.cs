@@ -147,6 +147,9 @@ public sealed class TerminalView : Control
     /// <summary>Search was requested (Ctrl+Shift+F).</summary>
     public event Action? FindRequested;
 
+    /// <summary>The menu's "Fix the Last Failed Command": the window hands the command to the assistant.</summary>
+    public event Action? FixRequested;
+
     /// <summary>A frame was taken: the pane updates what it shows about the session.</summary>
     public event Action<TerminalFrame>? FrameTaken;
 
@@ -866,6 +869,12 @@ public sealed class TerminalView : Control
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Find", () => FindRequested?.Invoke()));
         menu.Items.Add(Item("Clear", () => _session?.Clear()));
+        if (FixRequested is { } fix)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Fix the Last Failed Command", fix));
+        }
+
         menu.Open(this);
     }
 
