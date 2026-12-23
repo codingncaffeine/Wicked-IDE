@@ -97,6 +97,12 @@ public sealed class ModelsInstalledWindowTests
             Assert.Equal("Tiny-Coder-GGUF", row.Name);
             Assert.Contains("Q8_0", row.Details, StringComparison.Ordinal);
             Assert.Contains("on disk", row.Details, StringComparison.Ordinal);
+            Assert.DoesNotContain("tok/s", row.Details, StringComparison.Ordinal);
+
+            // Once a reply of the model's has been timed, its row says how fast it is on this PC.
+            var variant = shell.Models.Services.State.Installed.Single().Variants.Single().Id;
+            shell.Models.Services.Speeds.Record(variant, 37.6, 180);
+            Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text?.EndsWith("on disk · 38 tok/s on this PC", StringComparison.Ordinal) == true), 5), $"the row says {row.Details}");
 
             // The menu: Show in folder hands the model's folder to the desktop.
             var more = window.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "More" && b.IsEffectivelyVisible);

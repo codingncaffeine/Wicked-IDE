@@ -186,7 +186,9 @@ public sealed partial class InstalledRow(string id, ModelsViewModel owner) : Obs
         Directory = model.Directory;
         OnPropertyChanged(nameof(Name));
         var quants = string.Join(", ", model.Variants.Select(v => v.Quant));
-        Details = $"{quants} · {ModelsViewModel.Size(model.SizeOnDisk)} on disk";
+        // The speed it has really answered at here (the fastest of its quants that has been used), once there is one.
+        var speed = model.Variants.Select(v => owner.Services.Speeds.Get(v.Id)?.TokensPerSecond).Max();
+        Details = $"{quants} · {ModelsViewModel.Size(model.SizeOnDisk)} on disk" + (speed is { } s ? $" · {Wicked.Core.Models.ModelSpeeds.Text(s)} on this PC" : "");
         UpdateText = update?.Detail;
         _updatable = update?.CanApply == true;
         OnPropertyChanged(nameof(CanUpdate));
@@ -222,6 +224,8 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
         Services = ServicesFactory?.Invoke(paths) ?? new ModelServices(paths);
         Services.Updates.Notices = notices;
         Services.Changed += state => Dispatcher.UIThread.Post(() => Apply(state));
+        // A reply was timed: the installed rows show the model's speed on this PC.
+        Services.Speeds.Changed += _ => Dispatcher.UIThread.Post(() => Apply(Services.State));
         Services.Progress += p => Dispatcher.UIThread.Post(() => OnProgress(p));
         Browse = new BrowseViewModel(this);
     }

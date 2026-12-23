@@ -14,6 +14,9 @@ namespace Wicked.Core.Chat;
 /// </summary>
 public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEngine
 {
+    /// <summary>Told of every reply's count and speed, with the model's id (the measured speeds listen); called on a worker.</summary>
+    public Action<string, ChatUsage>? Measured { get; set; }
+
     public async IAsyncEnumerable<ChatChunk> StreamAsync(ChatRequest request, [EnumeratorCancellation] CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -105,7 +108,11 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
 
             // The finish reason comes before the usage event, but the contract puts usage first.
             if (reason is null) throw new ChatException($"The model engine closed the connection before the reply was complete. {runtime.RouterHint()}");
-            if (usage is not null) yield return usage;
+            if (usage is not null)
+            {
+                Measured?.Invoke(request.Model, usage);
+                yield return usage;
+            }
             yield return new ChatFinished(reason);
         }
         finally

@@ -93,12 +93,16 @@ public sealed partial class ModelServices : IAsyncDisposable
         Downloads = new DownloadManager(_http, Path.Combine(paths.State, "downloads.json"), new DownloadOptions { TokenProvider = () => Token });
         Engines = new EngineInstaller(Downloads, Path.Combine(paths.Data, "engines"), Path.Combine(paths.Cache, "engine-downloads"));
         Runtime = new ModelRuntime(this, paths, _http);
-        Chat = new ChatEngine(Runtime, _http);
+        Speeds = new ModelSpeeds(Path.Combine(paths.State, "model-speeds.json"));
+        Chat = new ChatEngine(Runtime, _http) { Measured = (id, usage) => Speeds.Record(id, usage.TokensPerSecond, usage.CompletionTokens) };
         Conversations = new ConversationStore(Path.Combine(paths.Data, "conversations.db"));
         _updateState = new UpdateStateStore(Path.Combine(paths.State, "updates.json"), Path.Combine(paths.State, "updates-pending.json"));
         _appReleases = new AppReleases(_http, Path.Combine(paths.Cache, "app-release.json"), githubBase);
         Updates = new UpdateScheduler(this, offline ?? (() => WickedHttp.IsOffline), loopback: IsLoopback(hubBase) && IsLoopback(githubBase));
     }
+
+    /// <summary>How fast each model has really answered on this machine.</summary>
+    public ModelSpeeds Speeds { get; }
 
     /// <summary>The installed models and what runs them (the router starts on first use, never at launch).</summary>
     public ModelRuntime Runtime { get; }

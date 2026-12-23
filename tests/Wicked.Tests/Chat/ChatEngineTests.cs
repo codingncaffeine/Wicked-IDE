@@ -49,6 +49,29 @@ public sealed class ChatEngineTests
         Assert.Equal(new ChatUsage(12, 3, 42.5, 4096), chunks[4]);
         Assert.Equal(new ChatFinished("stop"), chunks[5]);
         Assert.Equal(6, chunks.Count);
+        // Three tokens say nothing about the model's speed: no figure is kept for it yet.
+        Assert.Null(rig.Services.Speeds.Get(Ask().Model));
+    }
+
+    [Fact]
+    public async Task AReplyLongEnoughToJudgeLeavesTheModelsSpeedOnThisMachine()
+    {
+        await using var rig = await RuntimeRig.StartAsync();
+        rig.Script(new
+        {
+            chat = new[]
+            {
+                Chunk(content: "A long answer."), Chunk(finish: "stop"),
+                """{"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":180,"total_tokens":192},"timings":{"predicted_per_second":37.6,"prompt_n":12}}""", "[DONE]",
+            },
+        });
+
+        await CollectAsync(rig.Services.Chat.StreamAsync(Ask(), Ct));
+
+        var speed = rig.Services.Speeds.Get(Ask().Model);
+        Assert.NotNull(speed);
+        Assert.Equal(37.6, speed.TokensPerSecond);
+        Assert.Equal(1, speed.Replies);
     }
 
     [Fact]
