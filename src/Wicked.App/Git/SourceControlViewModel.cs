@@ -394,6 +394,7 @@ public sealed partial class SourceControlViewModel : ObservableObject, IDisposab
         _ = repository;
         Status = status;
         Rows = rows;
+        DropErrorOfAnEndedOperation(status);
         BranchName = BranchLabel(status.Branch);
         ChangeCount = status.Changes.Length;
         HasChanges = status.Changes.Length > 0;

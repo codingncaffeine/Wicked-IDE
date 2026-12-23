@@ -93,6 +93,21 @@ public sealed partial class SourceControlViewModel
     [RelayCommand]
     private void DismissError() => ErrorText = "";
 
+    /// <summary>The error shown is what a merge, rebase or pick said when it stopped halfway (its conflicts).</summary>
+    private bool _errorIsOfOperation;
+
+    /// <summary>
+    /// The repository was read again. When the operation that stopped halfway is over (finished or aborted, here or in a
+    /// terminal), what it said when it stopped is no longer true of the repository, and is taken down.
+    /// </summary>
+    private void DropErrorOfAnEndedOperation(GitStatus status)
+    {
+        if (!_errorIsOfOperation || status.Operation != GitOperation.None) return;
+        _errorIsOfOperation = false;
+        ErrorText = "";
+        _notices.Clear("git");
+    }
+
     [RelayCommand]
     private void ShowOutput() => OutputRequested?.Invoke();
 
@@ -105,6 +120,7 @@ public sealed partial class SourceControlViewModel
     private async Task<bool> RunAsync(string busyText, Func<GitRepository, Task<GitResult>> action, string? done = null, bool graphChanged = true, Func<GitResult, Task<bool>>? handled = null)
     {
         if (ActiveSlot is not { } slot) return false;
+        var before = Status.Operation;
         BusyCount++;
         BusyText = busyText;
         GitResult result;
@@ -139,10 +155,13 @@ public sealed partial class SourceControlViewModel
             ErrorText = text;
             _notices.Post(new Notice("git", "Git: " + text.Split('\n')[0], NoticeKind.Error, ShellRoutes.SourceControl));
             await RefreshSlotAsync(slot);
+            // A merge, rebase or pick that stopped on conflicts: its message is about that state, and goes when the state does.
+            _errorIsOfOperation = before == GitOperation.None && Status.Operation != GitOperation.None;
             return false;
         }
 
         ErrorText = "";
+        _errorIsOfOperation = false;
         _notices.Clear("git");
         if (done is not null) _notices.Post(new Notice("git-done", done, NoticeKind.Success));
         await RefreshSlotAsync(slot);

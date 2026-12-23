@@ -51,6 +51,54 @@ public sealed class SourceControlWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
+    public async Task AConflictMessageGoesWhenTheMergeIsAbortedInATerminal()
+    {
+        using var profile = new TempProfile();
+        var (box, _) = await GitSandbox.CreateAsync();
+        using var cleanup = box;
+        await box.CommitAsync("base", ("a.txt", "one\n"));
+        await box.GitAsync("switch", "-c", "other");
+        await box.CommitAsync("theirs", ("a.txt", "theirs\n"));
+        await box.GitAsync("switch", "main");
+        await box.CommitAsync("ours", ("a.txt", "ours\n"));
+        var notices = new Wicked.Core.NoticeBoard();
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Ui.Start(profile.Paths, notices);
+            shell.SourceControl.Environment = box.Env;
+            var opened = shell.OpenFolderAndRememberAsync(box.RepoPath);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted, 10), "the folder did not open");
+            Input.Click(window, window.FindControl<Button>("RailSourceControl")!);
+            var scm = shell.SourceControl;
+            Assert.True(Ui.PumpUntil(() => scm.Status.Branch.Head == "main", 10), "the repository did not load");
+
+            // Merging the other branch stops on a conflict: the panel says so, and so does the status bar.
+            _ = shell.RunCommandAsync("git.merge");
+            Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen && shell.QuickInput.Items.Any(i => i.Label == "other"), 10), "the branches were not offered");
+            window.KeyTextInput("other");
+            Input.Chord(window, Key.Enter, RawInputModifiers.None);
+            Assert.True(Ui.PumpUntil(() => scm.ErrorText.Contains("CONFLICT", StringComparison.Ordinal) && scm.HasOperation, 10), $"no conflict was reported: {scm.ErrorText}");
+            Assert.Contains(notices.All, n => n.Key == "git");
+
+            // The merge is aborted in a terminal. The panel hears of it and takes the message down, here and in the status bar.
+            var abort = box.GitAsync("merge", "--abort");
+            Assert.True(Ui.PumpUntil(() => abort.IsCompleted && !scm.HasOperation, 15), "the abort was not noticed");
+            Assert.True(Ui.PumpUntil(() => scm.ErrorText.Length == 0, 5), $"the conflict message stayed: {scm.ErrorText}");
+            Assert.DoesNotContain(notices.All, n => n.Key == "git");
+
+            // An error that is not about a merge stays until it is dealt with, whatever else changes in the folder.
+            _ = scm.CheckoutAsync("no-such-branch", remote: false, detach: false);
+            Assert.True(Ui.PumpUntil(() => scm.ErrorText.Length > 0 && !scm.IsBusy, 10), "the failed switch was not reported");
+            File.WriteAllText(box.PathOf("b.txt"), "new\n");
+            Assert.True(Ui.PumpUntil(() => scm.Status.Untracked.Any(), 10), "the new file was not seen");
+            Assert.NotEqual("", scm.ErrorText);
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
     public async Task TheBranchInTheStatusBarOpensTheBranchListAtOnce()
     {
         using var profile = new TempProfile();
