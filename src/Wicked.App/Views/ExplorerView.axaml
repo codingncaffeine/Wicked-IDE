@@ -55,7 +55,10 @@
                 <shell:Icon Size="15" Data="{Binding IconKey, Converter={x:Static shell:FileIcons.Instance}}" IsVisible="{Binding IsDirectory}" />
                 <shell:Icon Size="15" Data="{Binding IconKey, Converter={x:Static shell:FileIcons.Instance}}" Foreground="{Binding IconTint}" IsVisible="{Binding !IsDirectory}" />
               </Panel>
-              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Foreground="{Binding Tone, Converter={x:Static wb:MarkToneBrush.Instance}}" />
+              <!-- Git's letter, a count of problems, a folder's dot: in the name's own tone, a little smaller. -->
+              <TextBlock Name="NodeBadge" Text="{Binding Badge}" IsVisible="{Binding HasBadge}" VerticalAlignment="Center" Margin="2,0,0,0"
+                         FontSize="{DynamicResource Font.Size.Small}" FontWeight="SemiBold" Foreground="{Binding Tone, Converter={x:Static wb:MarkToneBrush.Instance}}" />
             </StackPanel>
           </TreeDataTemplate>
         </TreeView.ItemTemplate>

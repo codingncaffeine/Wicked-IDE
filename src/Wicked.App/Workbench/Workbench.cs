@@ -58,6 +58,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
     public Workbench(NoticeBoard notices)
     {
         _notices = notices;
+        Marks.Changed += OnMarksChanged;
         var first = new EditorGroup(this);
         Groups.Add(first);
         ActiveGroup = first;
@@ -137,6 +138,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
 
     internal void TabAdded(EditorTab tab)
     {
+        ShowMark(tab);
         TrackPlaces(tab);
         TabOpened?.Invoke(tab);
     }
@@ -242,6 +244,31 @@ public sealed partial class Workbench : ObservableObject, IDisposable
 
     // ── Folders ──────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>What the Explorer and the tabs show beside a file's name: its state in Git, its problems, whether it is ignored.</summary>
+    public FileMarks Marks { get; } = new();
+
+    /// <summary>The marks changed (on any thread): every name in the Explorer and every tab is looked up again, once for a burst.</summary>
+    private void OnMarksChanged()
+    {
+        if (Interlocked.Exchange(ref _marksQueued, 1) != 0) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            Volatile.Write(ref _marksQueued, 0);
+            ExplorerRoot?.RefreshMarks();
+            foreach (var tab in AllTabs) ShowMark(tab);
+        }, DispatcherPriority.Background);
+    }
+
+    private int _marksQueued;
+
+    private void ShowMark(EditorTab tab)
+    {
+        if (tab.Path is not { } path || tab.ViewFactory is not null) return;
+        var mark = Marks.Of(path, false);
+        // A tab is no place for "ignored": the file is open because it matters now.
+        (tab.Badge, tab.Tone) = (mark.Badge, mark.Tone == "ignored" ? "" : mark.Tone);
+    }
+
     /// <summary>Asked before a folder opens; false leaves the window as it is.</summary>
     public Func<string, Task<bool>>? BeforeOpenFolder { get; set; }
 
@@ -268,7 +295,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         {
             if (!Directory.Exists(folder)) return;
             Root = folder;
-            var node = new ExplorerNode(Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar)), folder, true, null);
+            var node = new ExplorerNode(Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar)), folder, true, null) { Marks = Marks };
             ExplorerRoot = node;
             node.IsExpanded = true;
             Watch(folder);
@@ -311,6 +338,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         {
             Index = await Task.Run(() => FileIndex.Build(root, cts.Token), cts.Token);
             OnPropertyChanged(nameof(Index));
+            Marks.SetIgnored(root, Index.Rules);
             Log.Info($"Indexed {Index.Files.Length} files under {root}");
         }
         catch (OperationCanceledException)

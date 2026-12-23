@@ -43,6 +43,17 @@ public sealed partial class EditorTab : ObservableObject
     [ObservableProperty]
     private bool _isActive;
 
+    /// <summary>What stands after the tab's name (Git's letter, a count of problems), as beside the file in the Explorer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBadge))]
+    private string _badge = "";
+
+    /// <summary>The tone the tab's name is drawn in; "" for a file nothing is said about.</summary>
+    [ObservableProperty]
+    private string _tone = "";
+
+    public bool HasBadge => Badge.Length > 0;
+
     public Document Document { get; }
 
     public LanguageInfo? Language { get; private set; }

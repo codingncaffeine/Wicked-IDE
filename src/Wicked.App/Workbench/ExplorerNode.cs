@@ -21,7 +21,40 @@ public sealed partial class ExplorerNode : ObservableObject
         FullPath = fullPath;
         IsDirectory = isDirectory;
         Parent = parent;
+        Marks = parent?.Marks;
         if (isDirectory) Children.Add(Placeholder);
+        ShowMark();
+    }
+
+    /// <summary>Where this tree's marks come from (the root is given it; every node below shares it).</summary>
+    public FileMarks? Marks { get; init; }
+
+    /// <summary>What stands after the name: Git's letter, a count of problems, a folder's dot.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBadge))]
+    private string _badge = "";
+
+    /// <summary>The tone the name is drawn in ("modified", "error", "ignored", ...); "" for a file nothing is said about.</summary>
+    [ObservableProperty]
+    private string _tone = "";
+
+    public bool HasBadge => Badge.Length > 0;
+
+    private void ShowMark()
+    {
+        if (Marks is null || FullPath.Length == 0) return;
+        var mark = Marks.Of(FullPath, IsDirectory);
+        (Badge, Tone) = (mark.Badge, mark.Tone);
+    }
+
+    /// <summary>The marks changed: this node and every node listed below it are looked up again.</summary>
+    public void RefreshMarks()
+    {
+        ShowMark();
+        foreach (var child in Children)
+        {
+            if (child != Placeholder) child.RefreshMarks();
+        }
     }
 
     public string Name { get; }

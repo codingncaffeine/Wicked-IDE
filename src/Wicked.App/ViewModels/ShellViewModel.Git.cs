@@ -29,6 +29,15 @@ public sealed partial class ShellViewModel
         SourceControl.OutputRequested += () => Navigate($"output/{GitChannel}");
         SourceControl.DiffRequested += OpenDiff;
         SourceControl.RepositoryChanged += _ => RefreshDiffs();
+        // The Explorer and the tabs mark what Git and the Problems list know about each file.
+        SourceControl.RepositoryChanged += repository => Workbench.Marks.SetGit(repository.Root, SourceControl.Status.Changes);
+        Language.Problems.CountsChanged += () => Workbench.Marks.SetProblems(Language.Problems.FileCounts);
+        Workbench.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(Workbench.Root) || Workbench.Root is not null) return;
+            Workbench.Marks.SetGit(null, []);
+            Workbench.Marks.SetIgnored(null, null);
+        };
         Workbench.Saved += _ => RefreshDiffs();
         Workbench.PathChanged += _ => RefreshDiffs();
         SourceControl.RepositoryChanged += repository =>

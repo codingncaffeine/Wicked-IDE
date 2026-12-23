@@ -78,6 +78,9 @@ public sealed partial class ProblemsViewModel : ObservableObject
 
     public int Total => Errors + Warnings + Infos;
 
+    /// <summary>Every file with problems and how many errors and warnings it has, whatever the list is filtered by (the Explorer and the tabs mark them).</summary>
+    public IReadOnlyList<(string Path, int Errors, int Warnings)> FileCounts { get; private set; } = [];
+
     public bool IsEmpty => Files.Count == 0;
 
     partial void OnFilterChanged(string value) => Rebuild();
@@ -159,6 +162,7 @@ public sealed partial class ProblemsViewModel : ObservableObject
         Errors = all.Count(p => p.IsError);
         Warnings = all.Count(p => p.IsWarning);
         Infos = all.Count(p => p.IsInfo);
+        FileCounts = [.. byFile.Select(kv => (kv.Key, kv.Value.Count(p => p.IsError), kv.Value.Count(p => p.IsWarning)))];
         var filter = Filter.Trim();
         Files.Clear();
         foreach (var (path, items) in byFile.OrderBy(kv => kv.Value.Min(p => p.Severity)).ThenBy(kv => kv.Key, StringComparer.Ordinal))

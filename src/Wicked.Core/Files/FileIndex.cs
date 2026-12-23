@@ -8,11 +8,15 @@ namespace Wicked.Core.Files;
 /// </summary>
 public sealed class FileIndex
 {
-    private FileIndex(string root, ImmutableArray<string> files)
+    private FileIndex(string root, ImmutableArray<string> files, IgnoreRules? rules = null)
     {
         Root = root;
         Files = files;
+        Rules = rules ?? new IgnoreRules();
     }
+
+    /// <summary>The ignore rules read from the .gitignore files met on the way (the Explorer fades what they leave out).</summary>
+    public IgnoreRules Rules { get; }
 
     public string Root { get; }
 
@@ -70,7 +74,7 @@ public sealed class FileIndex
         }
 
         files.Sort(StringComparer.Ordinal);
-        return new FileIndex(root, [.. files]);
+        return new FileIndex(root, [.. files], rules);
     }
 
     /// <summary>The best <paramref name="max"/> matches for a quick-open query, best first.</summary>
