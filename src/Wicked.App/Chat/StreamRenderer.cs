@@ -26,7 +26,8 @@ public sealed class StreamRenderer
     private readonly StringBuilder _reasoning = new();
     private readonly SemaphoreSlim _signal = new(0);
     private readonly Action<RenderFrame> _deliver;
-    private readonly StreamingMarkdown _contentParser = new();
+    private StreamingMarkdown _contentParser = new();
+    private int _cut;
     private readonly StreamingMarkdown _reasoningParser = new();
     private readonly Stopwatch _thought = new();
     private bool _thinkingStarted;
@@ -70,6 +71,23 @@ public sealed class StreamRenderer
         }
     }
 
+    /// <summary>
+    /// What was written since the last cut, parsed; the frames after it hold only what comes next. An agent's words before a
+    /// step are shown with that step, in the order they were written.
+    /// </summary>
+    public IReadOnlyList<MdBlock> Cut()
+    {
+        string said;
+        lock (_gate)
+        {
+            said = _content.ToString(_cut, _content.Length - _cut);
+            _cut = _content.Length;
+            Mark();
+        }
+
+        return new StreamingMarkdown().Update(said);
+    }
+
     private void Mark()
     {
         if (Interlocked.Exchange(ref _pending, 1) == 0) _signal.Release();
@@ -94,6 +112,7 @@ public sealed class StreamRenderer
     private async Task Loop()
     {
         var spacing = Stopwatch.StartNew();
+        var from = 0;
         while (true)
         {
             await _signal.WaitAsync().ConfigureAwait(false);
@@ -103,7 +122,13 @@ public sealed class StreamRenderer
             lock (_gate)
             {
                 Interlocked.Exchange(ref _pending, 0);
-                content = _content.ToString();
+                if (from != _cut)
+                {
+                    from = _cut;
+                    _contentParser = new StreamingMarkdown();
+                }
+
+                content = _content.ToString(from, _content.Length - from);
                 reasoning = _reasoning.ToString();
                 complete = _complete;
                 seconds = _thought.Elapsed.TotalSeconds;

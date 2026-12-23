@@ -125,7 +125,7 @@ public sealed class MinimapViewTests
             Assert.Equal(0, editor.View.ScrollY);
 
             // A click near the minimap's foot scrolls down the file.
-            var point = new Avalonia.Point(editor.View.MinimapLeft + 50, 580);
+            var point = new Avalonia.Point(editor.View.MinimapLeft + 20, 580);
             window.MouseDown(point, Avalonia.Input.MouseButton.Left);
             window.MouseUp(point, Avalonia.Input.MouseButton.Left);
             Ui.Pump(0.1);

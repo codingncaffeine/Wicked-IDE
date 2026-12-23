@@ -129,7 +129,10 @@
             </Button>
             <Button Name="RailSourceControl" Classes="rail" Classes.active="{Binding IsSourceControl}" ToolTip.Tip="Source control (Ctrl+Shift+G)"
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.SourceControl}">
-              <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.GitBranch}" Size="19" /><TextBlock Classes="railname" Text="Git" /></StackPanel>
+              <Panel>
+                <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.GitBranch}" Size="19" /><TextBlock Classes="railname" Text="Git" /></StackPanel>
+                <Border Name="GitCount" Classes="railcount" IsVisible="{Binding SourceControl.HasChanges}"><TextBlock Text="{Binding SourceControl.ChangeBadge}" /></Border>
+              </Panel>
             </Button>
             <Button Name="RailOutline" Classes="rail" Classes.active="{Binding IsOutline}" ToolTip.Tip="Outline: the file's symbols"
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.Outline}">
@@ -226,6 +229,9 @@
                 </ItemsControl>
                 </ScrollViewer>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="4,0,6,0">
+                  <Button Name="PanelMore" Classes="quiet" Click="OnPanelMore" IsVisible="False" ToolTip.Tip="All the panel's tabs" AutomationProperties.Name="More tabs">
+                    <shell:Icon Data="{StaticResource Icon.Ellipsis}" Size="15" />
+                  </Button>
                   <Button Classes="quiet" Command="{Binding BottomPanel.ToggleMaximizedCommand}" ToolTip.Tip="Maximize or restore the panel">
                     <shell:Icon Data="{StaticResource Icon.ChevronUp}" Size="15" />
                   </Button>
@@ -312,7 +318,10 @@
           </Button>
           <TextBlock Name="ProjectIndexStatus" Text="{Binding ProjectIndex.Status}" IsVisible="{Binding ProjectIndex.IsBusy}" Classes="status"
                      ToolTip.Tip="Indexing the project so the agent can find code from a plain question" />
-          <TextBlock Name="LanguageStatus" Text="{Binding Language.StatusText}" Classes="status" />
+          <Button Name="LanguageStatusButton" Classes="status" Click="OnStatusCommand" Tag="wicked.lsp.status" IsVisible="{Binding Language.StatusText.Length}"
+                  Classes.offer="{Binding Language.StatusIsMissing}" ToolTip.Tip="{Binding Language.StatusTip}" AutomationProperties.Name="Language help">
+            <TextBlock Name="LanguageStatus" Text="{Binding Language.StatusText}" VerticalAlignment="Center" />
+          </Button>
         </StackPanel>
         </Grid>
         <Button Grid.Column="1" Name="ModelStatus" Classes="quiet" Padding="6,2" Margin="0,0,10,0" IsVisible="{Binding Models.HasRuntimeStatus}"

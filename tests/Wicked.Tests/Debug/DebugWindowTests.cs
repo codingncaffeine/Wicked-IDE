@@ -69,6 +69,32 @@ public sealed class DebugWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
+    public async Task ABreakpointIsSetByAClickAnywhereBeforeTheLineNumber()
+    {
+        using var profile = new TempProfile();
+        await Ui.Run(() =>
+        {
+            var (window, shell, _, editor, _) = Open(profile);
+            foreach (var x in new[] { 3.0, editor.View.BreakpointStrip - 1 })
+            {
+                var box = editor.RectOf(editor.Document.Text.LineStart(2));
+                var point = editor.TranslatePoint(new Point(x, box.Top + box.Height / 2), window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Assert.True(Ui.PumpUntil(() => Glyphs(editor, 2).Count == 1, 5), $"no breakpoint from a click at {x}");
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Assert.True(Ui.PumpUntil(() => Glyphs(editor, 2).Count == 0, 5), "a second click did not take it away");
+            }
+
+            Assert.True(editor.View.BreakpointStrip >= 30, $"the strip is {editor.View.BreakpointStrip} wide");
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
     public async Task APreLaunchTaskFromTasksJsonRunsFirstAndAFailingOneStopsTheLaunch()
     {
         using var profile = new TempProfile();
@@ -615,28 +641,42 @@ public sealed class DebugWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
-    public async Task WithoutALaunchJsonF5WritesOneForTheFilesLanguageOpensItAndOffersTheMissingAdapter()
+    public async Task DebugBuildsAndStartsACSharpProgramWithNoLaunchJsonOnceItsDebuggerIsThere()
     {
         using var profile = new TempProfile();
+        using var box = new Wicked.Tests.Tasks.Sandbox();
+        FileDebuggerTests.Isolate(box);
+        box.Write("Program.cs", "class P { static void Main() { } }\n");
+        box.Write("notes.md", "# Notes\n");
+        box.Write("App.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
         await Ui.Run(() =>
         {
-            var root = Path.Combine(profile.Root, "csproj");
-            Directory.CreateDirectory(root);
-            File.WriteAllText(Path.Combine(root, "Program.cs"), "class P { static void Main() { } }\n");
-            File.WriteAllText(Path.Combine(root, "App.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
-            var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, root);
-            shell.Debugger.Locator = new DebugAdapterLocator(Path.Combine(profile.Root, "no-adapters"), _ => null);
-            var tab = WorkbenchWindowTests.OpenByClicks(window, shell, "Program.cs");
+            var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, box.Root);
+            var adapters = Path.Combine(profile.Root, "adapters");
+            var provider = new FakeAdapterProvider();
+            shell.Debugger.Locator = new DebugAdapterLocator(adapters, _ => null);
+            shell.Debugger.Adapters = provider;
+            WorkbenchWindowTests.OpenByClicks(window, shell, "Program.cs");
 
-            Input.Chord(window, Key.F5, RawInputModifiers.None);
-            var launchJson = Path.Combine(root, ".vscode", "launch.json");
-            Assert.True(Ui.PumpUntil(() => File.Exists(launchJson) && shell.Workbench.AllTabs.Any(t => t.Path == launchJson), 15), "launch.json was not created and opened");
+            // No debugger yet: it is offered, and nothing is built or written.
+            Input.Click(window, window.FindControl<Button>("DebugButton")!);
+            Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen && shell.QuickInput.Items.Any(i => i.Label == "Install netcoredbg"), 10), "the missing debugger was not offered");
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.True(Ui.PumpUntil(() => !shell.QuickInput.IsOpen, 5));
+            Assert.Equal(0, provider.Resolved);
 
-            var file = LaunchFile.Parse(File.ReadAllText(launchJson));
-            Assert.Equal(["coreclr", "coreclr"], file.Configurations.Select(c => c.Type));
-            Assert.Equal("${workspaceFolder}/bin/Debug/net10.0/App.dll", (string?)file.Configurations[0].Properties["program"]);
-            Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen && shell.QuickInput.Items.Any(i => i.Label == "Install netcoredbg"), 10), "the missing adapter was not offered");
-            Assert.NotNull(tab);
+            // With it, the same button builds the project and starts it, from a file that is not code too.
+            var name = OperatingSystem.IsWindows() ? "netcoredbg.exe" : "netcoredbg";
+            Directory.CreateDirectory(Path.Combine(adapters, "netcoredbg", "bin"));
+            File.WriteAllText(Path.Combine(adapters, "netcoredbg", "bin", name), "#!/bin/sh\n");
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(Path.Combine(adapters, "netcoredbg", "bin", name), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            WorkbenchWindowTests.OpenByClicks(window, shell, "notes.md");
+            Input.Click(window, window.FindControl<Button>("DebugButton")!);
+            Assert.True(Ui.PumpUntil(() => window.FindControl<Button>("StopButton")!.IsEnabled, 5), "a build cannot be stopped");
+            Assert.True(Ui.PumpUntil(() => provider.Resolved == 1, 60), "the debugger did not start: " + shell.Notice?.Text);
+            Assert.True(File.Exists(box.Path_(Path.Combine("bin", "Debug", "net10.0", "App.dll"))));
+            Assert.False(Directory.Exists(box.Path_(".vscode")));
+            Assert.Equal(Wicked.App.Shell.PanelIds.DebugConsole, shell.BottomPanel.Active?.Id);
             window.Close();
             return 0;
         });
@@ -661,6 +701,10 @@ public sealed class DebugWindowTests
 
             Assert.True(Ui.PumpUntil(() => shell.Notice?.Route == "debug/install/netcoredbg", 15), "no notice led to the install");
             Assert.Contains("netcoredbg is not installed", shell.Notice!.Text);
+            Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen, 10), "the install was not offered at once");
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.True(Ui.PumpUntil(() => !shell.QuickInput.IsOpen, 5));
+            // Turned down, the notice still leads to it.
             Assert.True(shell.Navigate(shell.Notice.Route!));
             Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen, 10), "the install offer did not open");
             Assert.Contains(shell.QuickInput.Items, i => i.Label == "Install netcoredbg" && i.Detail.Contains("github.com/Samsung/netcoredbg", StringComparison.Ordinal));

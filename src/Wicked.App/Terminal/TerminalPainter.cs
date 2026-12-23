@@ -37,6 +37,9 @@ public sealed class TerminalPaintState
     /// <summary>Room on the left for the marks beside commands.</summary>
     public float Gutter { get; init; }
 
+    /// <summary>A mark beside each command, in the gutter.</summary>
+    public bool CommandMarks { get; init; }
+
     public bool Focused { get; init; }
 
     /// <summary>The blinking cursor's phase: shown or hidden.</summary>
@@ -388,7 +391,7 @@ public static class TerminalPainter
 
     private static void PaintCommandMark(SKCanvas canvas, SKPaint paint, TerminalPaintState s, CommandRecord command, float y)
     {
-        if (s.Gutter <= 0 || !command.OutputStarted) return;
+        if (!s.CommandMarks || !command.OutputStarted) return;
         var center = new SKPoint(s.Gutter / 2, y + s.Metrics.Height / 2);
         if (command.Finished)
         {

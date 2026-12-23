@@ -46,6 +46,10 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
         bench.TabOpened += OnTabOpened;
         bench.TabClosed += OnTabClosed;
         bench.TabLanguageChanged += OnTabLanguageChanged;
+        bench.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Bench.ActiveTab)) ShowStatus();
+        };
         bench.Saved += tab =>
         {
             if (_documents.TryGetValue(tab.Document, out var doc)) doc.Saved();
@@ -61,9 +65,52 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
     /// <summary>Where Wicked installs servers of its own (the installer writes here; the locator looks here first).</summary>
     public string ServersFolder => Path.Combine(_paths.Data, "servers");
 
-    /// <summary>The servers' states, newest change last, for the status bar.</summary>
+    /// <summary>The active file's language help in the status bar: the server's name, what it is doing, or that there is none.</summary>
     [ObservableProperty]
     private string _statusText = "";
+
+    [ObservableProperty]
+    private string _statusTip = "";
+
+    /// <summary>The active file's language has a server Wicked knows, and it is not installed.</summary>
+    [ObservableProperty]
+    private bool _statusIsMissing;
+
+    /// <summary>What a click on the status goes to: the install, or the server's own messages.</summary>
+    public string? StatusRoute { get; private set; }
+
+    /// <summary>Each server's last state, by its id.</summary>
+    private readonly Dictionary<string, ServerStatus> _statuses = new(StringComparer.Ordinal);
+
+    /// <summary>Whether the offer of a server was turned down, and how that is remembered; the shell sets both.</summary>
+    public Func<string, bool> IsDeclined { get; set; } = _ => false;
+
+    public Action<string> Decline { get; set; } = _ => { };
+
+    /// <summary>Notices this class posts start with this, then the server's id.</summary>
+    public const string NoticePrefix = "lsp:";
+
+    /// <summary>Servers for files that read well without one: said in the status bar only, never as an offer.</summary>
+    private static readonly HashSet<string> Minor = ["json", "html", "css", "yaml", "marksman", "taplo", "dockerfile", "cmake", "bash-language-server"];
+
+    /// <summary>What a server is for, in the words of the person writing the code.</summary>
+    public static string LanguageName(LanguageServerSpec spec) => spec.Id switch
+    {
+        "clangd" => "C and C++",
+        "rust-analyzer" => "Rust",
+        "csharp-ls" => "C#",
+        "pyright" => "Python",
+        "typescript-language-server" => "JavaScript and TypeScript",
+        "gopls" => "Go",
+        "bash-language-server" => "Shell script",
+        "marksman" => "Markdown",
+        "taplo" => "TOML",
+        "zls" => "Zig",
+        "jdtls" => "Java",
+        "intelephense" => "PHP",
+        "ruby-lsp" => "Ruby",
+        _ => spec.Name,
+    };
 
     public void ApplySettings(WickedSettings settings)
     {
@@ -104,6 +151,7 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
     {
         OnTabClosed(tab);
         OpenDocument(tab);
+        ShowStatus();
     }
 
     private void OpenDocument(EditorTab tab)
@@ -251,21 +299,15 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
 
     private void OnStatus(ServerStatus status)
     {
-        StatusText = status.State switch
-        {
-            ServerState.Running => status.Name,
-            ServerState.Starting => $"{status.Name}: starting…",
-            ServerState.Failed => $"{status.Name}: stopped",
-            ServerState.Missing => "",
-            _ => "",
-        };
-        var key = $"lsp:{status.ServerId}";
+        _statuses[status.ServerId] = status;
+        ShowStatus();
+        var key = NoticePrefix + status.ServerId;
         switch (status.State)
         {
             case ServerState.Missing:
-                // Said once per session, in passing: a file of a language without its server still edits fine.
-                if (_toldMissing.Add(status.ServerId)) _notices.Post(new Notice(key, status.Detail ?? $"{status.Name} is not installed", NoticeKind.Info, $"lsp/install/{status.ServerId}"));
-                StatusText = $"{status.Name}: not installed";
+                // Offered once a session, and it stays until it is answered: without the server there is no completion, no
+                // error checking and no Go to Definition, which nothing else on the screen says.
+                if (LanguageServerCatalog.ById(status.ServerId) is { } spec && !Minor.Contains(spec.Id) && !IsDeclined(spec.Id) && _toldMissing.Add(spec.Id)) Offer(spec, status.Detail);
                 break;
             case ServerState.Failed:
                 _notices.Post(new Notice(key, status.Detail ?? $"{status.Name} stopped", NoticeKind.Error, $"output/{ChannelName(status.ServerId)}"));
@@ -274,6 +316,43 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
                 _notices.Clear(key);
                 break;
         }
+    }
+
+    /// <summary>The offer to install a server Wicked can install; for one it cannot, what is needed, in passing.</summary>
+    private void Offer(LanguageServerSpec spec, string? detail) => _ = Task.Run(() => LanguageServerInstaller.MissingTool(spec)).ContinueWith(t => _post(() =>
+    {
+        var language = LanguageName(spec);
+        var remote = _bench.Root is { } root && Wicked.Core.Remote.RemoteFolders.For(root) is not null;
+        _notices.Post(remote || t.Result is not null
+            ? new Notice(NoticePrefix + spec.Id, remote ? detail ?? "" : $"No completion or error checking for {language}: {t.Result}", NoticeKind.Info, $"lsp/install/{spec.Id}")
+            : new Notice(NoticePrefix + spec.Id, $"Add code completion for {language}?", NoticeKind.Action, $"lsp/install/{spec.Id}",
+                Actions: [new("update", "Install"), new("dismiss", "Not now")],
+                Detail: $"Wicked installs {spec.Name} into its own folder. It also checks your code for errors as you type, and gives you Go to Definition, Rename and quick fixes."));
+    }), TaskScheduler.Default);
+
+    /// <summary>The status bar speaks for the active file: a server another file uses says nothing about this one.</summary>
+    private void ShowStatus()
+    {
+        var language = _bench.ActiveTab?.Language?.Id;
+        var status = language is null || !_settings.LanguageServers ? null
+            : LanguageServerCatalog.For(language).Select(s => _statuses.GetValueOrDefault(s.Id)).Where(s => s is not null).OrderBy(s => s!.State == ServerState.Missing).FirstOrDefault();
+        var name = status is not null && LanguageServerCatalog.ById(status.ServerId) is { } spec ? LanguageName(spec) : status?.Name;
+        StatusIsMissing = status?.State == ServerState.Missing;
+        StatusRoute = status is null ? null : StatusIsMissing ? $"lsp/install/{status.ServerId}" : $"output/{ChannelName(status.ServerId)}";
+        StatusText = status?.State switch
+        {
+            ServerState.Running => status.Name,
+            ServerState.Starting => $"{status.Name}: starting…",
+            ServerState.Failed => $"{status.Name}: stopped",
+            ServerState.Missing => $"Set up {name}",
+            _ => "",
+        };
+        StatusTip = status?.State switch
+        {
+            ServerState.Missing => $"There is no completion or error checking for {name} yet. Click to add it.",
+            null => "",
+            _ => $"{status.Name} checks and completes {name} files. Click to see its messages.",
+        };
     }
 
     /// <summary>Restart Language Server: the active file's server stopped and started fresh, its documents opened again.</summary>
@@ -361,12 +440,13 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
     {
         var channel = ChannelName(spec.Id);
         var key = $"lsp:install:{spec.Id}";
-        _notices.Post(new Notice(key, $"Installing {spec.Name}…", NoticeKind.Progress, $"output/{channel}"));
+        _notices.Clear(NoticePrefix + spec.Id);
+        _notices.Post(new Notice(key, $"Setting up {LanguageName(spec)}…", NoticeKind.Progress, $"output/{channel}"));
         var installer = new LanguageServerInstaller(Wicked.Core.Http.WickedHttp.Shared, ServersFolder);
         try
         {
             await Task.Run(() => installer.InstallAsync(spec, new Progress<string>(line => _output.Write(channel, line))));
-            _notices.Post(new Notice(key, $"{spec.Name} installed", NoticeKind.Success));
+            _notices.Post(new Notice(key, $"{LanguageName(spec)} is set up", NoticeKind.Success));
         }
         catch (Exception ex) when (ex is IOException or HttpRequestException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
         {

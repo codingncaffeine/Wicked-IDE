@@ -280,6 +280,7 @@ public sealed class TerminalView : Control
             Width = (float)Bounds.Width,
             Height = (float)Bounds.Height,
             Gutter = Gutter,
+            CommandMarks = Decorations,
             Focused = _focused,
             CursorOn = _cursorOn || !(modes.CursorBlink ?? CursorBlinking),
             Shape = shape,
@@ -295,7 +296,7 @@ public sealed class TerminalView : Control
         context.Custom(new TerminalDrawOperation(new Rect(Bounds.Size), state));
     }
 
-    private float Gutter => Decorations ? 14 : 0;
+    private float Gutter => Decorations ? 14 : 6;
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {

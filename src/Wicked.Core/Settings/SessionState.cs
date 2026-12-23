@@ -40,6 +40,9 @@ public sealed record SessionState
     /// <summary>Think is off in the chat: models that can think answer right away.</summary>
     public bool ChatAnswersRightAway { get; init; }
 
+    /// <summary>The language servers whose offer was turned down; they are not offered again by themselves.</summary>
+    public List<string> DeclinedServers { get; init; } = [];
+
     /// <summary>The folder the last new project was made in (New Project offers it again).</summary>
     public string? ProjectLocation { get; init; }
 

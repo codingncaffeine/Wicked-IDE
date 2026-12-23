@@ -39,8 +39,10 @@ public sealed partial class ExplorerNode : ObservableObject
     private bool _isExpanded;
 
     /// <summary>Which icon the explorer draws for this node.</summary>
-    public string IconKey => IsDirectory ? (IsExpanded ? "Icon.FolderOpen" : "Icon.Folder")
-        : Name.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) ? "Icon.FileText" : "Icon.FileCode";
+    public string IconKey => IsDirectory ? (IsExpanded ? "Icon.FolderOpen" : "Icon.Folder") : Wicked.App.Shell.FileIcons.KeyOf(Name);
+
+    /// <summary>A file's icon has the color of its kind; a folder's has the text's.</summary>
+    public Avalonia.Media.IBrush? IconTint => IsDirectory ? null : Wicked.App.Shell.FileIcons.TintOf(Name);
 
     partial void OnIsExpandedChanged(bool value)
     {

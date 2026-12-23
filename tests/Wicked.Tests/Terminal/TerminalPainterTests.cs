@@ -53,6 +53,7 @@ public sealed class TerminalPainterTests
             Width = width,
             Height = height,
             Gutter = gutter,
+            CommandMarks = gutter > 0,
             Focused = true,
         };
         if (adjust is not null) state = adjust(state);
@@ -83,7 +84,7 @@ public sealed class TerminalPainterTests
 
         public TerminalPaintState Build() => new()
         {
-            Frame = s.Frame, Theme = s.Theme, Fonts = s.Fonts, Metrics = s.Metrics, Width = s.Width, Height = s.Height, Gutter = s.Gutter,
+            Frame = s.Frame, Theme = s.Theme, Fonts = s.Fonts, Metrics = s.Metrics, Width = s.Width, Height = s.Height, Gutter = s.Gutter, CommandMarks = s.CommandMarks,
             Focused = Focused, CursorOn = CursorOn, Shape = Shape, Selection = Selection, Matches = Matches, CurrentMatch = CurrentMatch,
             Preedit = Preedit, BellFlash = Bell, HoverLink = Hover, ScrollbarVisible = s.ScrollbarVisible, ScrollbarActive = s.ScrollbarActive,
         };

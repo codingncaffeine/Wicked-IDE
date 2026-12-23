@@ -64,10 +64,8 @@
         <DataTemplate DataType="s:SearchMatchRow">
           <Grid ColumnDefinitions="*,Auto" Margin="20,0,0,0">
             <TextBlock TextTrimming="CharacterEllipsis">
-              <Run Text="{Binding Before}" Foreground="{DynamicResource Brush.Text.Secondary}" />
-              <Run Text="{Binding Hit}" Background="{DynamicResource Brush.Match}" />
-              <Run Text="{Binding Replacement}" Background="{DynamicResource Brush.Inserted}" />
-              <Run Text="{Binding After}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+              <!-- No line breaks between the pieces: each would be drawn as a space inside the matched line. -->
+              <Run Text="{Binding Before}" Foreground="{DynamicResource Brush.Text.Secondary}" /><Run Text="{Binding Hit}" Background="{DynamicResource Brush.Match}" /><Run Text="{Binding Replacement}" Background="{DynamicResource Brush.Inserted}" /><Run Text="{Binding After}" Foreground="{DynamicResource Brush.Text.Secondary}" />
             </TextBlock>
             <Button Grid.Column="1" Classes="quiet" Padding="3" Command="{Binding $parent[UserControl].((s:SearchViewModel)DataContext).ReplaceOneCommand}" CommandParameter="{Binding}"
                     IsVisible="{Binding ShowsReplacement}" ToolTip.Tip="Replace">

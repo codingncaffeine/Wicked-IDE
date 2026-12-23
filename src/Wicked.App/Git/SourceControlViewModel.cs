@@ -371,7 +371,11 @@ public sealed partial class SourceControlViewModel : ObservableObject, IDisposab
     private string _operationText = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChangeBadge))]
     private int _changeCount;
+
+    /// <summary>The count on the rail's Git button.</summary>
+    public string ChangeBadge => ChangeCount > 99 ? "99+" : ChangeCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     [ObservableProperty]
     private bool _hasChanges;

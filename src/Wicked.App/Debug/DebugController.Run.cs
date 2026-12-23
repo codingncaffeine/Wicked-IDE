@@ -50,26 +50,82 @@ public sealed partial class DebugController
     }
 
     /// <summary>
-    /// "Debug Current File": the active file under the debugger with no launch.json, as VS Code's Python and Node do; false
-    /// when Wicked has no configuration for the file's language (the caller then offers to write a launch.json).
+    /// "Debug Current File": the file under the debugger with no launch.json. Python and JavaScript start from their source;
+    /// a compiled language's project is built first. False when Wicked has no way for the language (the caller then offers
+    /// to write a launch.json).
     /// </summary>
-    public async Task<bool> DebugCurrentFileAsync(string language)
+    public async Task<bool> DebugCurrentFileAsync(string language, string path)
     {
-        if (_shell.Workbench.Root is not { } root || LaunchStarter.CurrentFile(language) is not { } text) return false;
-        await LaunchAsync(root, LaunchFile.Parse(text), ConfigurationChoice.CurrentFileName, noDebug: false);
+        var root = _shell.Workbench.Root ?? Path.GetDirectoryName(path)!;
+        if (LaunchStarter.CurrentFile(language) is { } text)
+        {
+            await LaunchAsync(root, LaunchFile.Parse(text), ConfigurationChoice.CurrentFileName, noDebug: false);
+            return true;
+        }
+
+        if (FileDebugger.AdapterFor(language) is not { } adapter) return false;
+        if (_building is not null || RefusesRemote(root)) return true;
+        // The debugger first: a build is not worth waiting for when nothing can start what comes out of it.
+        if (await Task.Run(() => Locator.Find(adapter)) is null)
+        {
+            await OfferInstallAsync(adapter.Id, () => DebugCurrentFileAsync(language, path));
+            return true;
+        }
+
+        Console.Clear();
+        _shell.BottomPanel.Show(PanelIds.DebugConsole);
+        _notices.Clear("debug:error");
+        _notices.Post(new Notice(BuildingNotice, $"Building {Path.GetFileNameWithoutExtension(path)}…", NoticeKind.Progress, "panel/debug-console"));
+        var building = new CancellationTokenSource();
+        _building = building;
+        OnPropertyChanged(nameof(IsBuilding));
+        try
+        {
+            var built = await Task.Run(() => FileDebugger.BuildAsync(path, language, _shell.Workbench.Root, OperatingSystem.IsWindows(), line => _post(() => Console.Write("console", line + "\n")), building.Token));
+            var name = Path.GetFileNameWithoutExtension(built.Program);
+            await LaunchAsync(root, FileDebugger.Launch(name, language, built), name, noDebug: false, keepConsole: true);
+        }
+        catch (LaunchException ex)
+        {
+            Fail(ex.Message, "panel/debug-console");
+        }
+        catch (OperationCanceledException)
+        {
+            Console.Write("console", "The build was stopped.\n");
+        }
+        finally
+        {
+            _building = null;
+            building.Dispose();
+            _notices.Clear(BuildingNotice);
+            OnPropertyChanged(nameof(IsBuilding));
+        }
+
         return true;
     }
 
-    private async Task LaunchAsync(string root, LaunchFile file, string name, bool noDebug)
-    {
-        if (Wicked.Core.Remote.RemoteFolders.For(root) is { } remote)
-        {
-            _notices.Post(new Notice("debug:start", $"The debugger does not work on {remote.Place.Target} yet. Run the program in the terminal instead.", NoticeKind.Warning));
-            return;
-        }
+    private const string BuildingNotice = "debug:build";
 
+    private CancellationTokenSource? _building;
+
+    /// <summary>The program to debug is being built; Stop ends that.</summary>
+    public bool IsBuilding => _building is not null;
+
+    public void StopBuilding() => _building?.Cancel();
+
+    /// <summary>The debugger works on this PC only: says so for a folder that is somewhere else.</summary>
+    private bool RefusesRemote(string root)
+    {
+        if (Wicked.Core.Remote.RemoteFolders.For(root) is not { } remote) return false;
+        _notices.Post(new Notice("debug:start", $"The debugger does not work on {remote.Place.Target} yet. Run the program in the terminal instead.", NoticeKind.Warning));
+        return true;
+    }
+
+    private async Task LaunchAsync(string root, LaunchFile file, string name, bool noDebug, bool keepConsole = false)
+    {
+        if (RefusesRemote(root)) return;
         var context = BuildContext(root, file);
-        if (Manager.Sessions.Count == 0) Console.Clear();
+        if (Manager.Sessions.Count == 0 && !keepConsole) Console.Clear();
         try
         {
             await Task.Run(() => Launcher.StartAsync(file, name, context, CancellationToken.None, noDebug));
@@ -78,6 +134,7 @@ public sealed partial class DebugController
         {
             Console.Write("stderr", ex.Message + "\n");
             _notices.Post(new Notice("debug:error", ex.Message, NoticeKind.Warning, ex.Spec is { } spec ? $"debug/install/{spec.Id}" : null));
+            if (ex.Spec is { } missing) await OfferInstallAsync(missing.Id, () => LaunchAsync(root, file, name, noDebug, keepConsole));
         }
         catch (Exception ex) when (ex is LaunchException or DapException or IOException or JsonException or OperationCanceledException)
         {
@@ -286,8 +343,11 @@ public sealed partial class DebugController
 
     // ── Adapters ─────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>A missing adapter's notice clicked: what installing runs, to confirm or leave.</summary>
-    public async Task OfferInstallAsync(string adapterId)
+    /// <summary>
+    /// A debugger is missing: what installing it does, to confirm or leave. <paramref name="then"/> goes on with what the user
+    /// was starting once it is there.
+    /// </summary>
+    public async Task OfferInstallAsync(string adapterId, Func<Task>? then = null)
     {
         if (DebugAdapterCatalog.ById(adapterId) is not { } spec) return;
         // Looking for Node, Python or pip walks the PATH: that is a worker's work.
@@ -297,17 +357,20 @@ public sealed partial class DebugController
             return;
         }
 
-        var how = spec.Install == AdapterInstall.Pip ? $"pip install {spec.Package}" : $"download the latest release from github.com/{spec.Repository}";
+        var how = spec.Install == AdapterInstall.Pip ? $"download {spec.Package} from pypi.org" : $"download the latest release from github.com/{spec.Repository}";
         var items = new List<Wicked.App.ViewModels.QuickItem>
         {
-            new($"Install {spec.Name}", $"{how}, into {Path.Combine(AdaptersFolder, spec.Id)}", "", () => InstallAsync(spec)),
+            new($"Install {spec.Name}", $"{how}, into {Path.Combine(AdaptersFolder, spec.Id)}", "", async () =>
+            {
+                if (await InstallAsync(spec) && then is not null) await then();
+            }),
             new("Not now", "", "", () => Task.CompletedTask),
         };
-        _shell.ShowChoices($"{spec.Name} debugs {string.Join(", ", spec.Languages)} programs", items, null);
+        _shell.ShowChoices(then is null ? $"{spec.Name} debugs {string.Join(", ", spec.Languages)} programs" : $"Debugging needs {spec.Name}. Install it and start?", items, null);
     }
 
-    /// <summary>Installs an adapter into Wicked's folder; its progress is in the Output panel.</summary>
-    public async Task InstallAsync(DebugAdapterSpec spec)
+    /// <summary>Installs an adapter into Wicked's folder; its progress is in the Output panel. False when it did not work out.</summary>
+    public async Task<bool> InstallAsync(DebugAdapterSpec spec)
     {
         var key = $"debug:install:{spec.Id}";
         _notices.Post(new Notice(key, $"Installing {spec.Name}…", NoticeKind.Progress, $"output/{ConsoleChannel}"));
@@ -316,11 +379,14 @@ public sealed partial class DebugController
         {
             await Task.Run(() => installer.InstallAsync(spec, new Progress<string>(line => _shell.Output.Write(ConsoleChannel, line))));
             _notices.Post(new Notice(key, $"{spec.Name} installed", NoticeKind.Success));
+            _notices.Clear("debug:error");
+            return true;
         }
         catch (Exception ex) when (ex is IOException or HttpRequestException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or JsonException)
         {
             _shell.Output.Write(ConsoleChannel, ex.Message);
             _notices.Post(new Notice(key, $"{spec.Name} was not installed: {ex.Message}", NoticeKind.Error, $"output/{ConsoleChannel}"));
+            return false;
         }
     }
 

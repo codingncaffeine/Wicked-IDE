@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Wicked.App.Shell;
 using Wicked.App.Terminal;
 using Wicked.App.ViewModels;
-using Wicked.App.Workbench;
 using Wicked.Core;
 using Wicked.Core.Run;
 using Wicked.Core.Tasks;
@@ -48,7 +47,7 @@ public sealed partial class RunControl : ObservableObject
     public bool CanDebug => Target?.Kind != RunTargetKind.Task;
 
     /// <summary>Something the control started is running: a debug session, the current file in the Run terminal, a task.</summary>
-    public bool CanStop => _debug.HasSession || _runTerminal is { IsCommandRunning: true, HasExited: false } || RunningTask() is not null;
+    public bool CanStop => _debug.HasSession || _debug.IsBuilding || _runTerminal is { IsCommandRunning: true, HasExited: false } || RunningTask() is not null;
 
     public string RunTip => $"Run {TargetText} (Ctrl+F5)";
 
@@ -56,7 +55,7 @@ public sealed partial class RunControl : ObservableObject
 
     private void OnDebuggerChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(DebugController.SelectedConfiguration) or nameof(DebugController.HasSession)) Refresh();
+        if (e.PropertyName is nameof(DebugController.SelectedConfiguration) or nameof(DebugController.HasSession) or nameof(DebugController.IsBuilding)) Refresh();
     }
 
     private void Refresh()
@@ -130,6 +129,12 @@ public sealed partial class RunControl : ObservableObject
             return;
         }
 
+        if (_debug.IsBuilding)
+        {
+            _debug.StopBuilding();
+            return;
+        }
+
         if (_runTerminal is { IsCommandRunning: true, HasExited: false, Session: { } session })
         {
             session.Input("\u0003");
@@ -166,26 +171,28 @@ public sealed partial class RunControl : ObservableObject
 
     // ── The current file ─────────────────────────────────────────────────────────────────────────
 
-    /// <summary>The active file with its path, or null (a notice says why) when there is no file to run.</summary>
-    private async Task<EditorTab?> FileToRunAsync()
+    /// <summary>
+    /// The active file, saved, when it is one that runs; otherwise (a README, a settings file, nothing open) the folder's own
+    /// program. Null, with a notice saying why, when there is neither.
+    /// </summary>
+    private async Task<(string Path, string? Language)?> FileToRunAsync()
     {
-        if (_shell.Workbench.ActiveTab is not { Path: not null, ViewFactory: null } tab)
-        {
-            _shell.Notices.Post(new Notice("run:file", "Open a file to run it", NoticeKind.Info));
-            return null;
-        }
-
+        var tab = _shell.Workbench.ActiveTab is { Path: not null, ViewFactory: null } active ? active : null;
         // Saved first, as VS Code saves before it runs the file.
-        if (tab.IsDirty) await _shell.RunCommandAsync("workbench.action.files.save");
-        return tab;
+        if (tab is { IsDirty: true }) await _shell.RunCommandAsync("workbench.action.files.save");
+        if (tab is not null && FileRunner.LanguageOf(tab.Path!, tab.Language?.Id) is not null) return (tab.Path!, tab.Language?.Id);
+        if (_shell.Workbench.Root is { } root && await Task.Run(() => FileRunner.ProjectOf(root)) is { } project) return (project, Path.GetFileName(project) == "Cargo.toml" ? "rust" : "csharp");
+        if (tab is not null) return (tab.Path!, tab.Language?.Id);
+        _shell.Notices.Post(new Notice("run:file", "Open a file to run it", NoticeKind.Info));
+        return null;
     }
 
     /// <summary>"Run Current File": the file's interpreter (or dotnet run, cargo run, a compile) typed into the Run terminal.</summary>
     public async Task RunCurrentFileAsync()
     {
-        if (await FileToRunAsync() is not { Path: { } path } tab) return;
+        if (await FileToRunAsync() is not { } file) return;
+        var (path, language) = file;
         var root = _shell.Workbench.Root;
-        var language = tab.Language?.Id;
         var remote = Wicked.Core.Remote.RemoteFolders.For(root);
         var plan = await Task.Run(() => FileRunner.Plan(path, language, root, OperatingSystem.IsWindows() && remote is null));
         if (plan is null)
@@ -211,11 +218,11 @@ public sealed partial class RunControl : ObservableObject
         if (e.PropertyName is nameof(TerminalInstanceViewModel.IsCommandRunning) or nameof(TerminalInstanceViewModel.ExitCode)) Refresh();
     }
 
-    /// <summary>"Debug Current File": Python and JavaScript start under their debugger with no launch.json; other languages get one written.</summary>
+    /// <summary>"Debug Current File": the file's program under its debugger with no launch.json; a language Wicked cannot start gets one written.</summary>
     public async Task DebugCurrentFileAsync()
     {
-        if (await FileToRunAsync() is not { Path: { } path } tab) return;
-        if (FileRunner.LanguageOf(path, tab.Language?.Id) is { } language && await _debug.DebugCurrentFileAsync(language)) return;
+        if (await FileToRunAsync() is not { } file) return;
+        if (FileRunner.LanguageOf(file.Path, file.Language) is { } language && await _debug.DebugCurrentFileAsync(language, file.Path)) return;
         await _debug.CreateLaunchJsonAsync();
     }
 }

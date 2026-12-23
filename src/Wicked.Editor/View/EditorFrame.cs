@@ -29,7 +29,7 @@ public readonly record struct FrameLine(
 }
 
 /// <summary>The minimap's part of a frame: the model, the document line on each row (folds skipped), where it starts, the slider.</summary>
-public sealed record MinimapFrame(Wicked.Editor.Features.MinimapModel Model, int[] Lines, float Left, float Top, SKRect Slider);
+public sealed record MinimapFrame(Wicked.Editor.Features.MinimapModel Model, int[] Lines, float Left, float Width, float Top, SKRect Slider, bool ShowSlider);
 
 /// <summary>A line's mark in the gutter's fold column.</summary>
 public enum FoldMark

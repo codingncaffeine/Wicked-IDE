@@ -243,7 +243,7 @@ public static class EditorPainter
         // area either, and a long line showed through it (the end of the line reappeared to the right of the minimap).
         Fill(canvas, paint, new SKRect(minimap.Left, 0, frame.Width, frame.Height), frame.Theme.Background);
         canvas.Save();
-        canvas.ClipRect(new SKRect(minimap.Left, 0, minimap.Left + TextView.MinimapWidth, frame.Height));
+        canvas.ClipRect(new SKRect(minimap.Left, 0, minimap.Left + minimap.Width, frame.Height));
         for (var i = 0; i < minimap.Lines.Length; i++)
         {
             var line = minimap.Lines[i];
@@ -260,7 +260,7 @@ public static class EditorPainter
         }
 
         canvas.Restore();
-        Fill(canvas, paint, minimap.Slider, frame.ThumbActive ? frame.Theme.ScrollbarThumbActive : frame.Theme.ScrollbarThumb);
+        if (minimap.ShowSlider) Fill(canvas, paint, minimap.Slider, frame.ThumbActive ? frame.Theme.ScrollbarThumbActive : frame.Theme.ScrollbarThumb);
     }
 
     private static uint LineColor(EditorTheme theme, LineStyle style) => style switch

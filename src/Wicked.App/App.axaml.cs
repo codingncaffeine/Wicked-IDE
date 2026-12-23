@@ -41,9 +41,13 @@ public partial class App : Application
             if (WatchUiThread) UiStallWatch.Start(Environment.GetEnvironmentVariable("WICKED_UI_TRACE") == "1", afterFirstFrame: true);
             Editor.EditorServices.Start();
             StartupTimeline.Mark("editor services");
+            // The window's last size, read on a worker while the rest is made; a disk too slow for that costs the size, not the start.
+            var session = Task.Run(() => Wicked.Core.Settings.SessionState.ReadAsync(Paths.SessionFile, CancellationToken.None));
             var shell = new ShellViewModel(Paths);
             StartupTimeline.Mark("view model");
-            desktop.MainWindow = new MainWindow { DataContext = shell };
+            var window = new MainWindow { DataContext = shell };
+            if (session.Wait(150)) window.RestoreSize(session.Result);
+            desktop.MainWindow = window;
             StartupTimeline.Mark("window built");
             var launch = Launch;
             var started = shell.StartAsync(launch);

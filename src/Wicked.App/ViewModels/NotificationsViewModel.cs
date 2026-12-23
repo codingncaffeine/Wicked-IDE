@@ -191,6 +191,12 @@ public sealed partial class NotificationsViewModel : ObservableObject
             }
 
             var key = row.Notice.Key;
+            if (key.StartsWith(Wicked.App.Language.LanguageFeatures.NoticePrefix, StringComparison.Ordinal))
+            {
+                await _shell.AnswerServerOfferAsync(key[Wicked.App.Language.LanguageFeatures.NoticePrefix.Length..], actionId);
+                return;
+            }
+
             if (actionId == "update") _shell.Notices.Post(new Notice(key, "Starting the update...", NoticeKind.Progress, row.Notice.Route));
             await Task.Run(() => _shell.Models.Services.Updates.PerformAsync(key, actionId));
         }

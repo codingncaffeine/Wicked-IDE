@@ -37,7 +37,15 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     /// <summary>A user turn as the model gets it: the context its @-mentions and the open file brought; null when it is the text.</summary>
     public string? SentText { get; set; }
 
-    internal void StepsChanged() => OnPropertyChanged(nameof(HasSteps));
+    internal void StepsChanged()
+    {
+        OnPropertyChanged(nameof(HasSteps));
+        OnPropertyChanged(nameof(IsWaiting));
+        OnPropertyChanged(nameof(IsBetweenSteps));
+    }
+
+    /// <summary>A step is done and the model has not said or done anything since: it is thinking about what came back.</summary>
+    public bool IsBetweenSteps => IsStreaming && Blocks.Count == 0 && Steps.Count > 0 && Steps[^1] is { IsRunning: false, IsAsking: false };
 
     private readonly List<Wicked.App.Assistant.AgentFileChange> _changes = [];
 
@@ -103,14 +111,14 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     private string _reasoningText;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsWaiting))]
+    [NotifyPropertyChangedFor(nameof(IsWaiting), nameof(IsBetweenSteps))]
     private IReadOnlyList<MdBlock> _blocks = [];
 
     [ObservableProperty]
     private IReadOnlyList<MdBlock> _reasoningBlocks = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowReasoning), nameof(ShowActions), nameof(IsWaiting))]
+    [NotifyPropertyChangedFor(nameof(ShowReasoning), nameof(ShowActions), nameof(IsWaiting), nameof(IsBetweenSteps))]
     private bool _isStreaming;
 
     [ObservableProperty]
@@ -156,7 +164,7 @@ public sealed partial class ChatMessageViewModel : ObservableObject
 
     public bool HasError => Error is not null;
 
-    public bool IsWaiting => IsStreaming && Blocks.Count == 0 && !HasReasoning;
+    public bool IsWaiting => IsStreaming && Blocks.Count == 0 && !HasReasoning && !HasSteps;
 
     public bool ShowReasoning => HasReasoning;
 

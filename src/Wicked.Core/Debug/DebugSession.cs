@@ -244,7 +244,8 @@ public sealed class DebugSession : IAsyncDisposable
         });
         _connection.OnEvent("output", body =>
         {
-            Output?.Invoke(DapOutput.From(body));
+            // An adapter's usage counts are not the program's output.
+            if (DapOutput.From(body) is { Category: not "telemetry" } output) Output?.Invoke(output);
         });
         _connection.OnEvent("exited", body =>
         {

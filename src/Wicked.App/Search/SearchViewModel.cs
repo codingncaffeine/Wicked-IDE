@@ -17,7 +17,15 @@ public sealed partial class SearchMatchRow(SearchFileRow file, TextMatch match) 
 
     public TextMatch Match { get; } = match;
 
-    public string Before => Match.Preview[..Math.Min(Match.PreviewStart, Match.Preview.Length)].TrimStart();
+    /// <summary>The line before the match, its start left out when it is long: the match itself has to be in sight.</summary>
+    public string Before
+    {
+        get
+        {
+            var before = Match.Preview[..Math.Min(Match.PreviewStart, Match.Preview.Length)].TrimStart();
+            return before.Length > 14 ? string.Concat("…", before.AsSpan(before.Length - 12)) : before;
+        }
+    }
 
     public string Hit => Match.Preview.Substring(Math.Min(Match.PreviewStart, Match.Preview.Length), Math.Min(Match.Length, Math.Max(0, Match.Preview.Length - Match.PreviewStart)));
 

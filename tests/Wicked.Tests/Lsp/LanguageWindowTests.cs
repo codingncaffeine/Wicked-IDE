@@ -50,6 +50,45 @@ public sealed class LanguageWindowTests
         return editor.Decorations[LanguageFeatures.DiagnosticsLayer].Ranges.Any(r => r.Style == RangeStyle.Error && r.End > r.Start && text.Substring(r.Start, r.End - r.Start) == word);
     }
 
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ALanguageWithoutItsServerIsOfferedInTheFooterUntilItIsAnswered()
+    {
+        using var profile = new TempProfile();
+        using var server = Wicked.Core.Lsp.LanguageServerCatalog.Register("test", new Wicked.Core.Lsp.LanguageServerSpec("lua-test", "Lua", ["lua"], ["wicked-no-such-server"], [], Wicked.Core.Lsp.InstallKind.GitHubRelease));
+        await Ui.Run(() =>
+        {
+            var root = Path.Combine(profile.Root, "project");
+            Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(root, "a.lua"), "print(1)\n");
+            File.WriteAllText(Path.Combine(root, "notes.txt"), "text\n");
+            var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, root);
+            WorkbenchWindowTests.OpenByClicks(window, shell, "a.lua");
+            if (Wicked.Core.Lsp.LanguageServerCatalog.For("lua").Skip(1).Any(s => new Wicked.Core.Lsp.ServerLocator("").Find(s) is not null)) Assert.Skip("a Lua server is installed here");
+            Assert.True(Ui.PumpUntil(() => shell.Notices.All.Any(n => n.Key == "lsp:lua-test"), 10), "nothing was offered");
+            var offer = shell.Notices.All.Single(n => n.Key == "lsp:lua-test");
+            Assert.Equal("Add code completion for Lua?", offer.Text);
+            Assert.Equal(Wicked.Core.NoticeKind.Action, offer.Kind);
+
+            var status = window.FindControl<Button>("LanguageStatusButton")!;
+            Assert.Equal("Set up Lua", shell.Language.StatusText);
+            Input.Click(window, status);
+            Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen && shell.QuickInput.Items.Any(i => i.Label == "Install Lua"), 10), "the footer's words do not lead to the install");
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+
+            // Another file: the footer no longer speaks about Lua.
+            WorkbenchWindowTests.OpenByClicks(window, shell, "notes.txt");
+            Assert.True(Ui.PumpUntil(() => !status.IsVisible, 5), shell.Language.StatusText);
+
+            // "Not now" takes the offer away and is remembered.
+            Assert.True(Ui.PumpUntil(() => shell.AnswerServerOfferAsync("lua-test", "dismiss").IsCompleted, 5));
+            Assert.DoesNotContain(shell.Notices.All, n => n.Key == "lsp:lua-test");
+            Assert.True(shell.Language.IsDeclined("lua-test"));
+            window.Close();
+            return 0;
+        });
+    }
+
     [Trait("Tier", "Smoke")]
     [Fact]
     public async Task AProblemIsSquiggledListedAndCountedAndFollowsTheTextAsItIsEdited()

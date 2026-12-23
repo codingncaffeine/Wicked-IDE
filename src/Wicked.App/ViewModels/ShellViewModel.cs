@@ -60,7 +60,16 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(CommandCenterText));
         };
         Output = new OutputLog();
-        Language = new LanguageFeatures(Workbench, paths, Output, Notices);
+        Language = new LanguageFeatures(Workbench, paths, Output, Notices)
+        {
+            IsDeclined = id => _session.DeclinedServers.Contains(id),
+            Decline = id =>
+            {
+                if (_session.DeclinedServers.Contains(id)) return;
+                _session = _session with { DeclinedServers = [.. _session.DeclinedServers, id] };
+                _ = SaveSessionAsync();
+            },
+        };
         Search = new Wicked.App.Search.SearchViewModel(this);
         Outline = new OutlineViewModel(Language, Workbench);
         PropertyChanged += (_, e) =>
@@ -681,6 +690,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private bool _restoringFiles;
 
+    /// <summary>The window's size and state as it closes, for the next start.</summary>
+    public void RememberWindow(double width, double height, bool maximized) => _session = _session with
+    {
+        WindowWidth = width > 0 ? width : _session.WindowWidth, WindowHeight = height > 0 ? height : _session.WindowHeight, WindowMaximized = maximized,
+    };
+
     private readonly SemaphoreSlim _savingSession = new(1, 1);
 
     /// <summary>Remembers the open folder and files (on a worker).</summary>
@@ -860,6 +875,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         Panel = panel;
         SidebarVisible = true;
+        // A search is opened to be typed in.
+        if (panel == SidePanel.Search) SearchFocusRequested?.Invoke();
     }
 
     [RelayCommand]

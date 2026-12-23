@@ -32,6 +32,11 @@ public sealed partial class ShellViewModel
             new("editor.action.marker.prevInFiles", "Go", "Go to Previous Problem", "Shift+F8", () => Language.NextProblemAsync(Workbench.ActiveTab, -1)),
             new("workbench.action.gotoSymbol", "Go", "Go to Symbol in Editor...", "Ctrl+Shift+O", () => Sync(() => OpenPalette("@"))),
             new("workbench.action.showAllSymbols", "Go", "Go to Symbol in Workspace...", "Ctrl+T", () => Sync(() => OpenPalette("#"))),
+            new("wicked.lsp.install", "Language", "Set Up a Language...", null, () => Sync(ListLanguagesToSetUp)),
+            new("wicked.lsp.status", "Language", "Show Language Status", null, () => Sync(() =>
+            {
+                if (Language.StatusRoute is { } route) Navigate(route);
+            })),
             new("wicked.lsp.restart", "Language", "Restart Language Server", null, () => Language.RestartAsync(Workbench.ActiveTab)),
             new("bookmarks.toggle", "Bookmarks", "Toggle Bookmark", "Ctrl+Alt+K", () => Sync(() => _bookmarks.Toggle(Workbench.ActiveTab))),
             new("bookmarks.jumpToNext", "Bookmarks", "Jump to Next", "Ctrl+Alt+L", () => Sync(() => _bookmarks.Step(Workbench.ActiveTab, 1))),
@@ -47,6 +52,43 @@ public sealed partial class ShellViewModel
             a();
             return Task.CompletedTask;
         }
+    }
+
+    /// <summary>"Set Up a Language": every language whose server is not here yet and can be installed, the open file's first.</summary>
+    private void ListLanguagesToSetUp()
+    {
+        if (IsRemote) return;
+        var active = Workbench.ActiveTab?.Language?.Id;
+        _ = Task.Run(() =>
+        {
+            var locator = new Wicked.Core.Lsp.ServerLocator(Language.ServersFolder);
+            return Wicked.Core.Lsp.LanguageServerCatalog.All.Where(s => s.Install != Wicked.Core.Lsp.InstallKind.System && locator.Find(s) is null)
+                .OrderByDescending(s => active is not null && s.Languages.Contains(active)).ThenBy(LanguageFeatures.LanguageName, StringComparer.OrdinalIgnoreCase)
+                .Select(s => (Spec: s, Needs: Wicked.Core.Lsp.LanguageServerInstaller.MissingTool(s))).ToList();
+        }).ContinueWith(t => _post(() =>
+        {
+            if (!t.IsCompletedSuccessfully) return;
+            ShowChoices("Which language do you want completion and error checking for?",
+                [.. t.Result.Select(x => new QuickItem(LanguageFeatures.LanguageName(x.Spec), x.Needs ?? $"installs {x.Spec.Name}", "", () =>
+                {
+                    if (x.Needs is null) return Language.InstallAsync(x.Spec);
+                    Notices.Post(new Wicked.Core.Notice($"lsp:install:{x.Spec.Id}", x.Needs, Wicked.Core.NoticeKind.Warning));
+                    return Task.CompletedTask;
+                }))], null);
+        }), TaskScheduler.Default);
+    }
+
+    /// <summary>A button of the offer to set a language up: Install, or Not now (remembered).</summary>
+    internal async Task AnswerServerOfferAsync(string serverId, string actionId)
+    {
+        if (actionId == "update" && Wicked.Core.Lsp.LanguageServerCatalog.ById(serverId) is { } spec)
+        {
+            await Language.InstallAsync(spec);
+            return;
+        }
+
+        Notices.Clear(LanguageFeatures.NoticePrefix + serverId);
+        Language.Decline(serverId);
     }
 
     /// <summary>
@@ -76,7 +118,7 @@ public sealed partial class ShellViewModel
             new($"Install {spec.Name}", $"{how}, into {Path.Combine(Language.ServersFolder, spec.Id)}", "", () => Language.InstallAsync(spec)),
             new("Not now", "", "", () => Task.CompletedTask),
         };
-        QuickInput.OpenList($"{spec.Name} gives {string.Join(", ", spec.Languages)} files their completions, problems and navigation", items, 0, null);
+        QuickInput.OpenList($"Completion, error checking and Go to Definition for {LanguageFeatures.LanguageName(spec)}", items, 0, null);
         PaletteRequested?.Invoke("");
     }
 

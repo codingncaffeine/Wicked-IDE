@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace Wicked.Core.Debug;
 
 /// <summary>A launch.json that cannot be used, or a configuration that cannot be started; the message says why in the user's terms.</summary>
-public sealed class LaunchException(string message) : IOException(message);
+public sealed class LaunchException(string message, Exception? inner = null) : IOException(message, inner);
 
 /// <summary>One entry of launch.json's <c>configurations</c>: what to start, and the whole object to hand to the adapter.</summary>
 public sealed record LaunchConfiguration(string Name, string Type, string Request, JsonObject Properties)

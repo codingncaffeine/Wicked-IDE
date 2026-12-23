@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Wicked.Core.Lsp;
 
 namespace Wicked.Core.Debug;
@@ -22,7 +24,7 @@ public enum AdapterInstall
     /// <summary>A GitHub release asset per platform, unpacked into Wicked's own adapters folder.</summary>
     GitHubRelease,
 
-    /// <summary>A Python package installed into Wicked's own adapters folder (needs Python and pip).</summary>
+    /// <summary>A Python package installed into Wicked's own adapters folder (needs Python; pip is used when it is there).</summary>
     Pip,
 }
 
@@ -220,10 +222,10 @@ public sealed class DebugAdapterMissingException(string type, DebugAdapterSpec? 
 
 /// <summary>
 /// Installs debug adapters into Wicked's own adapters folder, never system-wide (D14): a GitHub release asset checked against
-/// the sha256 GitHub publishes for it (the language servers' installer does the download), or a Python package installed with
-/// pip into the adapter's own folder. Everything runs on workers; progress is reported as lines.
+/// the sha256 GitHub publishes for it (the language servers' installer does the download), or a Python package put into the
+/// adapter's own folder by pip, or by Wicked itself where Python comes without pip (Arch, Debian). Everything runs on workers; progress is reported as lines.
 /// </summary>
-public sealed class DebugAdapterInstaller(HttpClient http, string adaptersFolder, Uri? githubApi = null)
+public sealed class DebugAdapterInstaller(HttpClient http, string adaptersFolder, Uri? githubApi = null, Uri? packageIndex = null)
 {
     private readonly LanguageServerInstaller _releases = new(http, adaptersFolder, githubApi);
 
@@ -236,7 +238,7 @@ public sealed class DebugAdapterInstaller(HttpClient http, string adaptersFolder
         switch (spec.Install)
         {
             case AdapterInstall.Pip:
-                return locator.Find(new LanguageServerSpec("python", "Python", [], spec.Programs, [], InstallKind.System)) is null ? $"{spec.Name} installs with Python and pip, which are not installed" : null;
+                return locator.Find(new LanguageServerSpec("python", "Python", [], spec.Programs, [], InstallKind.System)) is null ? $"{spec.Name} needs Python, which is not installed" : null;
             case AdapterInstall.System:
                 var family = DebugAdapterLocator.PackageFamily();
                 var package = family is not null && spec.SystemPackages.TryGetValue(family, out var p) ? $": {p}" : spec.SystemPackages.Count == 0 ? "" : ": " + string.Join(", ", spec.SystemPackages.Select(kv => $"{kv.Key} {kv.Value}"));
@@ -244,6 +246,44 @@ public sealed class DebugAdapterInstaller(HttpClient http, string adaptersFolder
             default:
                 return spec.Runtime is { } runtime ? Need(runtime, $"{runtime} to run") : null;
         }
+    }
+
+    private static async Task<bool> HasPipAsync(string python, CancellationToken ct)
+    {
+        try
+        {
+            await LanguageServerInstaller.RunAsync(python, ["-m", "pip", "--version"], Path.GetTempPath(), null, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (ServerInstallException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The package's build for any system, from the index pip itself uses, checked against the sha256 published there.</summary>
+    internal async Task FromPackageIndexAsync(DebugAdapterSpec spec, string folder, IProgress<string>? progress, CancellationToken ct)
+    {
+        progress?.Report($"This Python has no pip; downloading {spec.Package} from pypi.org instead.");
+        using var doc = JsonDocument.Parse(await http.GetStringAsync(new Uri(packageIndex ?? new Uri("https://pypi.org/"), $"pypi/{spec.Package}/json"), ct).ConfigureAwait(false));
+        var file = doc.RootElement.GetProperty("urls").EnumerateArray().FirstOrDefault(f => f.GetProperty("filename").GetString()!.EndsWith("-none-any.whl", StringComparison.Ordinal));
+        if (file.ValueKind != JsonValueKind.Object) throw new ServerInstallException($"{spec.Name} has no build for every system on pypi.org");
+        var bytes = await http.GetByteArrayAsync(new Uri(file.GetProperty("url").GetString()!), ct).ConfigureAwait(false);
+        if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != file.GetProperty("digests").GetProperty("sha256").GetString())
+        {
+            throw new ServerInstallException($"The download of {spec.Name} did not match the checksum pypi.org publishes for it");
+        }
+
+        // Unpacked beside the old one and then swapped, so a copy cut short is never taken for an installed debugger.
+        var archive = Path.Combine(folder, ".download.zip");
+        var fresh = Path.Combine(folder, ".lib-new");
+        var lib = Path.Combine(folder, "lib");
+        await File.WriteAllBytesAsync(archive, bytes, ct).ConfigureAwait(false);
+        if (Directory.Exists(fresh)) Directory.Delete(fresh, recursive: true);
+        await Engines.ArchiveExtractor.ExtractAsync(archive, fresh, ct).ConfigureAwait(false);
+        File.Delete(archive);
+        if (Directory.Exists(lib)) Directory.Delete(lib, recursive: true);
+        Directory.Move(fresh, lib);
     }
 
     public async Task InstallAsync(DebugAdapterSpec spec, IProgress<string>? progress = null, CancellationToken ct = default)
@@ -258,7 +298,8 @@ public sealed class DebugAdapterInstaller(HttpClient http, string adaptersFolder
                 break;
             case AdapterInstall.Pip:
                 var python = new ServerLocator("", null).Find(new LanguageServerSpec("python", "Python", [], spec.Programs, [], InstallKind.System))!.Executable;
-                await LanguageServerInstaller.RunAsync(python, ["-m", "pip", "install", "--target", Path.Combine(folder, "lib"), "--upgrade", "--no-input", spec.Package!], folder, progress, ct).ConfigureAwait(false);
+                if (!await HasPipAsync(python, ct).ConfigureAwait(false)) await FromPackageIndexAsync(spec, folder, progress, ct).ConfigureAwait(false);
+                else await LanguageServerInstaller.RunAsync(python, ["-m", "pip", "install", "--target", Path.Combine(folder, "lib"), "--upgrade", "--no-input", spec.Package!], folder, progress, ct).ConfigureAwait(false);
                 break;
             default:
                 throw new ServerInstallException(Unavailable(spec) ?? $"{spec.Name} comes from your system's packages");

@@ -202,7 +202,7 @@ public sealed class TextViewTests(FontsFixture fixture) : IClassFixture<FontsFix
 
         // The strip between the minimap and the editor's right edge holds the scrollbar, never text: across the long line's
         // row nothing in it is as bright as the text's ink (the scrollbar's thumb is a dim gray on the dark ground).
-        var from = (int)(view.MinimapLeft + TextView.MinimapWidth) + 1;
+        var from = (int)(view.MinimapLeft + view.MinimapWidth) + 1;
         Assert.True(from < 598, "there is no strip beside the minimap");
         var ink = new SKColor(frame.Theme.Foreground);
         var brightest = 0;

@@ -1,9 +1,11 @@
 using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Wicked.App.Assistant;
+using Wicked.App.Chat;
 using Wicked.Core.Chat;
 
 namespace Wicked.Tests.Chat;
@@ -29,6 +31,92 @@ public sealed class AgentWindowTests
             1 => Call("c2", "edit_file", """{"path":"notes.txt","old_text":"hello world","new_text":"hello agent"}""", ct),
             _ => FakeEngine.Reply("Changed the greeting.", 2, TimeSpan.FromMilliseconds(5), ct),
         };
+    }
+
+    /// <summary>Says what it is about to do before each step, as real models do.</summary>
+    private static async IAsyncEnumerable<ChatChunk> Talker(ChatRequest request, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var answers = request.Messages.Count(m => m.Role == ChatRole.Tool);
+        var words = answers switch { 0 => "I will look at the greeting.", 1 => "It says world; I will change it.", _ => "All done." };
+        if (answers == 1) await Task.Delay(500, ct); // thinking about what the file says
+        yield return new ContentDelta(words);
+        await Task.Delay(40, ct);
+        if (answers < 2) await foreach (var chunk in Agent(request, ct)) yield return chunk;
+        else yield return new ChatFinished("stop");
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task WhatTheModelSaysStandsAboveTheStepItLedToAndTheModelIsToldHowTheProgramRuns()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(Path.Combine(root, "App"));
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "hello world\n");
+        File.WriteAllText(Path.Combine(root, "App", "App.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType></PropertyGroup></Project>");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = Talker;
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel, 5), "no model selected");
+            chat.Draft = "Change the greeting";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Name == "BetweenSteps" && t.IsEffectivelyVisible), 10), "nothing says the model is still at work after a step");
+            Assert.True(Ui.PumpUntil(() => chat.Messages.LastOrDefault()?.Steps.Any(s => s.IsAsking) == true, 10), "the edit did not ask");
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "BetweenSteps" && t.IsEffectivelyVisible);
+            var reply = chat.Messages.Last();
+            Assert.True(reply.Steps[0].HasSaid && reply.Steps[1].HasSaid, "the words are not with their steps");
+            Assert.True(Ui.PumpUntil(() => reply.Blocks.Count == 0, 5), "the words are shown twice");
+
+            // On the screen: the words, then the question they lead to.
+            Ui.Pump(0.2);
+            var allow = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "StepAllow" && b.IsEffectivelyVisible);
+            var said = window.GetVisualDescendants().OfType<MarkdownView>().Where(v => v.Name == "StepSaid" && v.IsEffectivelyVisible).ToList();
+            Assert.Equal(2, said.Count);
+            Assert.True(said[1].TranslatePoint(default, window)!.Value.Y < allow.TranslatePoint(default, window)!.Value.Y, "the words are under the question");
+
+            Input.Click(window, allow);
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 10), "the turn did not finish");
+            Assert.Single(reply.Blocks);
+            Assert.Equal("I will look at the greeting.\n\nIt says world; I will change it.\n\nAll done.", reply.Text);
+            Assert.Contains("notes.txt", world.Engine.Requests[0].Messages[0].Content, StringComparison.Ordinal);
+            Assert.Contains("dotnet run --project App/App.csproj", world.Engine.Requests[0].Messages[0].Content, StringComparison.Ordinal);
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Fact]
+    public void TheModelIsToldWhichFilesTheProjectHas()
+    {
+        Assert.Equal("The project's files: README.md, src/a.cs\n", WorkspaceAgentTools.FileList(["src/a.cs", "README.md"]));
+        Assert.Equal("The project has no files yet.\n", WorkspaceAgentTools.FileList([]));
+        var many = Enumerable.Range(0, 100).Select(i => $"src/f{i}.cs").Append("README.md").Append("docs/a.md").ToList();
+        Assert.Equal("The project has 102 files: README.md, docs/ (1 file), src/ (100 files)\n", WorkspaceAgentTools.FileList(many));
+    }
+
+    [Theory]
+    [InlineData("{\n        for (a)\n        {\n        }\n}", "            for (a)", "            for (b)", "        for (a)", "        for (b)")]
+    [InlineData("{\n        for (a)\n        {\n            x;\n        }\n}", "for (a)\n{\n    x;\n}", "for (b)\n{\n    y;\n}", "        for (a)\n        {\n            x;\n        }", "        for (b)\n        {\n            y;\n        }")]
+    [InlineData("\tif (a)\n\t\tx;", "    if (a)", "    if (b)", "\tif (a)", "\tif (b)")]
+    [InlineData("  a;\n  a;", "    a;", "    b;", null, null)] // two places
+    [InlineData("  a;\n  b;", "    c;", "    d;", null, null)] // none
+    [InlineData("  a:\n    b", "a:\nb", "a:\nc", null, null)] // the nesting itself is wrong
+    public void AnEditOffOnlyInItsIndentationFindsItsLines(string text, string oldText, string newText, string? foundOld, string? foundNew) =>
+        Assert.Equal(foundOld is null ? null : (foundOld, foundNew!), IndentMatch.Find(text, oldText, newText));
+
+    [Fact]
+    public void AnEditsPreviewShowsOnlyTheLinesThatDiffer()
+    {
+        var (removed, added, text) = WorkspaceAgentTools.Preview("for (a)\n{\n    x;\n}", "for (b)\n{\n    x;\n}");
+        Assert.Equal((1, 1, "- for (a)\n+ for (b)"), (removed, added, text));
+        Assert.Equal((0, 1, "  a\n+ new"), WorkspaceAgentTools.Preview("a\nb", "a\nnew\nb"));
+        Assert.Equal((1, 0, "  a\n- old"), WorkspaceAgentTools.Preview("a\nold\nb", "a\nb"));
     }
 
     [Trait("Tier", "Smoke")]

@@ -39,6 +39,11 @@ public sealed partial class AgentStep : ObservableObject
 
     public string Icon { get; }
 
+    /// <summary>What the model said just before this step, shown above it.</summary>
+    public IReadOnlyList<Wicked.App.Chat.MdBlock> Said { get; init; } = [];
+
+    public bool HasSaid => Said.Count > 0;
+
     [ObservableProperty]
     private string _text;
 

@@ -51,7 +51,10 @@
         <TreeView.ItemTemplate>
           <TreeDataTemplate DataType="wb:ExplorerNode" ItemsSource="{Binding Children}">
             <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent" ToolTip.Tip="{Binding FullPath}">
-              <shell:Icon Size="15" Data="{Binding IconKey, Converter={x:Static shell:FileIcons.Instance}}" />
+              <Panel>
+                <shell:Icon Size="15" Data="{Binding IconKey, Converter={x:Static shell:FileIcons.Instance}}" IsVisible="{Binding IsDirectory}" />
+                <shell:Icon Size="15" Data="{Binding IconKey, Converter={x:Static shell:FileIcons.Instance}}" Foreground="{Binding IconTint}" IsVisible="{Binding !IsDirectory}" />
+              </Panel>
               <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
             </StackPanel>
           </TreeDataTemplate>

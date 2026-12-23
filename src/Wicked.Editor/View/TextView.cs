@@ -20,7 +20,7 @@ public sealed class TextView
     private const float ScrollbarSize = 12;
 
     /// <summary>The minimap's width and the height of one line in it (VS Code's "blocks" scale).</summary>
-    public const float MinimapWidth = 100;
+    public const float MinimapWidest = 100;
 
     public const float MinimapLineHeight = 2;
     private const float MinThumb = 24;
@@ -315,6 +315,15 @@ public sealed class TextView
 
     private float MinimapSpace => ShowMinimap ? MinimapWidth : 0;
 
+    /// <summary>
+    /// The minimap's width: a ninth of the room beside the line numbers, so a narrow editor keeps its room for the code;
+    /// never wider than <see cref="MinimapWidest"/>.
+    /// </summary>
+    public float MinimapWidth => MathF.Round(Math.Clamp((Width - TextLeft - ScrollbarSize) / 9, 24, MinimapWidest));
+
+    /// <summary>The pointer is over the minimap or dragging it: only then is the part in view marked on it.</summary>
+    public bool MinimapHover { get; set; }
+
     /// <summary>The minimap's left edge.</summary>
     public float MinimapLeft => Width - ScrollbarSize - MinimapWidth;
 
@@ -499,6 +508,9 @@ public sealed class TextView
     }
 
     public float TextLeft => GutterWidth + 6;
+
+    /// <summary>How far from the left edge a click sets a breakpoint: everything before the widest line number.</summary>
+    public float BreakpointStrip => Math.Max(GlyphMarginWidth, GutterWidth - 24 - (LineNumbers == LineNumbersMode.Off && LineNumber is null ? 0 : (int)(Math.Log10(Math.Max(1, Document.Text.LineCount)) + 1) * Fonts.CharAdvance));
 
     private float TextAreaWidth => Math.Max(0, Width - TextLeft - ScrollbarSize - MinimapSpace);
 
@@ -867,7 +879,7 @@ public sealed class TextView
             lines[i] = sub == 0 ? line : -1;
         }
         var offset = (MinimapFirstLine - first) * MinimapLineHeight;
-        return new MinimapFrame(model, lines, MinimapLeft, -offset, MinimapSlider);
+        return new MinimapFrame(model, lines, MinimapLeft, MinimapWidth, -offset, MinimapSlider, MinimapHover);
     }
 
     /// <summary>A line's mark in the gutter: folded, foldable (shown when the pointer is over the gutter), or none.</summary>

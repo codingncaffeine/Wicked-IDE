@@ -76,7 +76,15 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         var active = await Dispatcher.UIThread.InvokeAsync(() => shell.Workbench.ActiveTab?.Path);
         var sb = new StringBuilder();
         sb.Append("The project folder is ").Append(Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar))).Append(" (paths are relative to it).\n");
-        if (active is not null) sb.Append("The file in front of the user: ").Append(Relative(active)).Append('\n');
+        if (!shell.IsRemote && await Task.Run(() => Wicked.Core.Run.FileRunner.ProjectOf(root), ct) is { } project)
+        {
+            // Said outright: a program in a folder below makes a plain "dotnet run" fail, and a small model repeats it.
+            var where = Relative(project).Contains(' ', StringComparison.Ordinal) ? $"\"{Relative(project)}\"" : Relative(project);
+            sb.Append(Path.GetFileName(project) == "Cargo.toml" ? "The program runs with: cargo run\n" : $"The program runs with: dotnet run --project {where}\nIt builds with: dotnet build {where}\n");
+        }
+
+        if (shell.Workbench.Index is { } index) sb.Append(await Task.Run(() => FileList([.. index.Files.Select(Relative)]), ct));
+        if (active is not null) sb.Append("The file in front of the user: ").Append(Relative(active)).Append(" (the request may be about another file: search for the words it uses)\n");
         if (open.Count > 0) sb.Append("Open files: ").Append(string.Join(", ", open.Select(Relative))).Append('\n');
         foreach (var name in new[] { "AGENTS.md", ".wicked/rules.md", "CLAUDE.md", ".github/copilot-instructions.md" })
         {
@@ -94,6 +102,20 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// The project's files for the model, so it knows what there is to look in: all of them in a small project, in a larger one
+    /// the folders at the top with how many files each holds.
+    /// </summary>
+    internal static string FileList(IReadOnlyList<string> files)
+    {
+        const int most = 80;
+        if (files.Count == 0) return "The project has no files yet.\n";
+        if (files.Count <= most) return "The project's files: " + string.Join(", ", files.Order(StringComparer.Ordinal)) + "\n";
+        var top = files.GroupBy(f => f.IndexOfAny(['/', '\\']) is > 0 and var at ? f[..(at + 1)] : "").OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => g.Key.Length == 0 ? string.Join(", ", g.Order(StringComparer.Ordinal).Take(20)) : $"{g.Key} ({g.Count()} file{(g.Count() == 1 ? "" : "s")})");
+        return $"The project has {files.Count} files: {string.Join(", ", top.Take(most))}\n";
     }
 
     public async Task<string> RunAsync(ChatToolCall call, IAgentSteps steps, CancellationToken ct)
@@ -277,15 +299,21 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         var whole = oldText is null || blank && string.IsNullOrWhiteSpace(oldText);
         oldText = whole ? text : oldText!.Replace("\r\n", "\n", StringComparison.Ordinal);
         newText = newText.Replace("\r\n", "\n", StringComparison.Ordinal);
+        if (!whole && oldText.Length > 0 && !text.Contains(oldText, StringComparison.Ordinal) && IndentMatch.Find(text, oldText, newText) is { } near) (oldText, newText) = near;
         var at = text.IndexOf(oldText, StringComparison.Ordinal);
         // The text as it stands goes back with the refusal: a small model otherwise sends the same wrong guess again and again.
         if (!whole && (oldText.Length == 0 || at < 0)) throw new AgentToolException($"old_text was not found in {path}. Copy the lines to replace exactly from the file, or use create_file with overwrite set to true to replace all of it.", NowReads(text));
         if (!whole && text.IndexOf(oldText, at + 1, StringComparison.Ordinal) >= 0) throw new AgentToolException($"old_text appears more than once in {path}; include more lines around it.");
-        var removed = oldText.Count(c => c == '\n') + 1;
-        var added = newText.Count(c => c == '\n') + 1;
-        await steps.UpdateAsync(() => step.Detail = Preview(oldText, newText));
+        // A model sends the lines around a change too: only the ones that differ are counted and shown.
+        var (removed, added, preview) = blank ? (0, newText.Count(c => c == '\n') + 1, Preview("", newText).Text) : Preview(oldText, newText);
+        await steps.UpdateAsync(() => step.Detail = preview);
         var (before, after) = ("", "");
-        if (!await ConsentAsync(steps, step, blank ? $"Fill the empty file {path}?" : whole ? $"Replace everything in {path}?" : $"Change {removed} line{(removed == 1 ? "" : "s")} in {path}?", _editsAllowed, () => _editsAllowed = true, ct)) return "The user did not allow this edit.";
+        if (!await ConsentAsync(steps, step, blank ? $"Fill the empty file {path}?" : whole ? $"Replace everything in {path}?" : (removed, added) switch
+        {
+            (0, _) => $"Add {added} line{(added == 1 ? "" : "s")} to {path}?",
+            (_, 0) => $"Remove {removed} line{(removed == 1 ? "" : "s")} from {path}?",
+            _ => $"Change {removed} line{(removed == 1 ? "" : "s")} in {path}?",
+        }, _editsAllowed, () => _editsAllowed = true, ct)) return "The user did not allow this edit.";
         var applied = await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             var tab = await shell.Workbench.OpenAsync(full);
@@ -409,10 +437,22 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         return said;
     });
 
-    private static string Preview(string oldText, string newText)
+    /// <summary>How many lines an edit takes out and puts in, and those lines with the one before each change for its place.</summary>
+    internal static (int Removed, int Added, string Text) Preview(string oldText, string newText)
     {
-        static IEnumerable<string> Cap(string text, string mark) => text.Split('\n').Take(12).Select(l => mark + l);
-        return string.Join('\n', Cap(oldText, "- ").Concat(Cap(newText, "+ ")));
+        const int cap = 24;
+        string[] before = oldText.Split('\n'), after = newText.Split('\n');
+        var changes = Wicked.Core.Git.DiffEngine.Diff(before, after, TimeSpan.FromMilliseconds(200)).Blocks;
+        var lines = new List<string>();
+        foreach (var change in changes)
+        {
+            if (change.OrigStart > 0) lines.Add("  " + before[change.OrigStart - 1]);
+            lines.AddRange(before.Skip(change.OrigStart).Take(change.OrigCount).Select(l => "- " + l));
+            lines.AddRange(after.Skip(change.ModStart).Take(change.ModCount).Select(l => "+ " + l));
+        }
+
+        var text = string.Join('\n', lines.Take(cap)) + (lines.Count > cap ? $"\n… {lines.Count - cap} more lines" : "");
+        return (changes.Sum(c => c.OrigCount), changes.Sum(c => c.ModCount), text);
     }
 
     private async Task<string> CreateAsync(IAgentSteps steps, AgentStep step, string path, string content, CancellationToken ct)

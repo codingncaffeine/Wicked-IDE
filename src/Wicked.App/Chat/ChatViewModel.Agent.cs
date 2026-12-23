@@ -113,9 +113,18 @@ public sealed partial class ChatViewModel
     /// <summary>The steps of a turn, shown in its message (posted to the UI thread).</summary>
     private sealed class MessageSteps(ChatMessageViewModel message) : IAgentSteps
     {
+        /// <summary>The model's words that no step has taken yet: the next one shows them above itself.</summary>
+        public IReadOnlyList<MdBlock> Said { get; set; } = [];
+
         public Task<AgentStep> AddAsync(string icon, string text) => Dispatcher.UIThread.InvokeAsync(() =>
         {
-            var step = new AgentStep(icon, text);
+            var step = new AgentStep(icon, text) { Said = Said };
+            if (Said.Count > 0) message.Blocks = []; // they are above the step now; the next frame holds what comes after
+            Said = [];
+            step.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(AgentStep.State)) message.StepsChanged();
+            };
             message.Steps.Add(step);
             message.StepsChanged();
             return step;
@@ -225,6 +234,7 @@ public sealed partial class ChatViewModel
                 }).ToList();
                 var asked = new ChatMessage(ChatRole.Assistant, said.ToString(), ToolCalls: made);
                 messages.Add(asked);
+                if (said.Length > 0) steps.Said = [.. steps.Said, .. renderer.Cut()];
                 await Dispatcher.UIThread.InvokeAsync(() => target.Transcript.Add(asked));
                 var added = 0;
                 foreach (var call in made)
@@ -262,11 +272,7 @@ public sealed partial class ChatViewModel
                     if (next > window.Value * AgentContext.Full) AgentContext.Trim(messages, next - (int)(window.Value * AgentContext.Target), keepLast: made.Count + 1);
                 }
 
-                if (said.Length > 0)
-                {
-                    content.Append("\n\n");
-                    renderer.AppendContent("\n\n");
-                }
+                if (said.Length > 0) content.Append("\n\n");
 
                 if (round == MaxAgentSteps - 1) error = $"The agent stopped after {MaxAgentSteps} rounds of tools; ask it to go on.";
             }
@@ -288,6 +294,8 @@ public sealed partial class ChatViewModel
         }
 
         var frame = await renderer.CompleteAsync().ConfigureAwait(false);
+        // Words whose step never came (the turn was stopped there) are still shown.
+        if (steps.Said.Count > 0) frame = frame with { Content = [.. steps.Said, .. frame.Content] };
         return new TurnResult(content.ToString().TrimEnd(), reasoning.ToString(), usage, reason, error, frame, clock.Elapsed);
     });
 }

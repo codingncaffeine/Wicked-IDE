@@ -361,6 +361,8 @@
                   <ItemsControl Name="AgentSteps" ItemsSource="{Binding Steps}" IsVisible="{Binding HasSteps}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="assist:AgentStep">
+                        <StackPanel>
+                        <chat:MarkdownView Name="StepSaid" Blocks="{Binding Said}" IsVisible="{Binding HasSaid}" Margin="0,4,0,8" />
                         <Border Classes="agentstep" Classes.failed="{Binding IsFailed}">
                           <StackPanel Spacing="4">
                             <Button Classes="quiet small" Padding="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding ToggleDetailCommand}">
@@ -382,6 +384,7 @@
                             </StackPanel>
                           </StackPanel>
                         </Border>
+                        </StackPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -393,6 +396,7 @@
                     </Grid>
                   </Border>
                   <TextBlock Name="WaitingText" Text="{Binding Status}" Classes="muted" IsVisible="{Binding IsWaiting}" />
+                  <TextBlock Name="BetweenSteps" Text="Thinking…" Classes="muted" IsVisible="{Binding IsBetweenSteps}" Margin="4,0,0,0" />
                   <chat:MarkdownView Name="AnswerView" Blocks="{Binding Blocks}" />
                   <Button Name="RunPlan" Classes="primary small" HorizontalAlignment="Left" Command="{Binding RunPlanCommand}" IsVisible="{Binding IsPlan}"
                           ToolTip.Tip="Leave Plan mode and let the agent carry this plan out, asking before it changes anything">

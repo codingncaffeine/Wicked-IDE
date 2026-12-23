@@ -43,7 +43,7 @@ public static class FileRunner
         [".ps1"] = "powershell",
         [".rb"] = "ruby", [".pl"] = "perl", [".php"] = "php", [".lua"] = "lua", [".r"] = "r", [".jl"] = "julia",
         [".dart"] = "dart", [".swift"] = "swift", [".java"] = "java",
-        [".cs"] = "csharp", [".rs"] = "rust", [".go"] = "go", [".c"] = "c",
+        [".cs"] = "csharp", [".csproj"] = "csharp", [".rs"] = "rust", [".go"] = "go", [".c"] = "c",
         [".cpp"] = "cpp", [".cc"] = "cpp", [".cxx"] = "cpp",
     };
 
@@ -103,8 +103,52 @@ public static class FileRunner
         }
     }
 
+    /// <summary>
+    /// The program a folder is about, for Run and Debug when the open file is not one to run (a README, a settings file): the
+    /// project file of its first .NET program or its Cargo.toml; null when the folder has neither. Call it from a worker.
+    /// </summary>
+    public static string? ProjectOf(string workspace)
+    {
+        if (Projects(workspace, 2).FirstOrDefault(IsProgram) is { } project) return project;
+        var cargo = Path.Combine(workspace, "Cargo.toml");
+        return File.Exists(cargo) ? cargo : null;
+
+        static bool IsProgram(string project)
+        {
+            try
+            {
+                var text = File.ReadAllText(project);
+                return text.Contains("<OutputType>Exe<", StringComparison.OrdinalIgnoreCase) || text.Contains("<OutputType>WinExe<", StringComparison.OrdinalIgnoreCase)
+                    || text.Contains("Microsoft.NET.Sdk.Web\"", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        // The nearest first: a folder's own project comes before the ones below it.
+        static IEnumerable<string> Projects(string folder, int depth)
+        {
+            string[] here, below;
+            try
+            {
+                here = Directory.GetFiles(folder, "*.csproj");
+                below = depth == 0 ? [] : Directory.GetDirectories(folder);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return [];
+            }
+
+            return here.Order(StringComparer.Ordinal).Concat(below.Order(StringComparer.Ordinal)
+                .Where(d => !Path.GetFileName(d).StartsWith('.') && Path.GetFileName(d) is not ("bin" or "obj" or "node_modules" or "target" or "packages"))
+                .SelectMany(d => Projects(d, depth - 1)));
+        }
+    }
+
     /// <summary>The first file matching <paramref name="pattern"/> in the file's folder or above it, stopping at the workspace.</summary>
-    private static string? FindUp(string file, string? workspace, string pattern)
+    internal static string? FindUp(string file, string? workspace, string pattern)
     {
         var stop = workspace is null ? null : Path.GetFullPath(workspace).TrimEnd(Path.DirectorySeparatorChar);
         for (var dir = Path.GetDirectoryName(Path.GetFullPath(file)); dir is not null; dir = Path.GetDirectoryName(dir))

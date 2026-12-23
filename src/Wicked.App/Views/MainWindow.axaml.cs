@@ -25,6 +25,26 @@ public partial class MainWindow : Window, IWorkbenchDialogs, Wicked.App.Editor.I
     private TaskCompletionSource<SaveChoice>? _dialog;
     private bool _closingConfirmed;
 
+    /// <summary>The window's size when it is neither maximized nor full screen: what it goes back to, and what is remembered.</summary>
+    private Size _normalSize;
+
+    /// <summary>The window as it was left: its size, and maximized or not. Before it is shown, so it does not change size in sight.</summary>
+    internal void RestoreSize(Wicked.Core.Settings.SessionState session)
+    {
+        if (session.WindowWidth >= MinWidth && session.WindowHeight >= MinHeight) (Width, Height) = (session.WindowWidth, session.WindowHeight);
+        if (session.WindowMaximized) WindowState = WindowState.Maximized;
+    }
+
+    /// <summary>The button takes room from the tabs, so it goes only when they would fit without it.</summary>
+    private void ApplyPanelMore() => PanelMore.IsVisible = PanelTabsScroll.Extent.Width > PanelTabsScroll.Viewport.Width + (PanelMore.IsVisible ? PanelMore.Bounds.Width + 2 : 0.5);
+
+    private void OnPanelMore(object? sender, RoutedEventArgs e)
+    {
+        if (_shell?.BottomPanel is not { } panel) return;
+        var items = panel.Tabs.Select(t => new MenuItem { Header = t.Title, Command = panel.SelectCommand, CommandParameter = t, ToggleType = MenuItemToggleType.Radio, IsChecked = t.IsActive }).ToList();
+        new ContextMenu { ItemsSource = items, Placement = PlacementMode.BottomEdgeAlignedRight }.Open(PanelMore);
+    }
+
     public MainWindow()
     {
         StartupTimeline.Mark("platform window");
@@ -34,6 +54,16 @@ public partial class MainWindow : Window, IWorkbenchDialogs, Wicked.App.Editor.I
         WindowFrame.Apply(this);
         WindowFrame.Drags(this, TitleBar);
         InitMenuBar();
+        // The tabs that do not fit are reached from a menu at the row's end.
+        PanelTabsScroll.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ScrollViewer.ExtentProperty || e.Property == ScrollViewer.ViewportProperty) ApplyPanelMore();
+        };
+        // Looked at once the state has settled: on some desktops a window being maximized is resized before it says so.
+        SizeChanged += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (WindowState == WindowState.Normal) _normalSize = new Size(Width, Height);
+        }, Avalonia.Threading.DispatcherPriority.Background);
         Opened += OnFirstOpened;
         Deactivated += (_, _) => _shell?.Workbench.WindowDeactivated();
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
@@ -451,9 +481,17 @@ public partial class MainWindow : Window, IWorkbenchDialogs, Wicked.App.Editor.I
         }
 
         Log.Info($"Folder picker: asking {storage.GetType().Name}");
-        var picked = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Open Folder", AllowMultiple = false });
+        var picked = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Open Folder", AllowMultiple = false, SuggestedStartLocation = await StartFolderAsync(storage) });
         Log.Info(picked.Count > 0 ? "Folder picker: a folder was chosen" : "Folder picker: canceled");
         return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
+    }
+
+    /// <summary>Where the folder picker opens: beside the open folder, where the user's other projects are; else the home folder.</summary>
+    private async Task<IStorageFolder?> StartFolderAsync(IStorageProvider storage)
+    {
+        var root = _shell is { IsRemote: false } shell ? shell.Workbench.Root : null;
+        var start = root is null ? null : Path.GetDirectoryName(root);
+        return await storage.TryGetFolderFromPathAsync(start is { Length: > 0 } ? start : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
     }
 
     public async Task<IReadOnlyList<string>> PickFilesAsync()
@@ -489,6 +527,7 @@ public partial class MainWindow : Window, IWorkbenchDialogs, Wicked.App.Editor.I
         if (_shell is null) return;
         if (_shell.Settings.HotExit != "off") await _shell.HotExit.FlushAsync();
         else if (!await _shell.Workbench.ConfirmCloseAllAsync()) return;
+        _shell.RememberWindow(_normalSize.Width, _normalSize.Height, WindowState == WindowState.Maximized || (WindowState == WindowState.FullScreen && _beforeFullScreen == WindowState.Maximized));
         await _shell.SaveSessionAsync();
         await _shell.LeaveRemoteAsync();
         _closingConfirmed = true;

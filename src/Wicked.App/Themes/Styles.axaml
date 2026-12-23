@@ -810,6 +810,25 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="LetterSpacing" Value="0" />
   </Style>
+  <!-- The count on a rail button's icon, as the number of changed files on Git. -->
+  <Style Selector="Border.railcount">
+    <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="MinWidth" Value="14" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="22,-3,0,0" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+  </Style>
+  <Style Selector="Border.railcount > TextBlock">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <!-- Cards over the editor: hovers, the suggestion list, signature help, the rename box. -->
   <Style Selector="Border.editorpopup">
     <Setter Property="Background" Value="{DynamicResource Brush.Raised}" />
@@ -853,6 +872,9 @@
   </Style>
   <Style Selector="Grid#RunControls Button:disabled">
     <Setter Property="Opacity" Value="0.35" />
+  </Style>
+  <Style Selector="Button.status.offer">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
   </Style>
   <Style Selector="Button.status.failed">
     <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />

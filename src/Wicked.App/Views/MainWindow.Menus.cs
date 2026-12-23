@@ -60,6 +60,8 @@ public partial class MainWindow
     /// <summary>The run controls give way when the bar is narrow: the configuration's name first, then the whole control.</summary>
     private void ApplyRunControls()
     {
+        // The search box gives way before the name of what Run starts does.
+        if (TitleBar.Bounds.Width > 0) CommandCenter.Width = Math.Clamp(TitleBar.Bounds.Width * 0.25, 240, 480);
         var width = TitleBar.ColumnDefinitions[2].ActualWidth;
         if (width <= 0) return; // not laid out yet
         var room = width - TitleEnd.Margin.Left - TitleButtons.Bounds.Width - TitleButtons.Margin.Right;

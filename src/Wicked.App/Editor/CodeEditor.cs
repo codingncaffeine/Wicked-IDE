@@ -756,7 +756,7 @@ public sealed partial class CodeEditor : Control
     {
         base.OnPointerPressed(e);
         var point = e.GetCurrentPoint(this);
-        if (point.Properties.IsRightButtonPressed && GlyphMarginContext is { } context && _view.ShowGlyphMargin && point.Position.X < TextView.GlyphMarginWidth)
+        if (point.Properties.IsRightButtonPressed && GlyphMarginContext is { } context && _view.ShowGlyphMargin && point.Position.X < _view.BreakpointStrip)
         {
             context(_view.LineAt((float)point.Position.Y), point.Position);
             e.Handled = true;
@@ -798,7 +798,7 @@ public sealed partial class CodeEditor : Control
             _drag = Drag.HorizontalThumb;
             _dragGrab = x - _view.HorizontalThumb.Left;
         }
-        else if (_view.ShowMinimap && x >= _view.MinimapLeft && x < _view.MinimapLeft + TextView.MinimapWidth)
+        else if (_view.ShowMinimap && x >= _view.MinimapLeft && x < _view.MinimapLeft + _view.MinimapWidth)
         {
             // On the slider: drag it; elsewhere: jump there, then drag.
             var slider = _view.MinimapSlider;
@@ -819,7 +819,7 @@ public sealed partial class CodeEditor : Control
             e.Handled = true;
             return;
         }
-        else if (x < _view.GutterWidth && _view.ShowGlyphMargin && x < TextView.GlyphMarginWidth && GlyphMarginClicked is { } glyph)
+        else if (x < _view.GutterWidth && _view.ShowGlyphMargin && x < _view.BreakpointStrip && GlyphMarginClicked is { } glyph)
         {
             glyph(_view.LineAt(y));
             e.Handled = true;
@@ -904,6 +904,13 @@ public sealed partial class CodeEditor : Control
                 InvalidateVisual();
             }
 
+            var overMinimap = _view.ShowMinimap && x >= _view.MinimapLeft && x < _view.MinimapLeft + _view.MinimapWidth;
+            if (overMinimap != _view.MinimapHover)
+            {
+                _view.MinimapHover = overMinimap;
+                InvalidateVisual();
+            }
+
             if (overThumb != _view.ThumbActive)
             {
                 _view.ThumbActive = overThumb;
@@ -945,8 +952,9 @@ public sealed partial class CodeEditor : Control
     {
         base.OnPointerExited(e);
         PointerOverText?.Invoke(-1, default, e.KeyModifiers);
-        if (!_view.GutterHover) return;
+        if (!_view.GutterHover && !_view.MinimapHover) return;
         _view.GutterHover = false;
+        _view.MinimapHover = false;
         InvalidateVisual();
     }
 
