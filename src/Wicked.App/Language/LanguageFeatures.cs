@@ -40,6 +40,7 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
         _output = output;
         _notices = notices;
         _post = post ?? (a => Dispatcher.UIThread.Post(a));
+        Messages = new ServerMessages(notices, ChannelName);
         Problems = new ProblemsViewModel(this);
         References = new ReferencesViewModel((path, line, column, endLine, endColumn) =>
             OpenLocation?.Invoke(path, new Wicked.Core.Lsp.Range(new Position(line, column), new Position(endLine, endColumn))) ?? Task.CompletedTask);
@@ -72,6 +73,9 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
     }
 
     public ProblemsViewModel Problems { get; }
+
+    /// <summary>What the servers tell and ask the user, as notices.</summary>
+    public ServerMessages Messages { get; }
 
     /// <summary>A problem's "Fix" or "Explain" in its hover card, handed to the assistant (the shell sets it).</summary>
     public Action<Wicked.App.Editor.CodeEditor, Diagnostic, string>? ProblemAction { get; set; }
@@ -274,8 +278,14 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
             .ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value.Command!);
         host = new LanguageServerHost(root, new ServerLocator(ServersFolder, userCommands: commands), Path.Combine(_paths.Logs, "lsp")) { Disabled = DisabledServers() };
         host.DiagnosticsChanged += uri => OnDiagnosticsChanged(host, uri);
-        host.StatusChanged += status => _post(() => OnStatus(status));
+        host.StatusChanged += status =>
+        {
+            // Here and now, not when the window gets to it: what the server says while it starts must not be taken for old.
+            if (status.State == ServerState.Starting) Messages.Forget(status.ServerId);
+            _post(() => OnStatus(status));
+        };
         host.Output += (id, line) => _output.Write(ChannelName(id), line);
+        host.ShowMessage = Messages.ShowAsync;
         host.Restarted += (id, client) => _post(() => Rebind(host, id, client));
         host.Configure = ConfigureServer;
         host.ApplyEdit = edit =>
@@ -299,6 +309,7 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
         {
             _hosts.Remove(root);
             Volatile.Write(ref _watching, [.. _hosts.Values]);
+            foreach (var status in host.Statuses) Messages.Forget(status.ServerId);
             await host.DisposeAsync();
         }
     }

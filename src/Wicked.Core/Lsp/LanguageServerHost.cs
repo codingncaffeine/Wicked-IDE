@@ -217,6 +217,12 @@ public sealed class LanguageServerHost : IAsyncDisposable
     /// <summary>A server's log or message line (for the Output panel), with the server's id.</summary>
     public event Action<string, string>? Output;
 
+    /// <summary>
+    /// A server (its id) has something to tell the user, or to ask: answers with the action chosen, null when there was
+    /// none to choose or the message was closed unanswered. Unset, the message is only a line of <see cref="Output"/>.
+    /// </summary>
+    public Func<string, ServerMessage, CancellationToken, Task<string?>>? ShowMessage { get; set; }
+
     /// <summary>The command a server starts with, given its settings and start options (the user's, and Wicked's own for some).</summary>
     public Func<LanguageServerSpec, LanguageServerCommand, LanguageServerCommand>? Configure { get; set; }
 
@@ -332,11 +338,15 @@ public sealed class LanguageServerHost : IAsyncDisposable
         try
         {
             Directory.CreateDirectory(_logs);
-            var client = await LanguageClient.StartAsync(command, Root, Path.Combine(_logs, $"lsp-{spec.Id}.log")).ConfigureAwait(false);
+            var client = await LanguageClient.StartAsync(command, Root, Path.Combine(_logs, $"lsp-{spec.Id}.log"), attach: starting =>
+            {
+                // From its first word: a server may say what is wrong before it has finished starting.
+                starting.Message += (_, m) => Output?.Invoke(spec.Id, m.Message);
+                starting.ShowMessage = (message, ct) => ShowMessage?.Invoke(spec.Id, message, ct) ?? Task.FromResult<string?>(null);
+            }).ConfigureAwait(false);
             client.ApplyEdit = ApplyEdit;
             client.Diagnostics += (_, d) => OnDiagnostics(spec.Id, d, pulled: false);
             client.PulledDiagnostics += (_, d) => OnDiagnostics(spec.Id, d, pulled: true);
-            client.Message += (_, m) => Output?.Invoke(spec.Id, m.Message);
             client.Exited += (_, code) => OnExited(spec, command, client, code);
             void Up() => SetStatus(new ServerStatus(spec.Id, client.ServerName, ServerState.Running, command.Executable, client.Loading.IsLoading));
             client.Loading.Changed += () =>

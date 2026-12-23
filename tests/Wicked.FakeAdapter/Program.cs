@@ -12,9 +12,9 @@ var arguments = args.ToList();
 if (arguments.Contains("--lsp"))
 {
     // A language server (ScriptedLanguageServer); --busy N turns its first N diagnostic requests away as "not ready",
-    // --push makes it send some problems by itself as well.
+    // --push makes it send some problems by itself as well, --early makes it warn the user before it has started.
     var busy = arguments.IndexOf("--busy");
-    await ScriptedLanguageServer.RunAsync(busy >= 0 ? int.Parse(arguments[busy + 1], CultureInfo.InvariantCulture) : 0, arguments.Contains("--push"));
+    await ScriptedLanguageServer.RunAsync(busy >= 0 ? int.Parse(arguments[busy + 1], CultureInfo.InvariantCulture) : 0, arguments.Contains("--push"), arguments.Contains("--early"));
     return;
 }
 

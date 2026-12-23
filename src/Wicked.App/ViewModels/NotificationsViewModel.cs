@@ -191,6 +191,12 @@ public sealed partial class NotificationsViewModel : ObservableObject
             }
 
             var key = row.Notice.Key;
+            if (key.StartsWith(Wicked.App.Language.ServerMessages.Prefix, StringComparison.Ordinal))
+            {
+                _shell.Language.Messages.Answer(key, actionId);
+                return;
+            }
+
             if (key.StartsWith(Wicked.App.Language.LanguageFeatures.NoticePrefix, StringComparison.Ordinal))
             {
                 await _shell.AnswerServerOfferAsync(key[Wicked.App.Language.LanguageFeatures.NoticePrefix.Length..], actionId);

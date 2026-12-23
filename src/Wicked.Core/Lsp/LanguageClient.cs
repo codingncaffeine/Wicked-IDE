@@ -59,9 +59,6 @@ public sealed partial class LanguageClient : IAsyncDisposable
     /// </summary>
     public event EventHandler<PublishDiagnosticsParams>? PulledDiagnostics;
 
-    /// <summary><c>window/logMessage</c> and <c>window/showMessage</c> lines (type 1 error … 4 log).</summary>
-    public event EventHandler<(int Type, string Message)>? Message;
-
     /// <summary>Whether it is still reading the project, by its own reports.</summary>
     public LoadingWatch Loading { get; } = new();
 
@@ -86,8 +83,12 @@ public sealed partial class LanguageClient : IAsyncDisposable
     /// <summary>Set before a deliberate stop, so its exit is not taken for a crash.</summary>
     public bool Stopping { get; set; }
 
-    /// <summary>Starts the server in <paramref name="root"/>, initializes it, and returns once it said <c>initialized</c>.</summary>
-    public static async Task<LanguageClient> StartAsync(LanguageServerCommand command, string root, string logPath, CancellationToken ct = default)
+    /// <summary>
+    /// Starts the server in <paramref name="root"/>, initializes it, and returns once it said <c>initialized</c>.
+    /// <paramref name="attach"/> runs before the first message is read: what must hear a server from its first word on
+    /// (its log lines, a message it wants shown while it starts) is connected there.
+    /// </summary>
+    public static async Task<LanguageClient> StartAsync(LanguageServerCommand command, string root, string logPath, CancellationToken ct = default, Action<LanguageClient>? attach = null)
     {
         var info = new ProcessStartInfo(command.Executable)
         {
@@ -119,6 +120,7 @@ public sealed partial class LanguageClient : IAsyncDisposable
         process.EnableRaisingEvents = true;
         process.Exited += (_, _) => client.Exited?.Invoke(client, SafeExitCode(process));
         client.Wire();
+        attach?.Invoke(client);
         rpc.Start();
         try
         {
@@ -136,8 +138,7 @@ public sealed partial class LanguageClient : IAsyncDisposable
     private void Wire()
     {
         _rpc.OnNotification("textDocument/publishDiagnostics", p => Diagnostics?.Invoke(this, LspShapes.Read<PublishDiagnosticsParams>(p)));
-        _rpc.OnNotification("window/logMessage", p => OnMessage(p));
-        _rpc.OnNotification("window/showMessage", p => OnMessage(p));
+        WireMessages();
         _rpc.OnNotification("$/progress", Loading.Report);
         _rpc.OnNotification("telemetry/event", _ => { });
         _rpc.Unhandled += (_, method) => _log.Append($"[wicked] unhandled notification {method}");
@@ -147,24 +148,11 @@ public sealed partial class LanguageClient : IAsyncDisposable
         _rpc.OnRequest("window/workDoneProgress/create", (_, _) => Task.FromResult(default(JsonElement)));
         WireWatch();
         WirePull();
-        _rpc.OnRequest("window/showMessageRequest", (p, _) =>
-        {
-            OnMessage(p);
-            return Task.FromResult(default(JsonElement));
-        });
         _rpc.OnRequest("workspace/applyEdit", async (p, _) =>
         {
             var applied = ApplyEdit is { } apply && p.TryGetProperty("edit", out var e) && LspShapes.Edit(e) is { } edit && await apply(edit).ConfigureAwait(false);
             return JsonDocument.Parse(applied ? """{"applied":true}""" : """{"applied":false}""").RootElement.Clone();
         });
-    }
-
-    private void OnMessage(JsonElement p)
-    {
-        var type = p.TryGetProperty("type", out var t) && t.TryGetInt32(out var n) ? n : 4;
-        var text = p.TryGetProperty("message", out var m) ? m.GetString() ?? "" : "";
-        _log.Append($"[{type}] {text}");
-        Message?.Invoke(this, (type, text));
     }
 
     /// <summary>One answer per item asked for: the value at its dotted <c>section</c> in the settings, else null.</summary>

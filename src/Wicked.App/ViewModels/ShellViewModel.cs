@@ -1245,7 +1245,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public bool IsProgressNotice => Notice?.Kind == NoticeKind.Progress;
 
     /// <summary>The whole notice (the footer cuts a long one short), and where a click goes.</summary>
-    public string? NoticeTip => Notice is null ? null : string.Join('\n', new[] { Notice.Text, Notice.Detail, Notice.UpdateAction is not null ? "Click for details" : Notice.Route is not null ? "Click to open it" : null }.Where(t => t is not null));
+    public string? NoticeTip => Notice is null ? null : string.Join('\n', new[] { Notice.Text, Notice.Detail, Wicked.App.Language.ServerMessages.IsQuestion(Notice) ? "Click to answer" : Notice.UpdateAction is not null ? "Click for details" : Notice.Route is not null ? "Click to open it" : null }.Where(t => t is not null));
 
     /// <summary>The words on the button beside the footer's notice ("Update"), or null when it has none.</summary>
     public string? NoticeActionText => Notice?.UpdateAction?.Label;
@@ -1261,12 +1261,16 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private Task RunNoticeAction() => Notice is { UpdateAction: { } action } notice ? Notifications.RunAsync(new NoticeRow(notice, Notifications), action.Id) : Task.CompletedTask;
 
-    /// <summary>A click on the footer's notice: an update opens the list, which says what it is and has its buttons; the rest go where they are dealt with.</summary>
+    /// <summary>
+    /// A click on the footer's notice: an update and a language server's question open the list, which says what it is
+    /// and has its buttons; the rest go where they are dealt with.
+    /// </summary>
     [RelayCommand]
     private void OpenNotice()
     {
-        if (Notice?.UpdateAction is not null) Notifications.IsOpen = true;
-        else if (Notice?.Route is { } route) Navigate(route);
+        if (Notice is null) return;
+        if (Notice.UpdateAction is not null || Wicked.App.Language.ServerMessages.IsQuestion(Notice)) Notifications.IsOpen = true;
+        else if (Notice.Route is { } route) Navigate(route);
     }
 
     private void RefreshNotice()

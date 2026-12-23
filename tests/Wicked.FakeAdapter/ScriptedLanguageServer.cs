@@ -10,6 +10,9 @@ namespace Wicked.FakeAdapter;
 /// each line that holds the word ERROR, a problem naming each other open document that holds BROKEN (one file's text
 /// changes what is wrong in another), and one for every file change it was told about. With <c>--push</c> it also sends,
 /// by itself, a problem for each line that holds PUSHED, as servers do that report part of their problems that way.
+/// It speaks to the user when a document tells it to: a new line <c>SHOW 1 words</c> is shown as a message of that kind
+/// (1 error, 2 warning, 3 info), and a new line <c>ASK 3 words | Yes | No</c> is asked with those answers; the answer it
+/// gets is reported as a problem ("answered Yes"). With <c>--early</c> it warns before it has finished starting.
 /// </summary>
 public static class ScriptedLanguageServer
 {
@@ -21,10 +24,13 @@ public static class ScriptedLanguageServer
     private static int _notReady;
 
     private static bool _push;
+    private static readonly HashSet<int> Asked = [];
+    private static readonly List<string> Answers = [];
 
     /// <param name="busy">How many of the first diagnostic requests are turned away as "not ready yet, ask again".</param>
     /// <param name="push">Whether lines that hold PUSHED are reported by the server itself.</param>
-    public static async Task RunAsync(int busy, bool push)
+    /// <param name="early">Whether it warns the user before it has answered <c>initialize</c>.</param>
+    public static async Task RunAsync(int busy, bool push, bool early = false)
     {
         _notReady = busy;
         _push = push;
@@ -37,9 +43,18 @@ public static class ScriptedLanguageServer
             switch (method)
             {
                 case null:
-                    break; // an answer to a request of ours
+                    // An answer to a request of ours: to a question, when it is one that was asked.
+                    if (id is JsonValue number && number.TryGetValue<int>(out var asked) && Asked.Remove(asked))
+                    {
+                        var chosen = message["result"] as JsonObject;
+                        lock (Gate) Answers.Add(chosen is null ? "nothing" : chosen["title"]!.GetValue<string>() + (chosen["kept"] is null ? "" : " (kept)"));
+                        Send(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = _next++, ["method"] = "workspace/diagnostic/refresh" });
+                    }
+
+                    break;
                 case "initialize":
                     var root = p?["rootUri"]?.GetValue<string>() ?? "";
+                    if (early) Say(2, "scripted cannot read this folder's settings");
                     Answer(id, new JsonObject
                     {
                         ["serverInfo"] = new JsonObject { ["name"] = "scripted", ["version"] = "1" },
@@ -66,10 +81,14 @@ public static class ScriptedLanguageServer
                     });
                     break;
                 case "textDocument/didOpen":
+                    Speak("", p!["textDocument"]!["text"]!.GetValue<string>());
                     lock (Gate) Open[p!["textDocument"]!["uri"]!.GetValue<string>()] = p["textDocument"]!["text"]!.GetValue<string>();
                     Push(p["textDocument"]!["uri"]!.GetValue<string>());
                     break;
                 case "textDocument/didChange":
+                    string before;
+                    lock (Gate) before = Open.GetValueOrDefault(p!["textDocument"]!["uri"]!.GetValue<string>(), "");
+                    Speak(before, p!["contentChanges"]![0]!["text"]!.GetValue<string>());
                     lock (Gate) Open[p!["textDocument"]!["uri"]!.GetValue<string>()] = p["contentChanges"]![0]!["text"]!.GetValue<string>();
                     Push(p["textDocument"]!["uri"]!.GetValue<string>());
                     break;
@@ -111,6 +130,36 @@ public static class ScriptedLanguageServer
 
     private static string Root { get; set; } = "";
 
+    private static void Say(int type, string words) =>
+        Send(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = "window/showMessage", ["params"] = new JsonObject { ["type"] = type, ["message"] = words } });
+
+    /// <summary>Says and asks what the lines new to a document tell it to ("\n" in the words is a line break).</summary>
+    private static void Speak(string before, string now)
+    {
+        var known = before.Split('\n').Select(l => l.TrimEnd('\r')).ToHashSet(StringComparer.Ordinal);
+        foreach (var line in now.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => !known.Contains(l)))
+        {
+            var parts = line.Split(' ', 3);
+            if (parts.Length < 3 || parts[0] is not ("SHOW" or "ASK") || !int.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out var type)) continue;
+            var pieces = parts[2].Replace("\\n", "\n", StringComparison.Ordinal).Split('|').Select(x => x.Trim()).ToArray();
+            if (parts[0] == "SHOW")
+            {
+                Say(type, pieces[0]);
+                continue;
+            }
+
+            var id = _next++;
+            Asked.Add(id);
+            // The first answer carries something of the server's own, which must come back with it.
+            var actions = new JsonArray([.. pieces.Skip(1).Select((title, i) => (JsonNode)(i == 0 ? new JsonObject { ["title"] = title, ["kept"] = true } : new JsonObject { ["title"] = title }))]);
+            Send(new JsonObject
+            {
+                ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = "window/showMessageRequest",
+                ["params"] = new JsonObject { ["type"] = type, ["message"] = pieces[0], ["actions"] = actions },
+            });
+        }
+    }
+
     private static void Push(string uri)
     {
         if (!_push) return;
@@ -148,6 +197,7 @@ public static class ScriptedLanguageServer
             }
 
             foreach (var change in FileEvents) items.Add(Problem(0, 0, 1, $"file {change}"));
+            foreach (var answer in Answers) items.Add(Problem(0, 0, 1, $"answered {answer}"));
             state = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(items.ToJsonString())))[..16];
         }
 
