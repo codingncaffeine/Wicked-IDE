@@ -14,14 +14,21 @@ public enum NamedUse
 /// What a model is for: a conversation (the chat, the agent, inline edits) and/or code completion as you type. A completion-only
 /// model is a base model trained to fill in code at the cursor: given a chat it rambles without end, so the chat never offers it.
 /// </summary>
-public readonly record struct ModelUse(bool Chats, bool Completes)
+public readonly record struct ModelUse(bool Chats, bool Completes, bool NextEdits = false)
 {
+    /// <summary>
+    /// A model trained to predict the next edit, by its name: it takes a prompt of its own, which is known for these models
+    /// only, and is no use for a chat or at the caret. The 7B of the second version is not one of them.
+    /// </summary>
+    public static bool PredictsEdits(string id) =>
+        id.Contains("sweep-next-edit", StringComparison.OrdinalIgnoreCase) && !id.Contains("next-edit-v", StringComparison.OrdinalIgnoreCase);
+
     private static readonly string[] ChatWords = ["instruct", "chat", "it", "thinking"];
 
     public bool CompletionOnly => Completes && !Chats;
 
     /// <summary>A catalog model by its capabilities.</summary>
-    public static ModelUse Of(CatalogModel model) => new(model.Has(Capability.Chat), model.Has(Capability.Fim));
+    public static ModelUse Of(CatalogModel model) => new(model.Has(Capability.Chat), model.Has(Capability.Fim), model.Has(Capability.NextEdit));
 
     /// <summary>
     /// An installed model: the catalog's word when it lists the model (by the manifest's catalog id, else the repo). A model from
@@ -31,6 +38,7 @@ public readonly record struct ModelUse(bool Chats, bool Completes)
     public static ModelUse Of(StoredModel model, StoredVariant? variant, ModelCatalog? catalog)
     {
         if (Find(model, catalog) is { } known) return Of(known);
+        if (PredictsEdits(model.Id)) return new ModelUse(false, false, true);
         if (FromNames(model.Id, model.Manifest?.SourceRepo) == NamedUse.Base) return new ModelUse(false, false);
         var template = (variant ?? model.Variants.FirstOrDefault())?.Gguf?.HasChatTemplate;
         return new ModelUse(template != false, false);
@@ -71,6 +79,7 @@ public readonly record struct ModelUse(bool Chats, bool Completes)
         {
             return Of(known) switch
             {
+                { NextEdits: true } => "Next edits only: suggests your next change as you work, cannot chat",
                 { CompletionOnly: true } => "Code completion only: fills in code as you type, cannot chat",
                 { Chats: true, Completes: true } => "Chat model that also completes code",
                 { Chats: true } => "Chat model",
@@ -78,6 +87,7 @@ public readonly record struct ModelUse(bool Chats, bool Completes)
             };
         }
 
+        if (PredictsEdits(repo)) return "Next edits only: suggests your next change as you work, cannot chat";
         return FromNames(repo, QuantizedFrom(tags)) switch
         {
             NamedUse.Chat => "Chat model (an instruct or chat version)",

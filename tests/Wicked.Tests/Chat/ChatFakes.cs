@@ -236,6 +236,30 @@ internal sealed class FakeInfill : IInfillEngine
     }
 }
 
+/// <summary>Next edits a test sets: the stretch rewritten; every request kept.</summary>
+internal sealed class FakeNextEdits : INextEditEngine
+{
+    private readonly Lock _gate = new();
+    private readonly List<NextEditRequest> _requests = [];
+
+    public Func<NextEditRequest, string?> Answer { get; set; } = r => r.Current;
+
+    public IReadOnlyList<NextEditRequest> Requests
+    {
+        get
+        {
+            lock (_gate) return [.. _requests];
+        }
+    }
+
+    public async Task<string?> PredictAsync(NextEditRequest request, CancellationToken ct = default)
+    {
+        lock (_gate) _requests.Add(request);
+        await Task.Delay(20, ct);
+        return Answer(request);
+    }
+}
+
 /// <summary>The assistant's services for one test, and the hook that hands them to the window.</summary>
 internal sealed class ChatWorld
 {
@@ -247,7 +271,9 @@ internal sealed class ChatWorld
 
     public FakeInfill Infill { get; } = new();
 
-    public AssistantServices Services => new(Runtime, Engine, Store, Infill);
+    public FakeNextEdits NextEdits { get; } = new();
+
+    public AssistantServices Services => new(Runtime, Engine, Store, Infill, NextEdits);
 
     /// <summary>The main window on a profile of its own, its assistant wired to this world. Call inside <c>Ui.Run</c>.</summary>
     public (App.Views.MainWindow Window, App.ViewModels.ShellViewModel Shell) Start(WickedPaths paths)

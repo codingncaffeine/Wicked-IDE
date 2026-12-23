@@ -12,6 +12,11 @@ public sealed partial class ShellViewModel
     private readonly ConditionalWeakTable<CodeEditor, InlineCompletions> _ghosts = new();
     private readonly ConditionalWeakTable<CodeEditor, InlineEdit> _inlineEdits = new();
 
+    private readonly ConditionalWeakTable<CodeEditor, NextEditSuggestions> _nextEdits = new();
+
+    /// <summary>The next-edit suggestions of an editor, when it has them.</summary>
+    public NextEditSuggestions? NextEditsFor(CodeEditor? editor) => editor is not null && _nextEdits.TryGetValue(editor, out var n) ? n : null;
+
     /// <summary>The inline edit box of an editor (Ctrl+I).</summary>
     public InlineEdit? InlineEditFor(CodeEditor? editor) => editor is not null && _inlineEdits.TryGetValue(editor, out var e) ? e : null;
 
@@ -252,6 +257,13 @@ public sealed partial class ShellViewModel
                 var tab = Workbench.AllTabs.FirstOrDefault(t => t.Editor == editor);
                 if (tab is not null) OpenReview(tab, start, end, code, why);
             }));
+        }
+
+        if (Assistant.NextEdits is { } next && !_nextEdits.TryGetValue(editor, out _))
+        {
+            _nextEdits.Add(editor, new NextEditSuggestions(editor, next, () => Assistant.Runtime.Models.Where(m => m.NextEdits).OrderByDescending(m => m.State == RunState.Loaded).FirstOrDefault()?.Id,
+                () => editor.FilePath is not { } path ? "untitled" : Workbench.Root is { } root ? Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/') : Path.GetFileName(path),
+                () => Settings, () => GhostsFor(editor)?.Suggestion is not null));
         }
 
         if (Assistant.Infill is not { } engine || _ghosts.TryGetValue(editor, out _)) return;

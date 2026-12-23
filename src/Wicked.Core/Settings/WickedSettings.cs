@@ -295,6 +295,11 @@ public sealed record WickedSettings
     [JsonPropertyName("wicked.inlineSuggest.delay")]
     public int InlineSuggestDelay { get; init; } = 200;
 
+    /// <summary>The next edit, suggested after a change by a model trained for it; nothing happens while none is installed.</summary>
+    [Setting("After you change something, a next-edit model suggests the next change in the file; Tab goes to it, and Tab again takes it. Needs such a model installed.")]
+    [JsonPropertyName("wicked.nextEditSuggestions.enabled")]
+    public bool NextEditSuggestions { get; init; } = true;
+
     /// <summary>The model the assistant's chat, edits and agent use for code (a runtime id); empty uses the chat's choice.</summary>
     [Setting("The model the assistant's chat, edits and agent use for code, by its id; empty uses the chat's choice.")]
     [JsonPropertyName("wicked.assistantModel")]

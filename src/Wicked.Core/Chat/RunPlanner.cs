@@ -165,7 +165,7 @@ internal static class RunPlanner
         if (trainedContext is not > 0) return null;
         var trained = (int)Math.Min(int.MaxValue, trainedContext.Value);
         if (use.Chats) return ModelFit.BadgeContext(trained);
-        return use.Completes ? Math.Min(new RecommenderOptions().CompanionContext, trained) : null;
+        return use.Completes || use.NextEdits ? Math.Min(new RecommenderOptions().CompanionContext, trained) : null;
     }
 
     /// <summary>The context a chat model starts with when the user chose none and memory would allow far more: the recommender's comfortable size.</summary>

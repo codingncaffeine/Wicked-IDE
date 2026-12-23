@@ -12,6 +12,9 @@ public enum Capability
     Vision,
     Fim,
     Embeddings,
+
+    /// <summary>Predicts the next edit from the last ones, in the prompt format of <see cref="Chat.NextEditEngine"/>.</summary>
+    NextEdit,
 }
 
 /// <summary>The jobs the recommender ranks models for (D25). <c>Fim</c> is fill-in-the-middle code completion.</summary>

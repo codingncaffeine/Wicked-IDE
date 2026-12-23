@@ -13,6 +13,7 @@ namespace Wicked.Tests.Chat;
 public sealed class RealInfillTests
 {
     private const string Repo = "bartowski/Qwen2.5-Coder-0.5B-Instruct-GGUF";
+    private const string NextEditRepo = "sweepai/sweep-next-edit-1.5B";
     private const string Id = Repo + ":Q4_K_M";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -46,6 +47,37 @@ public sealed class RealInfillTests
         TestContext.Current.TestOutputHelper?.WriteLine($"infill '{result.Text}' {result.Tokens} tokens {result.TokensPerSecond:0.0} tok/s in {started.ElapsedMilliseconds} ms");
         Assert.Contains("a + b", result.Text, StringComparison.Ordinal);
         await services.Runtime.UnloadAsync(Id, Ct);
+    }
+
+    [Fact]
+    public async Task ANextEditModelFollowsARenameThroughTheRouter()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("WICKED_REAL_ENGINE") == "1", "set WICKED_REAL_ENGINE=1 to download and run a real engine and model");
+        var root = Path.Combine(Scratch(), "real-engine", "profile");
+        Directory.CreateDirectory(root);
+        var paths = WickedPaths.Resolve(v => v == WickedPaths.HomeVariable ? root : null);
+        paths.EnsureCreated();
+        await using var services = new ModelServices(paths);
+        services.Configure(new ModelOptions(Backend: EngineBackendKind.Cpu));
+        await services.InitializeAsync(allowNetwork: false, Ct);
+        await services.EnsureEngineAsync(Ct);
+        if (services.State.Installed.All(m => m.Id != NextEditRepo))
+        {
+            var detail = await services.GetHubRepoAsync(NextEditRepo, Ct);
+            await services.InstallFromHubAsync(NextEditRepo, detail.Variants.Single(v => v.Quant == "Q8_0"), detail.Model, licenseAccepted: true, Ct);
+        }
+
+        for (var i = 0; i < 100 && services.Runtime.Models.All(m => !m.NextEdits); i++) await Task.Delay(50, Ct);
+        var model = services.Runtime.Models.Single(m => m.NextEdits);
+        Assert.False(model.Chats);
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        const string before = "private readonly List<Item> _items = [];\n\npublic void Clear()\n{\n    _items.Clear();\n}";
+        var current = before.Replace("_items = ", "_lines = ", StringComparison.Ordinal);
+        var change = new NextEditChange("Cart.cs", before.Split('\n')[0], current.Split('\n')[0]);
+        var answer = await new NextEditEngine(services.Runtime, Wicked.Core.Http.WickedHttp.Shared).PredictAsync(new NextEditRequest(model.Id, "Cart.cs", [change], before, current), Ct);
+        TestContext.Current.TestOutputHelper?.WriteLine($"next edit in {started.ElapsedMilliseconds} ms:\n{answer}");
+        Assert.Contains(NextEdits.Find(current, answer!, change), h => h.Start == 4 && h.Lines.Single().Trim() == "_lines.Clear();");
+        await services.Runtime.UnloadAsync(model.Id, Ct);
     }
 
     private static string Scratch()

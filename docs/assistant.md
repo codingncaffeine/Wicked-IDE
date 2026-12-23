@@ -85,6 +85,16 @@ Wicked. Two settings in `settings.json` make standing rules, each a list of the 
 
 They are a guard against slips, not a sandbox: a command you allow can still do anything that command can do.
 
+## Next edits
+
+With a next-edit model installed, Wicked suggests the change that follows from the one you just made: the other uses of a
+name you changed, or the body of a method that got a new parameter. The suggestion is drawn in the text. Press Tab to go
+to it, and Tab again to accept it. Escape dismisses it.
+
+The model is [Sweep Next-Edit](https://huggingface.co/sweepai/sweep-next-edit-1.5B) 1.5B or 0.5B, which you can install
+from the Hugging Face tab in the Models panel. It only makes these suggestions and never shows up in the chat. Set
+`wicked.nextEditSuggestions.enabled` to `false` to turn them off.
+
 ## Looking things up on the web
 
 This is off until you turn it on. With `wicked.agent.webAccess` set to `true`, the agent can read public web pages, such
