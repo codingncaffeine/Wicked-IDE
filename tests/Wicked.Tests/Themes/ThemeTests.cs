@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Wicked.App.Editor;
 using Wicked.App.Themes;
 using Wicked.Core.Themes;
@@ -120,6 +121,112 @@ public sealed class ThemeTests
         Assert.Equal(0xFFFFFFFFu, tokens["Brush.Text.OnAccent"]);
         Assert.Null(WickedTheme.ParseColor("red"));
         Assert.Equal(0x80112233u, WickedTheme.ParseColor("#11223380"));
+    }
+
+    /// <summary>A VS Code theme that gives every part of the window a color no other part has.</summary>
+    private const string Patchwork = """
+        {
+          "name": "Patchwork", "type": "dark",
+          "colors": {
+            "editor.background": "#101010", "foreground": "#EEEEEE",
+            "titleBar.activeBackground": "#200000", "titleBar.activeForeground": "#FF9999",
+            "activityBar.background": "#002000", "activityBar.foreground": "#99FF99", "activityBar.inactiveForeground": "#559955",
+            "statusBar.background": "#000020", "statusBar.foreground": "#9999FF",
+            "sideBar.background": "#202000", "sideBar.foreground": "#FFFF99",
+            "panel.background": "#200020",
+            "editorGroupHeader.tabsBackground": "#002020", "tab.inactiveForeground": "#559999",
+            "tab.activeBackground": "#303030", "tab.activeForeground": "#FFFFFF"
+          }
+        }
+        """;
+
+    [Fact]
+    public void EachPartOfTheWindowTakesItsOwnColorFromAVsCodeThemeAndTheThemesOwnBaseWhenItNamesNone()
+    {
+        // The floor a theme is laid over: another theme's parts, which must never show through.
+        var floor = WickedTheme.PartTokens.ToDictionary(t => t, _ => 0xFFABCDEFu);
+        var tokens = WickedTheme.Parse(Patchwork).Tokens(floor);
+
+        Assert.Equal(0xFF200000u, tokens["Brush.TitleBar"]);
+        Assert.Equal(0xFFFF9999u, tokens["Brush.TitleBar.Text"]);
+        Assert.Equal(0xFF002000u, tokens["Brush.Rail"]);
+        Assert.Equal(0xFF559955u, tokens["Brush.Rail.Text"]);
+        Assert.Equal(0xFF99FF99u, tokens["Brush.Rail.Active.Text"]);
+        Assert.Equal(0xFF000020u, tokens["Brush.StatusBar"]);
+        Assert.Equal(0xFF9999FFu, tokens["Brush.StatusBar.Text"]);
+        Assert.Equal(0xFF202000u, tokens["Brush.SideBar"]);
+        Assert.Equal(0xFFFFFF99u, tokens["Brush.SideBar.Text"]);
+        Assert.Equal(0xFF200020u, tokens["Brush.Panel"]);
+        Assert.Equal(0xFF202000u, tokens["Brush.Assistant"]); // VS Code draws its second side bar as the first
+        Assert.Equal(0xFF002020u, tokens["Brush.Tabs"]);
+        Assert.Equal(0xFF559999u, tokens["Brush.Tab.Text"]);
+        Assert.Equal(0xFF303030u, tokens["Brush.Tab.Active"]);
+        Assert.Equal(0xFFFFFFFFu, tokens["Brush.Tab.Active.Text"]);
+
+        // A theme that names no part: each part is the theme's own ground, surface, editor or ink, never the floor's.
+        var plain = WickedTheme.Parse("""{ "name": "Plain", "type": "dark", "colors": { "editor.background": "#101010", "foreground": "#EEEEEE", "wicked.Brush.Ground": "#050505", "wicked.Brush.Surface": "#181818" } }""").Tokens(floor);
+        Assert.All(new[] { "Brush.TitleBar", "Brush.Rail", "Brush.StatusBar" }, t => Assert.Equal(0xFF050505u, plain[t]));
+        Assert.All(new[] { "Brush.SideBar", "Brush.Panel", "Brush.Assistant", "Brush.Tabs" }, t => Assert.Equal(0xFF181818u, plain[t]));
+        Assert.Equal(0xFF101010u, plain["Brush.Tab.Active"]);
+        Assert.Equal(0xFFEEEEEEu, plain["Brush.TitleBar.Text"]);
+        Assert.DoesNotContain(0xFFABCDEFu, WickedTheme.PartTokens.Select(t => plain[t]));
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task AnImportedThemeColorsEachPartOfTheRealWindow()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "a.txt"), "a");
+        Directory.CreateDirectory(Path.Combine(profile.Paths.Config, "themes"));
+        File.WriteAllText(Path.Combine(profile.Paths.Config, "themes", "patchwork.json"), Patchwork);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, root);
+            try
+            {
+                var start = shell.StartAsync();
+                Assert.True(Ui.PumpUntil(() => start.IsCompleted, 10));
+                WorkbenchWindowTests.OpenByClicks(window, shell, "a.txt");
+                shell.BottomPanel.IsVisible = true;
+                var loaded = shell.Themes.LoadUserThemesAsync();
+                Assert.True(Ui.PumpUntil(() => loaded.IsCompleted && shell.Themes.All.Any(t => t.Name == "Patchwork"), 5), "the theme was not found");
+                shell.Themes.Apply(shell.Themes.Find("Patchwork"), Wicked.App.Editor.EditorServices.Ready.Result);
+                Ui.Pump(0.3);
+
+                // What is drawn, read off the controls themselves.
+                uint Ground(string name) => window.GetVisualDescendants().OfType<Control>().First(c => c.Name == name) switch
+                {
+                    Border { Background: ISolidColorBrush b } => b.Color.ToUInt32(),
+                    Panel { Background: ISolidColorBrush b } => b.Color.ToUInt32(),
+                    _ => 0,
+                };
+                Assert.Equal(0xFF200000u, Ground("TitleBar"));
+                Assert.Equal(0xFF002000u, Ground("RailGround"));
+                Assert.Equal(0xFF000020u, Ground("StatusGround"));
+                Assert.Equal(0xFF202000u, Ground("SidePanel"));
+                Assert.Equal(0xFF200020u, Ground("PanelArea"));
+                Assert.Equal(0xFF202000u, Ground("Assistant"));
+                var strip = window.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("tabstrip") && b.IsEffectivelyVisible);
+                Assert.Equal(0xFF002020u, ((ISolidColorBrush)strip.Background!).Color.ToUInt32());
+                var tab = window.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("tab") && b.Classes.Contains("active") && b.IsEffectivelyVisible);
+                Assert.Equal(0xFF303030u, ((ISolidColorBrush)tab.Background!).Color.ToUInt32());
+                var rail = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "RailSearch");
+                Assert.Equal(0xFF559955u, ((ISolidColorBrush)rail.Foreground!).Color.ToUInt32());
+                Wicked.Tests.Models.ModelsUi.Shot(window, "theme-patchwork");
+            }
+            finally
+            {
+                var services = Wicked.App.Editor.EditorServices.Ready.Result;
+                shell.Themes.Apply(shell.Themes.Find("Wicked Dark"), services); // what a window no test has themed draws with
+                services.Apply(new Wicked.Core.Settings.WickedSettings());
+                window.Close();
+            }
+
+            return 0;
+        });
     }
 
     [Trait("Tier", "Smoke")]

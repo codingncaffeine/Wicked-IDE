@@ -25,7 +25,7 @@
     <Grid Name="Root" RowDefinitions="40,*,28">
 
       <!-- ── Title bar: the mark, the command center in the middle, the layout toggles and the caption buttons. ── -->
-      <Grid Name="TitleBar" Background="{DynamicResource Brush.Ground}" ColumnDefinitions="*,Auto,*">
+      <Grid Name="TitleBar" Background="{DynamicResource Brush.TitleBar}" TextElement.Foreground="{DynamicResource Brush.TitleBar.Text}" ColumnDefinitions="*,Auto,*">
         <StackPanel Name="TitleStart" Orientation="Horizontal" Spacing="9" Margin="14,0,0,0" VerticalAlignment="Center">
           <Image Source="/Assets/logo.png" Width="22" Height="22" RenderOptions.BitmapInterpolationMode="HighQuality" />
           <!-- The name shows when the menu bar does not (window.menuBarVisibility other than classic, or no room). -->
@@ -110,7 +110,8 @@
           <ColumnDefinition Width="380" MinWidth="0" />
         </Grid.ColumnDefinitions>
 
-        <!-- The rail -->
+        <!-- The rail, on a color of its own -->
+        <Border Name="RailGround" Background="{DynamicResource Brush.Rail}" IsVisible="{Binding ShowRail}" />
         <DockPanel Name="Rail" Margin="0,2,0,8" IsVisible="{Binding ShowRail}">
           <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
             <Button Name="RailSettings" Classes="rail" ToolTip.Tip="Settings (Ctrl+,)" Command="{Binding OpenSettingsCommand}">
@@ -168,7 +169,7 @@
         </DockPanel>
 
         <!-- The side panel -->
-        <Border Grid.Column="1" Name="SidePanel" Classes="panel" Margin="0,0,0,6" IsVisible="{Binding SidebarVisible}">
+        <Border Grid.Column="1" Name="SidePanel" Classes="panel" Background="{DynamicResource Brush.SideBar}" TextElement.Foreground="{DynamicResource Brush.SideBar.Text}" Margin="0,0,0,6" IsVisible="{Binding SidebarVisible}">
           <DockPanel>
             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="14,12,10,8">
               <TextBlock Classes="heading" Text="{Binding PanelTitle}" VerticalAlignment="Center" />
@@ -199,7 +200,7 @@
           </Border>
           <dbg:DebugToolbarView Name="DebugToolbar" DataContext="{Binding Debugger}" HorizontalAlignment="Center" VerticalAlignment="Top" />
           <GridSplitter Grid.Row="1" Name="PanelSplitter" Classes="gap" ResizeDirection="Rows" IsVisible="{Binding BottomPanel.IsVisible}" />
-          <Border Grid.Row="2" Name="PanelArea" Classes="panel" Margin="0,0,0,6" IsVisible="{Binding BottomPanel.IsVisible}">
+          <Border Grid.Row="2" Name="PanelArea" Classes="panel" Background="{DynamicResource Brush.Panel}" Margin="0,0,0,6" IsVisible="{Binding BottomPanel.IsVisible}">
             <DockPanel>
               <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="10,6,6,0">
                 <ItemsControl Name="PanelTabs" ItemsSource="{Binding BottomPanel.Tabs}">
@@ -234,13 +235,14 @@
         <GridSplitter Grid.Column="4" Classes="gap" ResizeDirection="Columns" IsVisible="{Binding AssistantVisible}" />
 
         <!-- The assistant -->
-        <Border Grid.Column="5" Name="Assistant" Classes="panel" Margin="0,0,0,6" IsVisible="{Binding AssistantVisible}">
+        <Border Grid.Column="5" Name="Assistant" Classes="panel" Background="{DynamicResource Brush.Assistant}" Margin="0,0,0,6" IsVisible="{Binding AssistantVisible}">
           <chat:ChatView Name="AssistantChat" DataContext="{Binding Chat}" />
         </Border>
       </Grid>
 
       <!-- ── Footer: the waiting notice on the left (a click goes where it is dealt with), the editor and daemon on the right. ── -->
-      <Grid Grid.Row="2" Name="StatusBar" IsVisible="{Binding ShowStatusBar}" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" Margin="10,0,8,0">
+      <Border Grid.Row="2" Name="StatusGround" Background="{DynamicResource Brush.StatusBar}" IsVisible="{Binding ShowStatusBar}" />
+      <Grid Grid.Row="2" Name="StatusBar" TextElement.Foreground="{DynamicResource Brush.StatusBar.Text}" IsVisible="{Binding ShowStatusBar}" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" Margin="10,0,8,0">
         <!-- The notice and the status items share column 0 in their own columns: a long notice is cut short with "…" (its
              tooltip has it all), never drawn under the branch, the problems or the language status. -->
         <Grid ColumnDefinitions="*,Auto">

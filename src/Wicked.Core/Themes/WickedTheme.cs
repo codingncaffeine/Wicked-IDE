@@ -123,6 +123,33 @@ public sealed class WickedTheme
         ("Brush.Terminal.FindMatch.Current", ["terminal.findMatchBackground", "editor.findMatchBackground"]),
     ];
 
+    /// <summary>
+    /// A token for each part of the window, so a theme's title bar, side bar, tabs and status bar keep the colors their
+    /// author gave them instead of all sharing the few tokens above. Each has the VS Code keys that give it and the token
+    /// it takes after when the theme names none, which is how every built-in theme draws it.
+    /// </summary>
+    private static readonly (string Token, string[] Keys, string From)[] Parts =
+    [
+        ("Brush.TitleBar", ["titleBar.activeBackground"], "Brush.Ground"),
+        ("Brush.TitleBar.Text", ["titleBar.activeForeground"], "Brush.Text"),
+        ("Brush.Rail", ["activityBar.background"], "Brush.Ground"),
+        ("Brush.Rail.Text", ["activityBar.inactiveForeground"], "Brush.Text.Muted"),
+        ("Brush.Rail.Active.Text", ["activityBar.foreground"], "Brush.Text"),
+        ("Brush.StatusBar", ["statusBar.background"], "Brush.Ground"),
+        ("Brush.StatusBar.Text", ["statusBar.foreground"], "Brush.Text.Secondary"),
+        ("Brush.SideBar", ["sideBar.background"], "Brush.Surface"),
+        ("Brush.SideBar.Text", ["sideBar.foreground"], "Brush.Text"),
+        ("Brush.Panel", ["panel.background"], "Brush.Surface"),
+        ("Brush.Assistant", ["sideBar.background"], "Brush.Surface"),
+        ("Brush.Tabs", ["editorGroupHeader.tabsBackground", "tab.inactiveBackground"], "Brush.Surface"),
+        ("Brush.Tab.Text", ["tab.inactiveForeground"], "Brush.Text.Muted"),
+        ("Brush.Tab.Active", ["tab.activeBackground"], "Brush.Editor"),
+        ("Brush.Tab.Active.Text", ["tab.activeForeground"], "Brush.Text"),
+    ];
+
+    /// <summary>The names of the per-part tokens, for whoever lists them (the docs, a test).</summary>
+    public static IEnumerable<string> PartTokens => Parts.Select(p => p.Token);
+
     private static readonly string[] AnsiNames = ["Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White", "BrightBlack", "BrightRed", "BrightGreen", "BrightYellow", "BrightBlue", "BrightMagenta", "BrightCyan", "BrightWhite"];
 
     /// <summary>
@@ -163,6 +190,16 @@ public sealed class WickedTheme
         if (!Has("Brush.Accent.Hover") && Has("Brush.Accent")) result["Brush.Accent.Hover"] = Mix(result["Brush.Accent"], 0xFFFFFFFF, 0.15);
         if (!Has("Brush.Accent.Subtle") && Has("Brush.Accent")) result["Brush.Accent.Subtle"] = (result["Brush.Accent"] & 0x00FFFFFF) | 0x26000000;
         if (!Has("Brush.Text.OnAccent") && Has("Brush.Accent")) result["Brush.Text.OnAccent"] = Luminance(result["Brush.Accent"]) > 0.45 ? 0xFF0D0E11 : 0xFFFFFFFF;
+
+        // The parts of the window, last: each from its own key, else from the token it takes after as this theme has it
+        // (never from the fallback theme's part, which would put another theme's title bar on this one).
+        foreach (var (token, keys, from) in Parts)
+        {
+            if (Colors.TryGetValue("wicked." + token, out var own)) result[token] = own;
+            else if (keys.Where(Colors.ContainsKey).Select(k => (uint?)Colors[k]).FirstOrDefault() is { } named) result[token] = Opaque(named, result.GetValueOrDefault("Brush.Surface", 0xFF000000));
+            else if (result.TryGetValue(from, out var derived)) result[token] = derived;
+        }
+
         return result;
 
         bool Has(string token) => Colors.ContainsKey("wicked." + token) || (Map.FirstOrDefault(m => m.Token == token).Keys?.Any(Colors.ContainsKey) ?? false);

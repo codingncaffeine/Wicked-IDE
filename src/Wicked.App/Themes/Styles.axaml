@@ -70,7 +70,7 @@
   <Style Selector="Button.rail">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Rail.Text}" />
     <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
     <Setter Property="Width" Value="38" />
     <Setter Property="Height" Value="38" />
@@ -83,7 +83,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
   </Style>
   <Style Selector="Button.rail.active">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Rail.Active.Text}" />
   </Style>
   <Style Selector="Button.rail.active /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
@@ -158,7 +158,7 @@
 
   <!-- Tabs: the strip sits on the panel color; the active tab takes the editor's color so it joins the text below. -->
   <Style Selector="Border.tabstrip">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Tabs}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Height" Value="36" />
@@ -170,15 +170,15 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="0,0,1,0" />
     <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Text.Muted}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Tab.Text}" />
   </Style>
   <Style Selector="Border.tab:pointerover">
     <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
   </Style>
   <Style Selector="Border.tab.active">
-    <Setter Property="Background" Value="{DynamicResource Brush.Editor}" />
-    <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Text}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Tab.Active}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Tab.Active.Text}" />
   </Style>
   <Style Selector="Border.tab TextBlock.preview">
     <Setter Property="FontStyle" Value="Italic" />

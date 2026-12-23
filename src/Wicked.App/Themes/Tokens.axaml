@@ -61,6 +61,24 @@
   <SolidColorBrush x:Key="Brush.Terminal.Ansi14" Color="#8FBCBB" />
   <SolidColorBrush x:Key="Brush.Terminal.Ansi15" Color="#ECEFF4" />
 
+  <!-- The parts of the window: each has a token of its own, so an imported theme colors each part as its author did.
+       A theme that names none gets the token each takes after (WickedTheme.Parts). -->
+  <SolidColorBrush x:Key="Brush.TitleBar" Color="#242933" />
+  <SolidColorBrush x:Key="Brush.TitleBar.Text" Color="#ECEFF4" />
+  <SolidColorBrush x:Key="Brush.Rail" Color="#242933" />
+  <SolidColorBrush x:Key="Brush.Rail.Text" Color="#8E99B0" />
+  <SolidColorBrush x:Key="Brush.Rail.Active.Text" Color="#ECEFF4" />
+  <SolidColorBrush x:Key="Brush.StatusBar" Color="#242933" />
+  <SolidColorBrush x:Key="Brush.StatusBar.Text" Color="#C5CCDA" />
+  <SolidColorBrush x:Key="Brush.SideBar" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.SideBar.Text" Color="#ECEFF4" />
+  <SolidColorBrush x:Key="Brush.Panel" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.Assistant" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.Tabs" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.Tab.Text" Color="#8E99B0" />
+  <SolidColorBrush x:Key="Brush.Tab.Active" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.Tab.Active.Text" Color="#ECEFF4" />
+
   <!-- Caption -->
   <SolidColorBrush x:Key="Brush.Caption.Close" Color="#BF616A" />
 
