@@ -234,7 +234,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
     private string _currentTitle = NewTitle;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanSend), nameof(ModelLabel), nameof(AcceptsImages), nameof(HasSelectedModel), nameof(ComposerHint))]
+    [NotifyPropertyChangedFor(nameof(CanSend), nameof(ModelLabel), nameof(AcceptsImages), nameof(CanThink), nameof(HasSelectedModel), nameof(ComposerHint))]
     private ModelChoice? _selectedModel;
 
     [ObservableProperty]
@@ -269,6 +269,13 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
 
     public bool AcceptsImages => SelectedModel?.AcceptsImages == true;
 
+    /// <summary>Let a model that can think do so before it answers: better on hard questions, slower on all of them.</summary>
+    [ObservableProperty]
+    private bool _think = true;
+
+    /// <summary>The Think chip shows for a model that can think, unless its run settings have switched that off.</summary>
+    public bool CanThink => SelectedModel is { Reasons: true, Outside: null } m && _services.Runtime.GetSettings(m.Id).Reasoning != false;
+
     public bool CanSend => !IsStreaming && SelectedModel is not null && (Draft.Trim().Length > 0 || Attachments.Count > 0);
 
     public bool IsEmpty => Messages.Count == 0;
@@ -276,7 +283,17 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
     public string ModelLabel => SelectedModel is null ? "Choose a model" : SelectedModel.Name;
 
     public string ComposerHint => SelectedModel is not null ? "Ask anything · Enter sends · / lists commands"
+        : Installing is not null ? "Your model is being installed"
         : _completionOnly is not null ? "Install a chat model to start chatting" : "Install a model to start chatting";
+
+    /// <summary>A model on its way while there is none to talk to: the empty chat shows how far it is.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsInstalling), nameof(ShowsNoModel), nameof(ComposerHint))]
+    private Wicked.App.ViewModels.InstallItem? _installing;
+
+    public bool ShowsInstalling => !HasModels && Installing is not null;
+
+    public bool ShowsNoModel => !HasModels && Installing is null;
 
     public string NoModelTitle => _completionOnly is null ? "No model yet" : "No chat model yet";
 
@@ -356,6 +373,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         // The chat keeps the model it has; a missing one gives way to a loaded model, else the first.
         var wanted = Models.Concat(OutsideAgents).FirstOrDefault(m => m.Id == _modelId) ?? Models.FirstOrDefault(m => m.IsLoaded) ?? Models.FirstOrDefault();
         foreach (var m in Models.Concat(OutsideAgents)) m.IsSelected = ReferenceEquals(m, wanted);
+        OnPropertyChanged(nameof(CanThink)); // the run settings may have changed
         if (!ReferenceEquals(wanted, SelectedModel)) SelectedModel = wanted;
         else
         {
@@ -365,6 +383,8 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
 
         if (wanted is not null && _modelId is null) _modelId = wanted.Id;
         OnPropertyChanged(nameof(HasModels));
+        OnPropertyChanged(nameof(ShowsInstalling));
+        OnPropertyChanged(nameof(ShowsNoModel));
         OnPropertyChanged(nameof(NoModelTitle));
         OnPropertyChanged(nameof(NoModelText));
         OnPropertyChanged(nameof(ComposerHint));
@@ -523,7 +543,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
             messages.Add(new ChatMessage(m.Role, m.SentText ?? m.Text, model.AcceptsImages && m.Images.Count > 0 ? m.Images : null));
         }
 
-        return new ChatRequest(model.Id, messages);
+        return new ChatRequest(model.Id, messages, Think: CanThink && !Think ? false : null);
     }
 
     private sealed record TurnResult(string Content, string Reasoning, ChatUsage? Usage, string Reason, string? Error, RenderFrame Frame, TimeSpan Took);

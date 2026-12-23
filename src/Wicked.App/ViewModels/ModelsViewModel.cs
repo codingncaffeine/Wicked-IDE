@@ -169,7 +169,7 @@ public sealed partial class InstalledRow(string id, ModelsViewModel owner) : Obs
             RunState.Loaded => "Running",
             RunState.Sleeping => "Running, idle",
             RunState.Loading => Run.LoadProgress is { } p ? $"Loading {p.ToString("0%", CultureInfo.InvariantCulture)}" : "Loading…",
-            _ => "Not running: starts when you use it",
+            _ => "Starts when you use it",
         };
 
     /// <summary>The id the runtime knows this model by: its variant (<c>repo:Q4_K_M</c>) once matched, else the stored id.</summary>
@@ -194,7 +194,9 @@ public sealed partial class InstalledRow(string id, ModelsViewModel owner) : Obs
 
     public void Set(StoredModel model, ModelUpdate? update)
     {
-        Name = model.Id.Contains('/') ? model.Id[(model.Id.IndexOf('/') + 1)..] : model.Id; // not a path: a model id
+        // The catalog's name, which is what the user picked it by; a model from elsewhere goes by its repo's.
+        Name = owner.Services.State.Catalog?.Catalog.Models.FirstOrDefault(m => string.Equals(m.Repo, model.Id, StringComparison.OrdinalIgnoreCase))?.Name
+            ?? (model.Id.Contains('/') ? model.Id[(model.Id.IndexOf('/') + 1)..] : model.Id); // not a path: a model id
         Directory = model.Directory;
         OnPropertyChanged(nameof(Name));
         var quants = string.Join(", ", model.Variants.Select(v => v.Quant));
@@ -619,9 +621,14 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
         $"Read the {needed.LicenseId} license",
         needed.Url);
 
+    /// <summary>The install the user is waiting on, for the chat to show while there is no model to talk to; null when none runs.</summary>
+    [ObservableProperty]
+    private InstallItem? _currentInstall;
+
     private async Task RunInstallAsync(InstallJob job, bool accepted)
     {
         var item = Item(job.Id);
+        CurrentInstall = item;
         Alert = null;
         _running.Add(job.Id);
         item.Busy = true;
@@ -670,6 +677,7 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
         {
             _running.Remove(job.Id);
             Apply(Services.State);
+            CurrentInstall = _running.Count > 0 ? Item(_running.First()) : null;
         }
     }
 

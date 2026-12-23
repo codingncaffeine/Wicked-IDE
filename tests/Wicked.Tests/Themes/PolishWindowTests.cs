@@ -157,7 +157,12 @@ public sealed class PolishWindowTests
         File.WriteAllText(Path.Combine(root, "a-file-with-a-long-name.cs"), "class A { }\n");
         await Ui.Run(() =>
         {
-            var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, root);
+            // A model that thinks and sees, so that Think and the picture button show as well.
+            var world = new Wicked.Tests.Chat.ChatWorld();
+            world.Runtime.Set(Wicked.Tests.Chat.FakeRuntime.Model("m/all", "Everything", images: true, reasons: true));
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && WorkbenchWindowTests.Rows(window).Any(), 10), "the folder did not open");
             try
             {
                 WorkbenchWindowTests.OpenByClicks(window, shell, "a-file-with-a-long-name.cs");
@@ -170,6 +175,11 @@ public sealed class PolishWindowTests
                 Assert.True(plan.IsEffectivelyVisible, "the Plan chip did not show beside Agent");
                 var pair = (StackPanel)agent.GetVisualParent()!;
                 Assert.True(plan.Bounds.Width >= plan.DesiredSize.Width - 0.5 && plan.Bounds.Right <= pair.Bounds.Width + 0.5, "the Plan chip is squeezed");
+                var think = window.GetVisualDescendants().OfType<ToggleButton>().First(b => b.Name == "ThinkToggle");
+                Assert.True(think.IsEffectivelyVisible, "the Think chip did not show beside Agent");
+                shell.Chat.HasContext = true;
+                Ui.Pump(0.2);
+                Wicked.Tests.Models.ModelsUi.Shot(window, "composer-row");
                 var row = (Grid)pair.GetVisualParent()!;
                 foreach (var chip in row.Children.Where(c => c.IsVisible && c.Name != "PromptChip"))
                 {

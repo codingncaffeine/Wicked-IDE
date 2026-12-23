@@ -110,6 +110,8 @@ public sealed partial class ChatViewModel
         OnPropertyChanged(nameof(CanPlan));
         WelcomeChanged();
         OnPropertyChanged(nameof(HasModels));
+        OnPropertyChanged(nameof(ShowsInstalling));
+        OnPropertyChanged(nameof(ShowsNoModel));
     }
 
     /// <summary>The user picked an agent: it starts now, so what it lets them choose is there before the first question.</summary>

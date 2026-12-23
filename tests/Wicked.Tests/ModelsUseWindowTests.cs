@@ -169,7 +169,7 @@ public sealed class ModelsUseWindowTests
             // The Models panel: under "Code completion only", with what that means; the chat models' list does not have it.
             Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<StackPanel>().Any(s => s.Name == "CompletionSection" && s.IsEffectivelyVisible), 5), "no code completion section");
             var completion = Control<ItemsControl>(window, "CompletionList");
-            Assert.Contains("Tiny-Complete-GGUF", completion.GetVisualDescendantsText(), StringComparison.Ordinal);
+            Assert.Contains("Tiny Complete", completion.GetVisualDescendantsText(), StringComparison.Ordinal);
             var chat = window.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "InstalledList");
             Assert.DoesNotContain(chat.GetVisualDescendants().OfType<Grid>(), g => g.Classes.Contains("installed"));
             Assert.Contains("cannot chat", Control<StackPanel>(window, "CompletionSection").GetVisualDescendantsText(), StringComparison.Ordinal);

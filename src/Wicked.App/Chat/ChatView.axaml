@@ -213,6 +213,13 @@
                 <TextBlock Text="Plan" FontSize="{DynamicResource Font.Size.Small}" />
               </StackPanel>
             </ToggleButton>
+            <ToggleButton Name="ThinkToggle" Classes="chipbutton" IsChecked="{Binding Think}" IsVisible="{Binding CanThink}"
+                          ToolTip.Tip="Think: the model works the question out before it answers. Turn it off for quicker answers to simple questions." AutomationProperties.Name="Think before answering">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <shell:Icon Data="{StaticResource Icon.Brain}" Size="12" />
+                <TextBlock Text="Think" FontSize="{DynamicResource Font.Size.Small}" />
+              </StackPanel>
+            </ToggleButton>
           </StackPanel>
           <!-- Pictures: only for a model that can see. -->
           <Button Grid.Column="3" Name="AttachButton" Classes="quiet" Click="OnAttach" IsVisible="{Binding AcceptsImages}"
@@ -223,7 +230,7 @@
           <!-- How much of the model's context the conversation fills. -->
           <StackPanel Grid.Column="4" Name="ContextMeter" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" IsVisible="{Binding HasContext}"
                       ToolTip.Tip="{Binding ContextText}">
-            <ProgressBar Width="38" MinWidth="0" Height="4" MinHeight="4" Minimum="0" Maximum="1" Value="{Binding ContextFraction}" Classes.high="{Binding ContextHigh}" />
+            <ProgressBar Width="24" MinWidth="0" Height="4" MinHeight="4" Minimum="0" Maximum="1" Value="{Binding ContextFraction}" Classes.high="{Binding ContextHigh}" />
           </StackPanel>
 
           <Button Grid.Column="5" Name="SendButton" Classes="primary send" Command="{Binding SendCommand}" IsEnabled="{Binding CanSend}"
@@ -241,7 +248,7 @@
     <Panel>
       <!-- No model installed: the way to one. -->
       <StackPanel Name="NoModelState" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Margin="28,0"
-                  IsVisible="{Binding !HasModels}">
+                  IsVisible="{Binding ShowsNoModel}">
         <shell:Icon Data="{StaticResource Icon.Bot}" Size="30" StrokeWidth="1.4" Foreground="{DynamicResource Brush.Text.Muted}" />
         <TextBlock Name="NoModelTitle" Text="{Binding NoModelTitle}" HorizontalAlignment="Center" FontWeight="SemiBold" />
         <TextBlock Classes="muted" TextAlignment="Center" TextWrapping="Wrap"
@@ -252,6 +259,14 @@
             <TextBlock Text="Choose a model" />
           </StackPanel>
         </Button>
+      </StackPanel>
+
+      <!-- The first model on its way: how far it is, here too, where the user is waiting to talk to it. -->
+      <StackPanel Name="InstallingState" VerticalAlignment="Center" Spacing="10" Margin="36,0" IsVisible="{Binding ShowsInstalling}">
+        <shell:Icon Data="{StaticResource Icon.Bot}" Size="30" StrokeWidth="1.4" Foreground="{DynamicResource Brush.Accent}" HorizontalAlignment="Center" />
+        <TextBlock Name="InstallingTitle" Text="{Binding Installing.Name, StringFormat='Installing {0}', FallbackValue=''}" HorizontalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
+        <ProgressBar Height="5" MinHeight="5" Minimum="0" Maximum="1" Value="{Binding Installing.Progress, FallbackValue=0}" />
+        <TextBlock Name="InstallingStatus" Classes="muted" Text="{Binding Installing.Status, FallbackValue=''}" TextAlignment="Center" TextWrapping="Wrap" />
       </StackPanel>
 
       <!-- A model, nothing said yet. -->

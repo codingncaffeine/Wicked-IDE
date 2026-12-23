@@ -313,7 +313,7 @@ public static class Recommender
     private static Pick BuildBig(CatalogModel model, QuantTier tier, FitResult fit)
     {
         var context = Math.Min(model.ContextLength, 16384);
-        var reason = $"Smarter but slower: runs with CPU offload ({fit.GpuLayers} of {model.Shape.Layers} layers on the GPU, about {Gb(fit.RequiredBytes)} GB in total)";
+        var reason = $"Smarter but slower: it is too big for the graphics card alone, so part of it runs on the processor (about {Gb(fit.RequiredBytes)} GB in total)";
         return new Pick(PickKind.Big, model, tier, fit, context, reason, []);
     }
 

@@ -75,12 +75,12 @@ public sealed class EngineInstaller(DownloadManager downloads, string enginesDir
             var temp = Path.Combine(enginesDirectory, ".tmp-" + Guid.NewGuid().ToString("N")[..8]);
             try
             {
-                progress?.Report(new EngineInstallProgress(EnginePhase.Extracting, 0, "Unpacking " + main.Name));
+                progress?.Report(new EngineInstallProgress(EnginePhase.Extracting, 0, "Setting up the engine that runs models"));
                 await ArchiveExtractor.ExtractAsync(archives[0], Path.Combine(temp, "main"), ct).ConfigureAwait(false);
                 var root = ArchiveExtractor.FlattenRoot(Path.Combine(temp, "main"));
                 if (cudart is not null)
                 {
-                    progress?.Report(new EngineInstallProgress(EnginePhase.Extracting, 0.5, "Unpacking " + cudart.Name));
+                    progress?.Report(new EngineInstallProgress(EnginePhase.Extracting, 0.5, "Setting up the engine that runs models"));
                     await ArchiveExtractor.ExtractAsync(archives[1], Path.Combine(temp, "cudart"), ct).ConfigureAwait(false);
                     ArchiveExtractor.MergeInto(ArchiveExtractor.FlattenRoot(Path.Combine(temp, "cudart")), root);
                 }
@@ -89,7 +89,7 @@ public sealed class EngineInstaller(DownloadManager downloads, string enginesDir
                              ?? throw new EngineInstallException($"{main.Name} does not contain {choice.Platform.ServerFileName}");
                 MakeExecutable(server);
 
-                progress?.Report(new EngineInstallProgress(EnginePhase.Verifying, 0, "Starting llama-server --version"));
+                progress?.Report(new EngineInstallProgress(EnginePhase.Verifying, 0, "Checking that the engine works"));
                 var version = await EngineCli.RunAsync(server, ["--version"], ProbeTimeout, ct).ConfigureAwait(false);
                 if (version.TimedOut || EngineCli.ParseVersion(version.Combined) is null)
                 {
@@ -169,7 +169,7 @@ public sealed class EngineInstaller(DownloadManager downloads, string enginesDir
         {
             if (!ids.Contains(s.Id)) return;
             var done = ids.Sum(i => downloads.Get(i)?.BytesDone ?? 0);
-            progress?.Report(new EngineInstallProgress(EnginePhase.Downloading, total == 0 ? 0 : (double)done / total, $"Downloading {s.Request.Title}"));
+            progress?.Report(new EngineInstallProgress(EnginePhase.Downloading, total == 0 ? 0 : (double)done / total, "Downloading the engine that runs models"));
         }
 
         downloads.Changed += OnChanged;

@@ -98,7 +98,8 @@ public sealed class ChatEngineTests
                 new ChatMessage(ChatRole.Assistant, "A thing.", Reasoning: "never sent back"),
                 new ChatMessage(ChatRole.User, "Thanks"),
             ],
-            new ChatSampling(Temperature: 0.2, TopP: 0.9, MaxTokens: 64));
+            new ChatSampling(Temperature: 0.2, TopP: 0.9, MaxTokens: 64),
+            Think: false);
 
         await CollectAsync(rig.Services.Chat.StreamAsync(request, Ct));
 
@@ -111,6 +112,7 @@ public sealed class ChatEngineTests
         Assert.Equal(0.2, body.GetProperty("temperature").GetDouble());
         Assert.Equal(0.9, body.GetProperty("top_p").GetDouble());
         Assert.Equal(64, body.GetProperty("max_tokens").GetInt32());
+        Assert.False(body.GetProperty("chat_template_kwargs").GetProperty("enable_thinking").GetBoolean());
         var messages = body.GetProperty("messages");
         Assert.Equal(["system", "user", "assistant", "user"], messages.EnumerateArray().Select(m => m.GetProperty("role").GetString()));
         Assert.Equal("Be brief.", messages[0].GetProperty("content").GetString());

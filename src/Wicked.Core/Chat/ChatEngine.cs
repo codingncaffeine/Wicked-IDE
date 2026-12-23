@@ -299,6 +299,8 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
             body["parallel_tool_calls"] = true;
         }
 
+        if (request.Think is { } think) body["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = think };
+
         if (request.Sampling is { } s)
         {
             if (s.Temperature is { } t) body["temperature"] = t;

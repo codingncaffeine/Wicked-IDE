@@ -37,7 +37,8 @@ public sealed record ChatMessage(ChatRole Role, string Content, IReadOnlyList<Ch
 public sealed record ChatSampling(double? Temperature = null, double? TopP = null, int? MaxTokens = null);
 
 /// <summary>A chat completion for the model with id <c>Model</c> (the id <see cref="IModelRuntime"/> lists).</summary>
-public sealed record ChatRequest(string Model, IReadOnlyList<ChatMessage> Messages, ChatSampling? Sampling = null, IReadOnlyList<ChatTool>? Tools = null);
+// Think: false asks a model that thinks before it answers to answer right away; null leaves it to the model.
+public sealed record ChatRequest(string Model, IReadOnlyList<ChatMessage> Messages, ChatSampling? Sampling = null, IReadOnlyList<ChatTool>? Tools = null, bool? Think = null);
 
 /// <summary>What a streamed reply yields, in order: deltas as they arrive, at most one <see cref="ChatUsage"/>, then exactly one <see cref="ChatFinished"/>.</summary>
 public abstract record ChatChunk;

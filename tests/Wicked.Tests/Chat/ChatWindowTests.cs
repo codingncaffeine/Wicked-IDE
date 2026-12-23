@@ -185,6 +185,79 @@ public sealed class ChatWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
+    public async Task ThinkIsOfferedForAModelThatCanAndTurnedOffItAsksForAnAnswerRightAway()
+    {
+        using var profile = new TempProfile();
+        var world = new ChatWorld();
+        world.Runtime.Set(FakeRuntime.Model("m/plain", "Plain"));
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var started = shell.StartAsync();
+            Assert.True(Ui.PumpUntil(() => started.IsCompleted, 10));
+            Assert.True(Ui.PumpUntil(() => shell.Chat.SelectedModel is not null, 5));
+            Assert.True(ChatUi.Absent<Avalonia.Controls.Primitives.ToggleButton>(window, "ThinkToggle"));
+
+            world.Runtime.Set(FakeRuntime.Model("m/plain", "Thinker", reasons: true));
+            Assert.True(Ui.PumpUntil(() => shell.Chat.CanThink, 5));
+            Ui.Pump(0.1);
+            ChatUi.Send(window, "first");
+            Assert.True(Ui.PumpUntil(() => shell.Chat.Messages.Count == 2 && !shell.Chat.IsStreaming, 5));
+            Input.Click(window, ChatUi.Control<Avalonia.Controls.Primitives.ToggleButton>(window, "ThinkToggle"));
+            Assert.False(shell.Chat.Think);
+            ModelsUi.Shot(window, "chat-think");
+            ChatUi.Send(window, "second");
+            Assert.True(Ui.PumpUntil(() => shell.Chat.Messages.Count == 4 && !shell.Chat.IsStreaming, 5));
+            Assert.Equal([null, false], world.Engine.Requests.Select(r => r.Think));
+            var saved = shell.SaveSessionAsync();
+            Assert.True(Ui.PumpUntil(() => saved.IsCompleted, 10));
+            window.Close();
+            return 0;
+        });
+
+        // The choice is remembered.
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            _ = shell.StartAsync();
+            Assert.True(Ui.PumpUntil(() => !shell.Chat.Think, 5), "Think came back on");
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task WhileTheFirstModelIsInstalledTheChatShowsHowFarItIs()
+    {
+        using var profile = new TempProfile();
+        var world = new ChatWorld();
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            Assert.Equal("No model yet", ChatUi.Control<TextBlock>(window, "NoModelTitle").Text);
+            var item = shell.Models.Item("test/first");
+            item.Name = "First 9B";
+            item.Status = "Downloading First 9B, 40 MB/s";
+            item.Progress = 0.4;
+            shell.Chat.Installing = item;
+            Assert.Equal("Installing First 9B", ChatUi.Control<TextBlock>(window, "InstallingTitle").Text);
+            Assert.Equal("Downloading First 9B, 40 MB/s", ChatUi.Control<TextBlock>(window, "InstallingStatus").Text);
+            Assert.True(ChatUi.Absent<TextBlock>(window, "NoModelTitle"));
+            ModelsUi.Shot(window, "chat-installing");
+            // The model is there: the chat is ready for a question, whatever else is still being installed.
+            world.Runtime.Set(FakeRuntime.Model("test/first", "First 9B", RunState.Unloaded));
+            Assert.True(Ui.PumpUntil(() => shell.Chat.SelectedModel is not null, 5));
+            Ui.Pump(0.1);
+            Assert.True(ChatUi.Absent<StackPanel>(window, "InstallingState"));
+            Assert.Equal("Ask anything", window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible && t.Text == "Ask anything").Text);
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
     public async Task AnEmptyChatOffersSomethingToAskAndAClickWritesItWithoutSending()
     {
         using var profile = new TempProfile();

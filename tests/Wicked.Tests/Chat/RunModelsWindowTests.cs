@@ -37,7 +37,7 @@ public sealed class RunModelsWindowTests
                 Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(Coder).Busy, 30), "the install did not finish");
 
                 Assert.True(Ui.PumpUntil(() => ModelsUi.Named(window, "Load") is not null, 15), "the runtime's listing never reached the row");
-                Assert.Equal("Not running: starts when you use it", TextIn(window, "RunStateText"));
+                Assert.Equal("Starts when you use it", TextIn(window, "RunStateText"));
                 Input.Click(window, ModelsUi.Named(window, "Load")!);
                 Assert.True(Ui.PumpUntil(() => ModelsUi.Named(window, "Unload") is not null, 30), $"the model did not load: {TextIn(window, "RunStateText")}");
                 Assert.Equal("Running", TextIn(window, "RunStateText"));
@@ -89,7 +89,7 @@ public sealed class RunModelsWindowTests
             // The runtime lists it: the row says it is not loaded and offers Load.
             chat.Runtime.Set(FakeRuntime.Model(Coder, "Tiny Coder", RunState.Unloaded));
             Assert.True(Ui.PumpUntil(() => ModelsUi.Named(window, "Load") is not null, 5), "no Load button");
-            Assert.Equal("Not running: starts when you use it", TextIn(window, "RunStateText"));
+            Assert.Equal("Starts when you use it", TextIn(window, "RunStateText"));
             Assert.Equal("No model running", TextIn(window, "ModelStatusText"));
             Assert.Null(ModelsUi.Named(window, "Unload"));
             ModelsUi.Shot(window, "models-run-unloaded");
@@ -113,7 +113,7 @@ public sealed class RunModelsWindowTests
             Input.Click(window, ModelsUi.Named(window, "Unload")!);
             Assert.True(Ui.PumpUntil(() => ModelsUi.Named(window, "Load") is not null, 5));
             Assert.Equal([Coder], chat.Runtime.Unloads);
-            Assert.Equal("Not running: starts when you use it", TextIn(window, "RunStateText"));
+            Assert.Equal("Starts when you use it", TextIn(window, "RunStateText"));
 
             // A load that fails shows why, and the footer says so; Load is offered again.
             chat.Runtime.FailLoadsWith = "not enough memory for the context";
@@ -190,7 +190,7 @@ public sealed class RunModelsWindowTests
             Input.Click(window, ModelsUi.Named(window, "Run settings")!);
             var layer = window.FindControl<Border>("RunSettingsLayer")!;
             Assert.True(Ui.PumpUntil(() => layer.IsVisible, 5), "the sheet did not open");
-            Assert.Equal("Run settings: Tiny-Coder-GGUF", TextIn(window, "RunSettingsTitle"));
+            Assert.Equal("Run settings: Tiny Coder", TextIn(window, "RunSettingsTitle"));
             var sheet = shell.Models.RunSettings!;
             Assert.All(new[] { sheet.Context, sheet.GpuLayers, sheet.KvCache, sheet.FlashAttention, sheet.DraftModel, sheet.Reasoning }, c => Assert.Equal("Automatic", c.Label));
             Assert.Null(sheet.Temperature);

@@ -91,10 +91,19 @@ public sealed class ModelsInstalledWindowTests
             shell.Models.OpenPath = opened.Add;
             OpenModels(window, shell);
 
+            // The chat, with no model to talk to yet, follows the install that will give it one.
+            var followed = new List<string?>();
+            shell.Chat.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(shell.Chat.Installing)) followed.Add(shell.Chat.Installing?.Name);
+            };
+            Assert.True(shell.Chat.ShowsNoModel);
             Input.Click(window, ModelsUi.Labeled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(ModelWorld.Coder).Busy, 30), "the install did not finish");
+            Assert.True(Ui.PumpUntil(() => followed.Count == 2, 5));
+            Assert.Equal(["Tiny Coder", null], followed);
             var row = shell.Models.Installed.Single();
-            Assert.Equal("Tiny-Coder-GGUF", row.Name);
+            Assert.Equal("Tiny Coder", row.Name);
             Assert.Contains("Q8_0", row.Details, StringComparison.Ordinal);
             Assert.Contains("on disk", row.Details, StringComparison.Ordinal);
             Assert.DoesNotContain("tok/s", row.Details, StringComparison.Ordinal);
@@ -135,7 +144,7 @@ public sealed class ModelsInstalledWindowTests
             flyout.Items.OfType<MenuItem>().Last().RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             var prompt = window.FindControl<Border>("PromptLayer")!;
             Assert.True(Ui.PumpUntil(() => prompt.IsVisible, 5));
-            Assert.Equal("Delete Tiny-Coder-GGUF?", Control<TextBlock>(window, "PromptTitle").Text);
+            Assert.Equal("Delete Tiny Coder?", Control<TextBlock>(window, "PromptTitle").Text);
             ModelsUi.Shot(window, "models-delete-prompt");
             Input.Click(window, Control<Button>(window, "PromptCancel"));
             Ui.Pump(0.3);

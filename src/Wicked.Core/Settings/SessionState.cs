@@ -37,6 +37,9 @@ public sealed record SessionState
     /// <summary>The model the user last picked for the chat; a fresh chat starts with it.</summary>
     public string? ChatModel { get; init; }
 
+    /// <summary>Think is off in the chat: models that can think answer right away.</summary>
+    public bool ChatAnswersRightAway { get; init; }
+
     /// <summary>The folder the last new project was made in (New Project offers it again).</summary>
     public string? ProjectLocation { get; init; }
 

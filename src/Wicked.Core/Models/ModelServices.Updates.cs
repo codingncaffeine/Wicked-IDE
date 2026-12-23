@@ -258,7 +258,8 @@ public sealed partial class ModelServices
         var better = new List<Pick>();
         foreach (var pick in picks)
         {
-            if (pick.Kind == PickKind.Completion || State.IsInstalled(pick.Model, pick.Tier)) continue;
+            // A Big pick is slower by design: a choice to make, not a better model for the same job.
+            if (pick.Kind is PickKind.Completion or PickKind.Big || State.IsInstalled(pick.Model, pick.Tier)) continue;
             if (owned.Any(o => pick.Model.Supersedes.Contains(o.Id, StringComparer.Ordinal))) continue; // reported as "superseded" already
             var role = pick.Kind switch { PickKind.Coding => Role.Coding, PickKind.Fast => Role.Fast, _ => Role.Everyday };
             var best = owned.Select(o => o.Scores.For(role)).Where(s => s.HasValue).Select(s => s!.Value).DefaultIfEmpty(-1).Max();
