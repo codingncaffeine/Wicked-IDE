@@ -39,4 +39,13 @@ public sealed class ModelsPanelTests
             return 0;
         });
     }
+
+    [Fact]
+    public void AMissingOpenSslIsNamedAsThePackageToInstallNotAsAnAlgorithm()
+    {
+        var missing = new InvalidOperationException("outer", new PlatformNotSupportedException("OpenSSL is required for algorithm 'ECDsaOpenSsl' but could not be found or loaded."));
+
+        Assert.StartsWith("OpenSSL is not installed on this system (libssl3 on Debian and Ubuntu", Wicked.App.ViewModels.ModelsViewModel.Unavailable(missing), StringComparison.Ordinal);
+        Assert.Equal("The disk is full", Wicked.App.ViewModels.ModelsViewModel.Unavailable(new IOException("The disk is full")));
+    }
 }

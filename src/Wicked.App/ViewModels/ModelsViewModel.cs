@@ -434,9 +434,19 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
         catch (Exception ex)
         {
             Log.Error("The model services could not start", ex);
-            Dispatcher.UIThread.Post(() => _notices.Post(new Notice("models", $"Models are unavailable: {ex.Message}", NoticeKind.Error, ShellRoutes.Models)));
+            Dispatcher.UIThread.Post(() => _notices.Post(new Notice("models", $"Models are unavailable: {Unavailable(ex)}", NoticeKind.Error, ShellRoutes.Models)));
         }
     });
+
+    /// <summary>
+    /// Why the model half could not start, in the user's terms. A system with no OpenSSL library (a pared-down install
+    /// running the AppImage or the tarball) fails on the catalog's signature check with words about an algorithm; what
+    /// the user can act on is the missing package.
+    /// </summary>
+    internal static string Unavailable(Exception ex) =>
+        ex.GetBaseException() is PlatformNotSupportedException missing && missing.Message.Contains("OpenSSL", StringComparison.OrdinalIgnoreCase)
+            ? "OpenSSL is not installed on this system (libssl3 on Debian and Ubuntu, openssl-libs on Fedora, openssl on Arch). Install it and start Wicked again."
+            : ex.Message;
 
     /// <summary>Puts the Settings page's model choices in force (token, speed cap, install folder, backend).</summary>
     public void Configure(WickedSettings s) => Services.Configure(ModelOptionsFile.From(s));
