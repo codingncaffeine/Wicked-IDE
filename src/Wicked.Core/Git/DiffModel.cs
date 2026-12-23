@@ -191,8 +191,10 @@ public sealed class SideBySideDiff
     }
 
     /// <summary>
-    /// Pairs the lines of a block that look alike (so a line edited in place sits across from its old self) and lays the
-    /// rest out removed-first. Pairing keeps the order of both sides.
+    /// Pairs the lines of a block that look alike (so a line edited in place sits across from its old self). The lines
+    /// between two such pairs sit across from each other in order, as side-by-side comparisons everywhere show a line
+    /// that was replaced by another, and only what one side has more of gets a row with nothing opposite. Pairing keeps
+    /// the order of both sides.
     /// </summary>
     private static IEnumerable<(int? Left, int? Right)> Pair(IReadOnlyList<string> original, LineBlock block, IReadOnlyList<string> modified)
     {
@@ -227,26 +229,39 @@ public sealed class SideBySideDiff
             }
         }
 
+        // The lines since the last pair that found no look-alike, on each side.
+        var lefts = new List<int>();
+        var rights = new List<int>();
+        IEnumerable<(int? Left, int? Right)> Between()
+        {
+            for (var k = 0; k < Math.Max(lefts.Count, rights.Count); k++) yield return (k < lefts.Count ? lefts[k] : null, k < rights.Count ? rights[k] : null);
+            lefts.Clear();
+            rights.Clear();
+        }
+
         int a = 0, b = 0;
         while (a < n || b < m)
         {
             if (a < n && b < m && take[a, b])
             {
+                foreach (var row in Between()) yield return row;
                 yield return (block.OrigStart + a, block.ModStart + b);
                 a++;
                 b++;
             }
             else if (b == m || (a < n && Math.Abs(score[a + 1, b] - score[a, b]) < 1e-9))
             {
-                yield return (block.OrigStart + a, null);
+                lefts.Add(block.OrigStart + a);
                 a++;
             }
             else
             {
-                yield return (null, block.ModStart + b);
+                rights.Add(block.ModStart + b);
                 b++;
             }
         }
+
+        foreach (var row in Between()) yield return row;
     }
 
     private static Dictionary<int, int> Bigrams(string line)

@@ -93,6 +93,9 @@ public sealed partial class EditorTab : ObservableObject
 
     public Avalonia.Controls.Control? CustomView => ViewFactory is null ? null : _view ??= ViewFactory();
 
+    /// <summary>The tab's own view when it has been made (the tab was shown at least once); asking does not make it.</summary>
+    public Avalonia.Controls.Control? ViewIfMade => _view;
+
     /// <summary>The tab's editor was made (the first time the tab was shown).</summary>
     public event Action<CodeEditor>? EditorCreated;
 

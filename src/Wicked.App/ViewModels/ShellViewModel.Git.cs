@@ -27,6 +27,9 @@ public sealed partial class ShellViewModel
         };
         SourceControl.OutputRequested += () => Navigate($"output/{GitChannel}");
         SourceControl.DiffRequested += OpenDiff;
+        SourceControl.RepositoryChanged += _ => RefreshDiffs();
+        Workbench.Saved += _ => RefreshDiffs();
+        Workbench.PathChanged += _ => RefreshDiffs();
         SourceControl.RepositoryChanged += repository =>
         {
             foreach (var (tracker, _) in _trackers.Values)

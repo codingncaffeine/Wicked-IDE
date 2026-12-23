@@ -882,10 +882,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void OnActiveEditorChanged()
     {
         if (_watched is not null) _watched.SelectionsChanged -= UpdateCaret;
-        _watched = Workbench.ActiveTab?.Document;
+        // A tab that shows a view of its own (a comparison, a picture, a preview) is not a text file: the items that
+        // describe one (line and column, indentation, encoding, line breaks, language) say nothing for it.
+        var tab = Workbench.ActiveTab is { ViewFactory: null } text ? text : null;
+        _watched = tab?.Document;
         if (_watched is not null) _watched.SelectionsChanged += UpdateCaret;
         UpdateCaret();
-        var tab = Workbench.ActiveTab;
         IndentText = tab is null ? "" : tab.Editor?.Options is { } o ? (o.InsertSpaces ? $"Spaces: {o.TabSize}" : $"Tab Size: {o.TabSize}") : "Spaces: 4";
         EncodingText = tab?.Encoding.Label ?? "";
         LineBreakText = tab is null ? "" : tab.Document.LineBreak switch { "\r\n" => "CRLF", "\r" => "CR", _ => "LF" };

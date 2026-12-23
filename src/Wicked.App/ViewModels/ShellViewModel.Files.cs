@@ -126,8 +126,32 @@ public sealed partial class ShellViewModel
         var title = $"{tab.Title} (on disk) ↔ {tab.Title}";
         var document = tab.Document;
         var bench = Workbench;
-        Workbench.OpenView(title, () => new DiffEditorView(title, path, () => Wicked.App.Workbench.Workbench.SavedTextAsync(path),
-            () => Task.FromResult(document.Text.ToString()), () => bench.OpenAsync(path), Settings));
+        Workbench.OpenView(title, () =>
+        {
+            var view = new DiffEditorView(title, path, () => Wicked.App.Workbench.Workbench.SavedTextAsync(path),
+                () => Task.FromResult(document.Text.ToString()), () => bench.OpenAsync(path), Settings);
+            view.Follow(document);
+            return view;
+        });
+    }
+
+    private int _diffRefreshQueued;
+
+    /// <summary>
+    /// Something a comparison may be made from has changed (a repository's state, a file on disk, a save): every diff that
+    /// has been shown reads its sides again. Any thread; a burst of changes is one pass.
+    /// </summary>
+    private void RefreshDiffs()
+    {
+        if (Interlocked.Exchange(ref _diffRefreshQueued, 1) != 0) return;
+        _post(() =>
+        {
+            Volatile.Write(ref _diffRefreshQueued, 0);
+            foreach (var tab in Workbench.AllTabs)
+            {
+                if (tab.ViewIfMade is DiffEditorView diff) diff.RefreshSoon();
+            }
+        });
     }
 
     private async Task CloseFolderAsync()

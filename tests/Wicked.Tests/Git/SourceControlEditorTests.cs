@@ -97,6 +97,50 @@ public sealed class SourceControlEditorTests
 
     [Trait("Tier", "Window")]
     [Fact]
+    public async Task AnOpenDiffFollowsTheFileTheIndexAndTheEditor()
+    {
+        using var profile = new TempProfile();
+        var (box, _) = await GitSandbox.CreateAsync();
+        using var cleanup = box;
+        await box.CommitAsync("base", ("f.txt", "a\nb\nc\n"));
+        File.WriteAllText(box.PathOf("f.txt"), "a\nB\nc\n");
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Open(profile, box);
+            var scm = shell.SourceControl;
+            Assert.True(Ui.PumpUntil(() => scm.Rows.OfType<Wicked.App.Git.ScmFileRow>().Any(r => r.Name == "f.txt"), 15), "the change was not listed");
+            var opened = scm.OpenChangesAsync(scm.Rows.OfType<Wicked.App.Git.ScmFileRow>().First(r => r.Name == "f.txt"));
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.ActiveTab?.CustomView is Wicked.App.Git.DiffEditorView { Right: not null }, 10), "no diff editor");
+            var diffTab = shell.Workbench.ActiveTab!;
+            var diff = (Wicked.App.Git.DiffEditorView)diffTab.CustomView!;
+            string Sides() => $"{diff.Left!.Document.Text.ToString().Replace("\n", "|", StringComparison.Ordinal)} / {diff.Right!.Document.Text.ToString().Replace("\n", "|", StringComparison.Ordinal)} ({diff.ChangeCount})";
+            Assert.Equal("a|b|c| / a|B|c| (1)", Sides());
+
+            // Another program writes the file: the right side follows.
+            File.WriteAllText(box.PathOf("f.txt"), "a\nB\nc\nd\n");
+            Assert.True(Ui.PumpUntil(() => Sides() == "a|b|c|| / a|B|c|d| (2)", 10), Sides());
+
+            // Staged (the index is now what the file is): nothing differs between the two any more.
+            var staged = scm.StageAllAsync();
+            Assert.True(Ui.PumpUntil(() => staged.IsCompleted && diff.ChangeCount == 0, 10), Sides());
+            Assert.Equal("a|B|c|d| / a|B|c|d| (0)", Sides());
+
+            // The file is edited in its own tab and saved: back on the diff, it shows that edit against the index.
+            var file = shell.Workbench.OpenAsync(box.PathOf("f.txt"));
+            Assert.True(Ui.PumpUntil(() => file.IsCompleted && shell.Workbench.ActiveTab?.Path is not null, 10));
+            var tab = shell.Workbench.ActiveTab!;
+            tab.Document.Apply([new TextChange(0, 1, "A")], [Selection.Caret(1)]);
+            var saved = shell.Workbench.SaveAsync(tab);
+            Assert.True(Ui.PumpUntil(() => saved.IsCompleted, 10));
+            shell.Workbench.ActiveGroup.Activate(diffTab);
+            Assert.True(Ui.PumpUntil(() => Sides() == "a|B|c|d| / A|B|c|d| (1)", 10), Sides());
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
     public async Task ATrackerForAnOpenFileMarksTheGutterAndFollowsTheIndex()
     {
         using var profile = new TempProfile();

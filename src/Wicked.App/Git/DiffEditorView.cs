@@ -16,7 +16,9 @@ namespace Wicked.App.Git;
 /// Two texts side by side (VS Code's diff editor): the original on the left, the changed one on the right, a row for
 /// each line of either with a blank filler where the other side has none, so the two scroll as one. Removed lines are
 /// red on the left, added green on the right, the words that changed inside a changed line stronger. Both sides are
-/// read-only with their own line numbers; Open File edits the real file. The texts are read and compared on workers.
+/// read-only with their own line numbers; Open File edits the real file. The texts are read and compared on workers, and
+/// again whenever what they are read from may have changed (<see cref="RefreshSoon"/>): a file staged, committed or
+/// stashed, saved, or edited in its tab, so the comparison on screen is never an old one.
 /// </summary>
 public sealed class DiffEditorView : DockPanel
 {
@@ -29,6 +31,16 @@ public sealed class DiffEditorView : DockPanel
     private CodeEditor? _rightEditor;
     private SideBySideDiff? _diff;
     private bool _syncing;
+    private readonly Func<Task<string>> _original;
+    private readonly Func<Task<string>> _modified;
+    private readonly Wicked.Core.Settings.WickedSettings _settings;
+    private readonly Avalonia.Threading.DispatcherTimer _refresh;
+    private string? _before;
+    private string? _after;
+    private int?[] _leftNumbers = [];
+    private int?[] _rightNumbers = [];
+    private bool _loading;
+    private bool _again;
 
     public DiffEditorView(string title, string path, Func<Task<string>> original, Func<Task<string>> modified, Func<Task>? openFile, Wicked.Core.Settings.WickedSettings settings)
     {
@@ -56,7 +68,35 @@ public sealed class DiffEditorView : DockPanel
         _right[Grid.ColumnProperty] = 2;
         sides.Children.Add(_right);
         Children.Add(sides);
-        _ = LoadAsync(original, modified, settings);
+        (_original, _modified, _settings) = (original, modified, settings);
+        _refresh = new Avalonia.Threading.DispatcherTimer(Avalonia.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
+        _refresh.Tick += (_, _) =>
+        {
+            _refresh.Stop();
+            _ = LoadAsync();
+        };
+        // Shown again after another tab was in front: what happened meanwhile is caught up with.
+        AttachedToVisualTree += (_, _) =>
+        {
+            if (_before is not null) RefreshSoon();
+        };
+        DetachedFromVisualTree += (_, _) => _refresh.Stop();
+        _ = LoadAsync();
+    }
+
+    /// <summary>What the sides are read from may have changed: they are read and compared again in a moment (once, for a burst of changes).</summary>
+    public void RefreshSoon()
+    {
+        _refresh.Stop();
+        _refresh.Start();
+    }
+
+    /// <summary>One of the sides is a document open in a tab: the comparison follows its text while it is on screen.</summary>
+    public void Follow(Document document)
+    {
+        void Changed(DocumentChange change) => RefreshSoon();
+        AttachedToVisualTree += (_, _) => document.Changed += Changed;
+        DetachedFromVisualTree += (_, _) => document.Changed -= Changed;
     }
 
     /// <summary>The file compared (for its language's colors, and for a test to find the tab).</summary>
@@ -80,14 +120,41 @@ public sealed class DiffEditorView : DockPanel
     /// <summary>The two sides as texts with a line per row (fillers blank), each side's marks, its line numbers by row.</summary>
     internal sealed record Sides(string Left, string Right, DecorationSet LeftMarks, DecorationSet RightMarks, int?[] LeftNumbers, int?[] RightNumbers, int Changes);
 
-    private async Task LoadAsync(Func<Task<string>> original, Func<Task<string>> modified, Wicked.Core.Settings.WickedSettings settings)
+    /// <summary>Reads both sides and shows their comparison: the first time, and again after <see cref="RefreshSoon"/> (nothing is redrawn when neither text changed).</summary>
+    private async Task LoadAsync()
     {
-        _status.Text = "Comparing…";
+        // One at a time: a request that arrives meanwhile makes it run once more when it ends.
+        if (_loading)
+        {
+            _again = true;
+            return;
+        }
+
+        _loading = true;
+        try
+        {
+            do
+            {
+                _again = false;
+                await LoadOnceAsync();
+            }
+            while (_again);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadOnceAsync()
+    {
+        var first = _before is null;
+        if (first) _status.Text = "Comparing…";
         string before, after;
         try
         {
-            before = await Task.Run(original);
-            after = await Task.Run(modified);
+            before = await Task.Run(_original);
+            after = await Task.Run(_modified);
         }
         catch (Exception ex) when (ex is IOException or GitException or UnauthorizedAccessException)
         {
@@ -95,37 +162,63 @@ public sealed class DiffEditorView : DockPanel
             return;
         }
 
+        if (before == _before && after == _after) return;
+        (_before, _after) = (before, after);
         var (diff, sides) = await Task.Run(() =>
         {
             var d = SideBySideDiff.Build(TextLines.Split(before), TextLines.Split(after));
             return (d, Lay(d, TextLines.Split(before), TextLines.Split(after)));
         });
         _diff = diff;
-        var services = await EditorServices.Ready;
-        var language = Languages.ForFile(Path);
-        _leftEditor = Side(services, sides.Left, language, sides.LeftMarks, sides.LeftNumbers, settings, "DiffLeft");
-        _rightEditor = Side(services, sides.Right, language, sides.RightMarks, sides.RightNumbers, settings, "DiffRight");
-        _leftEditor.ViewScrolled += () => Follow(_leftEditor, _rightEditor);
-        _rightEditor.ViewScrolled += () => Follow(_rightEditor, _leftEditor);
-        _left.Content = _leftEditor;
-        _right.Content = _rightEditor;
+        (_leftNumbers, _rightNumbers) = (sides.LeftNumbers, sides.RightNumbers);
+        if (_leftEditor is null || _rightEditor is null)
+        {
+            var services = await EditorServices.Ready;
+            var language = Languages.ForFile(Path);
+            _leftEditor = Side(services, sides.Left, language, sides.LeftMarks, line => Number(_leftNumbers, line), _settings, "DiffLeft");
+            _rightEditor = Side(services, sides.Right, language, sides.RightMarks, line => Number(_rightNumbers, line), _settings, "DiffRight");
+            _leftEditor.ViewScrolled += () => Follow(_leftEditor, _rightEditor);
+            _rightEditor.ViewScrolled += () => Follow(_rightEditor, _leftEditor);
+            _left.Content = _leftEditor;
+            _right.Content = _rightEditor;
+        }
+        else
+        {
+            // The same editors with the new texts: the view stays where it was scrolled to.
+            var at = _rightEditor.ScrollY;
+            Refill(_leftEditor, sides.Left, sides.LeftMarks);
+            Refill(_rightEditor, sides.Right, sides.RightMarks);
+            _rightEditor.ScrollToY(at);
+            _leftEditor.ScrollToY(_rightEditor.ScrollY);
+        }
+
         _status.Text = sides.Changes == 0 ? "No changes" : $"{sides.Changes} change{(sides.Changes == 1 ? "" : "s")}" + (diff.TimedOut ? " (the comparison took too long and is approximate)" : "");
-        Compared?.Invoke();
         _changeRows = [.. diff.ChangeRows];
-        if (_changeRows.Length > 0) Later(() => Reveal(_changeRows[0]));
+        _current = -1;
+        Compared?.Invoke();
+        if (first && _changeRows.Length > 0) Later(() => Reveal(_changeRows[0]));
     }
 
-    /// <summary>The comparison is on screen (tests wait on it).</summary>
+    private static int? Number(int?[] numbers, int line) => line >= 0 && line < numbers.Length ? numbers[line] : null;
+
+    private static void Refill(CodeEditor editor, string text, DecorationSet marks)
+    {
+        var doc = editor.Document;
+        doc.Write([new TextChange(0, doc.Text.Length, text)], [Selection.Caret(0)]);
+        editor.SetDecorations(Layer, marks, doc.Version);
+    }
+
+    /// <summary>The comparison is on screen, the first one or a newer one (tests wait on it).</summary>
     public event Action? Compared;
 
     private static void Later(Action a) => Avalonia.Threading.Dispatcher.UIThread.Post(a, Avalonia.Threading.DispatcherPriority.Loaded);
 
-    private static CodeEditor Side(EditorServices services, string text, LanguageInfo? language, DecorationSet marks, int?[] numbers, Wicked.Core.Settings.WickedSettings settings, string name)
+    private static CodeEditor Side(EditorServices services, string text, LanguageInfo? language, DecorationSet marks, Func<int, int?> number, Wicked.Core.Settings.WickedSettings settings, string name)
     {
         var doc = new Document(text) { IsReadOnly = true, KeepsHistory = false };
         var editor = new CodeEditor(services, doc, language) { Name = name };
         editor.ApplySettings(settings with { Minimap = false, WordWrap = "off" });
-        editor.LineNumber = line => line >= 0 && line < numbers.Length ? numbers[line] : null;
+        editor.LineNumber = number;
         editor.SetDecorations(Layer, marks, doc.Version);
         return editor;
     }

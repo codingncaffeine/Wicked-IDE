@@ -146,6 +146,39 @@ public sealed class GitDiffTests
     }
 
     [Fact]
+    public void ALineReplacedByAnotherSitsAcrossFromItHoweverDifferentTheyAre()
+    {
+        // One line for one line, nothing alike: one row, not a removed row above an added one.
+        var replaced = SideBySideDiff.Build(L("first\nreturn total;\nlast"), L("first\nthrow new Error();\nlast"));
+        Assert.Equal([new AlignedRow(0, 0, AlignedRowKind.Unchanged), new AlignedRow(1, 1, AlignedRowKind.Modified), new AlignedRow(2, 2, AlignedRowKind.Unchanged)], replaced.Rows);
+
+        // Three lines for one: the first sits across, the other two have nothing opposite.
+        var shrunk = SideBySideDiff.Build(L("first\nalpha\nbeta\ngamma\nlast"), L("first\n12345\nlast"));
+        Assert.Equal(
+            [
+                new AlignedRow(0, 0, AlignedRowKind.Unchanged),
+                new AlignedRow(1, 1, AlignedRowKind.Modified),
+                new AlignedRow(2, null, AlignedRowKind.Removed),
+                new AlignedRow(3, null, AlignedRowKind.Removed),
+                new AlignedRow(4, 2, AlignedRowKind.Unchanged),
+            ],
+            shrunk.Rows);
+
+        // A look-alike still finds its old self, and the unlike lines around it pair up on their own sides of it.
+        var mixed = SideBySideDiff.Build(L("keep\nzzz\nconst total = 1;\nqqq\nkeep"), L("keep\n111\nconst total = 2;\n222\n333\nkeep"));
+        Assert.Equal(
+            [
+                new AlignedRow(0, 0, AlignedRowKind.Unchanged),
+                new AlignedRow(1, 1, AlignedRowKind.Modified),
+                new AlignedRow(2, 2, AlignedRowKind.Modified),
+                new AlignedRow(3, 3, AlignedRowKind.Modified),
+                new AlignedRow(null, 4, AlignedRowKind.Added),
+                new AlignedRow(4, 5, AlignedRowKind.Unchanged),
+            ],
+            mixed.Rows);
+    }
+
+    [Fact]
     public void EveryLineOfBothTextsHasExactlyOneRow()
     {
         var random = new Random(99);
