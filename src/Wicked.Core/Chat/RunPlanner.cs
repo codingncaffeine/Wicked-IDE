@@ -2,6 +2,7 @@ using System.Globalization;
 using Wicked.Core.Catalog;
 using Wicked.Core.Engines;
 using Wicked.Core.Hardware;
+using Wicked.Core.Models;
 using Wicked.Core.Store;
 
 namespace Wicked.Core.Chat;
@@ -90,6 +91,16 @@ internal static class RunPlanner
         string? layers = settings.GpuLayers;
         if (layers is null && backend == EngineBackendKind.Cpu) layers = "0";
 
+        // The fit gives up context before it moves a layer off the GPU, down to 4096 tokens unless told otherwise. A model a
+        // little too big for the card then loads with a context the agent fills in a few steps (2026-10-25, a 16 GB file on a
+        // 16 GB card: 4096 tokens, and a reply cut off in the middle of a tool call). The floor is the context the fit badges
+        // are judged at, so a model runs with at least what its card said; it is not "c", so the fit stays on.
+        var use = ModelUse.Of(model, variant, catalog);
+        if (context is null && ContextFloor(use, catalogModel?.ContextLength ?? variant.Gguf?.ContextLength) is { } floor)
+        {
+            extra["fit-ctx"] = floor.ToString(CultureInfo.InvariantCulture);
+        }
+
         var quantisedValue = settings.KvCacheType is { } t && t is not ("f16" or "f32" or "bf16");
         var flash = settings.FlashAttention ?? (backend is EngineBackendKind.Cuda or EngineBackendKind.Vulkan or EngineBackendKind.Metal ? true : null);
         // A quantised value cache only works with flash attention, so it is not left to the engine's own choice.
@@ -131,7 +142,20 @@ internal static class RunPlanner
         var name = catalogModel?.Name ?? RepoName(model.Id);
         var display = variant.Quant.Length > 0 && variant.Id != model.Id ? $"{name} ({variant.Quant})" : name;
         var reasons = catalogModel?.Has(Capability.Reasoning) == true;
-        return new PlannedModel(variant.Id, display, variant.PrimaryPath, variant.MmprojPath, reasons, context, section, ModelUse.Of(model, variant, catalog));
+        return new PlannedModel(variant.Id, display, variant.PrimaryPath, variant.MmprojPath, reasons, context, section, use);
+    }
+
+    /// <summary>
+    /// The least context the engine's fit may leave a model: what the fit badges promise a chat model (16k), what the
+    /// recommender allows a completion model (8k), never more than the model was trained with. Null for a model that does
+    /// neither (embeddings) and for one whose trained context is not known.
+    /// </summary>
+    internal static int? ContextFloor(ModelUse use, long? trainedContext)
+    {
+        if (trainedContext is not > 0) return null;
+        var trained = (int)Math.Min(int.MaxValue, trainedContext.Value);
+        if (use.Chats) return ModelFit.BadgeContext(trained);
+        return use.Completes ? Math.Min(new RecommenderOptions().CompanionContext, trained) : null;
     }
 
     /// <summary>One model at a time unless video memory clearly holds the largest few together (each with a modest context).</summary>

@@ -41,9 +41,45 @@ public sealed class RunPlannerTests
             reasoning-format = deepseek
 
             [a/chat:Q4_K_M]
+            fit-ctx = 16384
             flash-attn = on
             model = /m/a/chat/Q4_K_M.gguf
             """.Replace("\r", "", StringComparison.Ordinal) + "\n", text.Replace("\r", "", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheEnginesFitMayNotShrinkAChatModelsContextBelowWhatItsBadgePromised()
+    {
+        // The fit gives up context before it moves a layer off the GPU, down to 4096 tokens unless told otherwise: a 16 GB
+        // model on a 16 GB card loaded with 4096 and an agent's reply was cut off in the middle of a tool call. The floor is
+        // the context the fit badges are judged at; "c" itself stays unset, so the engine still fits to the memory free.
+        var text = Render([Model("a/big", "Q4_K_M", 16 * Gib, Gguf(layers: 64, context: 262_144))], Machine(16 * Gib), EngineBackendKind.Cuda);
+
+        Assert.Contains("fit-ctx = 16384\n", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\nc =", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("n-gpu-layers", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheContextFloorIsNeverMoreThanTheModelWasTrainedWithAndGoesWhenTheUserChoosesAContext()
+    {
+        var small = Render([Model("a/small", "Q4_K_M", 2 * Gib, Gguf(context: 8192))], Machine(16 * Gib), EngineBackendKind.Cuda);
+        Assert.Contains("fit-ctx = 8192\n", small, StringComparison.Ordinal);
+
+        var chosen = Render([Model("a/chat", "Q4_K_M", 5 * Gib, Gguf())], Machine(16 * Gib), EngineBackendKind.Cuda, _ => new ModelRunSettings(ContextSize: 4096));
+        Assert.Contains("\nc = 4096\n", chosen, StringComparison.Ordinal);
+        Assert.DoesNotContain("fit-ctx", chosen, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ACompletionModelGetsTheSmallerFloorAndAModelThatDoesNeitherGetsNone()
+    {
+        Assert.Equal(16384, RunPlanner.ContextFloor(new Wicked.Core.Catalog.ModelUse(true, false), 262_144));
+        Assert.Equal(16384, RunPlanner.ContextFloor(new Wicked.Core.Catalog.ModelUse(true, true), 262_144));
+        Assert.Equal(8192, RunPlanner.ContextFloor(new Wicked.Core.Catalog.ModelUse(false, true), 32_768));
+        Assert.Equal(2048, RunPlanner.ContextFloor(new Wicked.Core.Catalog.ModelUse(false, true), 2048));
+        Assert.Null(RunPlanner.ContextFloor(new Wicked.Core.Catalog.ModelUse(false, false), 262_144));
+        Assert.Null(RunPlanner.ContextFloor(new Wicked.Core.Catalog.ModelUse(true, false), null));
     }
 
     [Fact]
