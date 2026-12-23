@@ -220,7 +220,29 @@ public sealed class Document
         var before = Text;
         Text = ChangeSet.Apply(before, set);
         Version++;
-        Changed?.Invoke(new DocumentChange(before, Text, set, Version));
+        var change = new DocumentChange(before, Text, set, Version);
+        _recent.Enqueue(change);
+        while (_recent.Count > RecentChangeLimit) _recent.Dequeue();
+        Changed?.Invoke(change);
+    }
+
+    /// <summary>How many of the latest changes are kept for <see cref="ChangesSince"/>.</summary>
+    public const int RecentChangeLimit = 256;
+
+    private readonly Queue<DocumentChange> _recent = new();
+
+    /// <summary>
+    /// The changes made after <paramref name="version"/>, oldest first: none when that is the text as it stands, null when
+    /// the version is older than the changes kept (or newer than the text). What was worked out for an older text, a
+    /// language server's marks, is carried through them. The document keeps them, not its views, so a view made later
+    /// (the other half of a split) places the same marks as one that saw every change.
+    /// </summary>
+    public IReadOnlyList<DocumentChange>? ChangesSince(long version)
+    {
+        if (version == Version) return [];
+        if (version > Version) return null;
+        var since = _recent.Where(c => c.Version > version).ToList();
+        return since.Count > 0 && since[0].Version == version + 1 ? since : null;
     }
 
     private static ImmutableArray<Selection> Merge(List<Selection> selections)

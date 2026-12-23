@@ -202,8 +202,6 @@ public sealed class TextView
             else _sinceSemantic.Add(ChangeSet.Invert(change.Before, change.Changes));
         }
 
-        _recentChanges.Enqueue(change);
-        while (_recentChanges.Count > RecentChangeLimit) _recentChanges.Dequeue();
         if (_wrap is { } w)
         {
             if (w.LineCount == change.Before.LineCount) w.Apply(change);
@@ -383,8 +381,7 @@ public sealed class TextView
 
     // ── Decorations ──────────────────────────────────────────────────────────────────────────────
 
-    private const int RecentChangeLimit = 256;
-    private readonly Queue<DocumentChange> _recentChanges = new();
+    private const int RecentChangeLimit = Document.RecentChangeLimit;
 
     /// <summary>Every provider's marks (diagnostics, source control, breakpoints, …), carried through each edit.</summary>
     public DecorationLayers Decorations { get; private set; } = DecorationLayers.None;
@@ -399,13 +396,8 @@ public sealed class TextView
     /// </summary>
     public bool SetDecorations(string layer, DecorationSet set, long version)
     {
-        if (version > Document.Version) return false;
-        if (version < Document.Version)
-        {
-            var since = _recentChanges.Where(c => c.Version > version).ToList();
-            if (since.Count == 0 || since[0].Version != version + 1) return false;
-            foreach (var change in since) set = set.Map(change);
-        }
+        if (Document.ChangesSince(version) is not { } since) return false;
+        foreach (var change in since) set = set.Map(change);
 
         Decorations = Decorations.With(layer, set);
         DecorationsChanged?.Invoke();
@@ -1024,8 +1016,7 @@ public sealed class TextView
             _sinceSemantic.Clear();
             if (value is null || value.Version == Document.Version) return;
             // Worked out for an older text: carried through the edits since, when they are still kept.
-            var since = _recentChanges.Where(c => c.Version > value.Version).ToList();
-            if (since.Count == 0 || since[0].Version != value.Version + 1)
+            if (Document.ChangesSince(value.Version) is not { Count: > 0 } since)
             {
                 _semantic = null;
                 return;

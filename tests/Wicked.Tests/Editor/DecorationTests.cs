@@ -86,6 +86,37 @@ public sealed class DecorationTests(FontsFixture fixture) : IClassFixture<FontsF
         Assert.Equal("beta", doc.Text.Substring(r.Start, r.End - r.Start));
     }
 
+    /// <summary>
+    /// The other half of a split is made after the edits. Marks worked out before them land on their text there too: the
+    /// second view of a file showed no squiggles until its language server spoke again.
+    /// </summary>
+    [Fact]
+    public void AViewMadeAfterTheEditsPlacesAnOlderSetWhereTheFirstViewDoes()
+    {
+        using var layout = new LayoutService(_fonts);
+        var doc = new Document("alpha beta gamma");
+        var first = new TextView(doc, layout, EditOptions.Default);
+        var asked = doc.Version;
+        var marks = DecorationSet.OfRanges([new RangeDecoration(6, 10, RangeStyle.Error)]); // "beta", as the text stood
+        Edit(doc, 0, 0, ">> ");
+        Edit(doc, 3, 0, "!");
+
+        var second = new TextView(doc, layout, EditOptions.Default);
+        Assert.True(first.SetDecorations("diagnostics", marks, asked));
+        Assert.True(second.SetDecorations("diagnostics", marks, asked), "the view made after the edits refused the marks");
+        Assert.Equal(first.Decorations["diagnostics"].Ranges, second.Decorations["diagnostics"].Ranges);
+        var r = second.Decorations["diagnostics"].Ranges.Single();
+        Assert.Equal("beta", doc.Text.Substring(r.Start, r.End - r.Start));
+
+        // What the document says of its own changes: none since now, two since then, nothing for the future or the forgotten.
+        Assert.Empty(doc.ChangesSince(doc.Version)!);
+        Assert.Equal(2, doc.ChangesSince(asked)!.Count);
+        Assert.Null(doc.ChangesSince(doc.Version + 1));
+        for (var i = 0; i < Document.RecentChangeLimit + 5; i++) Edit(doc, 0, 0, "x");
+        Assert.Null(doc.ChangesSince(asked));
+        Assert.Equal(Document.RecentChangeLimit, doc.ChangesSince(doc.Version - Document.RecentChangeLimit)!.Count);
+    }
+
     [Fact]
     public async Task AnErrorIsDrawnAsAWaveUnderItsTextAndATickInTheScrollbar()
     {
