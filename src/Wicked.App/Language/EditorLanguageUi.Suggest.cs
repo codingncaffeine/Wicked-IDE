@@ -106,6 +106,30 @@ public sealed partial class EditorLanguageUi
 
     private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c is '_' or '$';
 
+    /// <summary>Languages whose strings are what is being written (keys and values), so suggestions open inside them too.</summary>
+    private static readonly HashSet<string> SuggestInStrings = new(StringComparer.Ordinal) { "json", "jsonc", "yaml", "dockerfile", "snippets" };
+
+    /// <summary>Languages that are prose: a list that opens by itself there gets in the way of every Enter.</summary>
+    private static readonly HashSet<string> NoQuickSuggestions = new(StringComparer.Ordinal) { "markdown", "git-commit", "git-rebase" };
+
+    /// <summary>
+    /// Whether suggestions may open by themselves for the word being typed at the caret: not inside a comment, not inside a
+    /// string (except where strings are the code), and not in prose. Ctrl+Space and a server's own trigger characters still
+    /// open them anywhere.
+    /// </summary>
+    private bool QuickSuggestionsFit()
+    {
+        var language = _editor.Language?.Id ?? "plaintext";
+        if (NoQuickSuggestions.Contains(language)) return false;
+        var caret = _editor.Document.Primary.Active;
+        return _editor.TokenTypeAt(Math.Max(0, caret - 1)) switch
+        {
+            1 => false,
+            2 => SuggestInStrings.Contains(language),
+            _ => true,
+        };
+    }
+
     private void OnTyped(string text)
     {
         if (text.Length == 0) return;
@@ -120,7 +144,7 @@ public sealed partial class EditorLanguageUi
                 if (IsWordChar(last)) _ = FilterAsync();
                 else CloseSuggestions();
             }
-            else if (IsWordChar(last) && settings.QuickSuggestions && !char.IsDigit(PrefixAtCaret().FirstOrDefault('a'))) _ = RequestSuggestionsAsync(null, invoked: false);
+            else if (IsWordChar(last) && settings.QuickSuggestions && QuickSuggestionsFit() && !char.IsDigit(PrefixAtCaret().FirstOrDefault('a'))) _ = RequestSuggestionsAsync(null, invoked: false);
 
             return;
         }
@@ -133,7 +157,7 @@ public sealed partial class EditorLanguageUi
             else CloseSuggestions();
         }
         else if (isTrigger && settings.SuggestOnTriggerCharacters) _ = RequestSuggestionsAsync(last.ToString(), invoked: false);
-        else if (IsWordChar(last) && settings.QuickSuggestions && !char.IsDigit(PrefixAtCaret().FirstOrDefault('a'))) _ = RequestSuggestionsAsync(null, invoked: false);
+        else if (IsWordChar(last) && settings.QuickSuggestions && QuickSuggestionsFit() && !char.IsDigit(PrefixAtCaret().FirstOrDefault('a'))) _ = RequestSuggestionsAsync(null, invoked: false);
 
         OnTypedForSignature(last, client);
         if (settings.FormatOnType && client.OnTypeFormattingTriggers.Contains(last.ToString())) _ = FormatOnTypeAsync(last.ToString());
@@ -182,6 +206,8 @@ public sealed partial class EditorLanguageUi
         }
 
         if (cts.IsCancellationRequested) return;
+        // Asked for by typing a word: by now the highlighting knows the text typed last (a comment just begun), so look again.
+        if (!invoked && trigger is null && !_suggest.IsOpen && !QuickSuggestionsFit()) return;
 
         // No server, or nothing from it: the words of the open documents, as VS Code's word-based suggestions.
         if ((list is null || list.Items.Count == 0) && trigger is null && _features.Settings.WordBasedSuggestions != "off")
@@ -278,6 +304,10 @@ public sealed partial class EditorLanguageUi
             case Key.PageUp:
                 _list.SelectedIndex = Math.Max(0, _list.SelectedIndex - MaxRows + 1);
                 break;
+            case Key.Enter when e.KeyModifiers == KeyModifiers.None && _features.Settings.AcceptSuggestionOnEnter != "off" && _list.SelectedItem is SuggestionRow same && ChangesNothing(same.Item):
+                // The word is typed out already: Enter is a new line, not a suggestion taken that changes nothing.
+                CloseSuggestions();
+                return false;
             case Key.Enter when e.KeyModifiers == KeyModifiers.None && _features.Settings.AcceptSuggestionOnEnter != "off":
             case Key.Tab when e.KeyModifiers == KeyModifiers.None:
                 if (_list.SelectedItem is SuggestionRow row) _ = AcceptAsync(row);
@@ -292,6 +322,11 @@ public sealed partial class EditorLanguageUi
         if (_list.SelectedItem is { } selected) _list.ScrollIntoView(selected);
         return true;
     }
+
+    /// <summary>Whether taking <paramref name="item"/> would leave the text as it is: the typed word is the whole of it, and it brings nothing else.</summary>
+    private bool ChangesNothing(CompletionItem item) =>
+        item.Label == PrefixAtCaret() && (item.InsertText is null || item.InsertText == item.Label) && item.TextEdit is null && item.AdditionalTextEdits is null or { Count: 0 }
+        && item.Command is null && item.Data is null && item.InsertTextFormat is null or InsertTextFormat.PlainText;
 
     /// <summary>A commit character of the selected item (a '.' after a field, say) accepts it, then is typed.</summary>
     private bool OnTypePreview(string text)

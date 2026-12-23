@@ -234,8 +234,11 @@ public sealed record WickedSettings
     [JsonPropertyName("editor.formatOnType")]
     public bool FormatOnType { get; init; }
 
-    /// <summary>Suggestions while typing (VS Code's editor.quickSuggestions, simplified to on or off).</summary>
-    [Setting("Suggestions open by themselves while typing.")]
+    /// <summary>
+    /// Suggestions while typing (VS Code's editor.quickSuggestions, simplified to on or off). On means what its defaults mean:
+    /// in code, not inside comments or strings (except where strings are the code, as in JSON), and not in Markdown.
+    /// </summary>
+    [Setting("Suggestions open by themselves while you type code. They stay closed inside comments and strings and in Markdown, where Ctrl+Space still opens them.")]
     [JsonPropertyName("editor.quickSuggestions")]
     public bool QuickSuggestions { get; init; } = true;
 

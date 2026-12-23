@@ -103,6 +103,20 @@ public sealed partial class CodeEditor
     /// <summary>The first line in view.</summary>
     public int TopLine => _view.FirstVisibleLine;
 
+    /// <summary>
+    /// What the highlighting takes the character at <paramref name="offset"/> for, as TextMate types its tokens: 0 code,
+    /// 1 a comment, 2 a string, 3 a regular expression. 0 where the line has no highlighting (yet).
+    /// </summary>
+    public int TokenTypeAt(int offset)
+    {
+        var text = Document.Text;
+        var (line, column) = text.Position(Math.Clamp(offset, 0, text.Length));
+        if (_view.Syntax?[line] is not { Count: > 0 } tokens) return 0;
+        var at = 0;
+        for (var i = 1; i < tokens.Count && tokens.Start(i) <= column; i++) at = i;
+        return tokens.TokenType(at);
+    }
+
     /// <summary>Shows the file from <paramref name="line"/> down (where it was left), once the editor has a size.</summary>
     public void ShowAtTop(int line)
     {
