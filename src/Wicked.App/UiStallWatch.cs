@@ -16,6 +16,7 @@ internal sealed class UiStallWatch
     private readonly TimeSpan _threshold;
     private readonly Thread _thread;
     private volatile bool _stopping;
+    private volatile bool _armed = true;
     private long _stalls;
     private long _worstTicks;
 
@@ -34,9 +35,13 @@ internal sealed class UiStallWatch
     /// <summary>The longest wait for an answer so far.</summary>
     public TimeSpan Worst => TimeSpan.FromTicks(Interlocked.Read(ref _worstTicks));
 
-    public static UiStallWatch Start(bool trace)
+    /// <summary>
+    /// Starts the watch. With <paramref name="afterFirstFrame"/> it stays quiet until <see cref="Arm"/>: building the window is
+    /// one long piece of UI-thread work by nature, and the Startup line already says where that time went.
+    /// </summary>
+    public static UiStallWatch Start(bool trace, bool afterFirstFrame = false)
     {
-        var watch = new UiStallWatch(trace);
+        var watch = new UiStallWatch(trace) { _armed = !afterFirstFrame };
         Current = watch;
         watch._thread.Start();
         Log.Info($"UI stall watch: reporting waits over {watch._threshold.TotalMilliseconds:0} ms");
@@ -44,6 +49,9 @@ internal sealed class UiStallWatch
     }
 
     public void Stop() => _stopping = true;
+
+    /// <summary>The first frame is on screen: from here a busy UI thread is a stall the user feels.</summary>
+    public void Arm() => _armed = true;
 
     private void Run()
     {
@@ -61,6 +69,7 @@ internal sealed class UiStallWatch
                 }
 
                 if (_stopping) return;
+                if (!_armed) continue;
                 var took = Stopwatch.GetElapsedTime(sent);
                 Interlocked.Increment(ref _stalls);
                 if (took.Ticks > Interlocked.Read(ref _worstTicks)) Interlocked.Exchange(ref _worstTicks, took.Ticks);

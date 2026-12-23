@@ -38,7 +38,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             StartupTimeline.Mark("framework");
-            if (WatchUiThread) UiStallWatch.Start(Environment.GetEnvironmentVariable("WICKED_UI_TRACE") == "1");
+            if (WatchUiThread) UiStallWatch.Start(Environment.GetEnvironmentVariable("WICKED_UI_TRACE") == "1", afterFirstFrame: true);
             Editor.EditorServices.Start();
             StartupTimeline.Mark("editor services");
             var shell = new ShellViewModel(Paths);

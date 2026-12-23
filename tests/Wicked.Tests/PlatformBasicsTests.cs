@@ -227,4 +227,33 @@ public sealed class SettingsWriteRaceTests
             return 0;
         });
     }
+
+    [Trait("Tier", "Smoke")]
+    [Fact]
+    public async Task TheStallWatchSaysNothingAboutTheStartAndSpeaksUpAfterTheFirstFrame()
+    {
+        // Building the window is one long piece of UI-thread work, and every log began with "UI thread busy for 200 ms".
+        // The Startup line accounts for that time; the watch reports from the first frame on.
+        await Ui.Run(() =>
+        {
+            var watch = Wicked.App.UiStallWatch.Start(trace: true, afterFirstFrame: true);
+            try
+            {
+                Thread.Sleep(120); // the UI thread is busy, as it is while the window is built
+                Ui.Pump(0.2);
+                Assert.Equal(0, watch.Stalls);
+
+                watch.Arm();
+                Ui.Pump(0.05);
+                Thread.Sleep(120);
+                Assert.True(Ui.PumpUntil(() => watch.Stalls >= 1, 5), "a busy UI thread after the first frame was not reported");
+            }
+            finally
+            {
+                watch.Stop();
+            }
+
+            return 0;
+        });
+    }
 }

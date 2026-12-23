@@ -30,6 +30,7 @@ internal static class StartupTimeline
         if (_done) return;
         Mark("first frame");
         _done = true;
+        UiStallWatch.Current?.Arm();
         var line = new StringBuilder("Startup:");
         var previous = Started;
         lock (Steps)
