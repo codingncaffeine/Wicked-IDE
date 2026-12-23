@@ -81,7 +81,7 @@ public sealed class EngineInstallerTests : IDisposable
         var release = new EngineRelease(tag, int.Parse(tag[1..], System.Globalization.CultureInfo.InvariantCulture), DateTimeOffset.UtcNow, true, assets);
         var hardware = new HardwareInfo(new CpuInfo("c", 8, true, false), 8L << 30, 4L << 30,
             cuda ? [new GpuInfo(GpuVendor.Nvidia, "n", 16L << 30, 14L << 30, "615", new Version(13, 4), null)] : []);
-        var choice = EngineSelector.Choose(hardware, new EnginePlatform(EngineOs.Linux, EngineArch.X64));
+        var choice = EngineSelector.Choose(hardware, new EnginePlatform(EngineOs.Linux, EngineArch.X64), releases: [release]);
         var downloads = new DownloadManager(_http, Path.Combine(_profile.Root, "state", "downloads.json"),
             new DownloadOptions { MinFreeBytes = 0, BackoffBase = TimeSpan.FromMilliseconds(5), MaxAttempts = 1 });
         return (new EngineInstaller(downloads, Engines, Path.Combine(_profile.Root, "dl")), release, choice, server, downloads);

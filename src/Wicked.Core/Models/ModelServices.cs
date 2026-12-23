@@ -284,7 +284,7 @@ public sealed partial class ModelServices : IAsyncDisposable
         try
         {
             var releases = await _releases.ListAsync(10, ct).ConfigureAwait(false);
-            foreach (var choice in EngineSelector.Candidates(hardware, EnginePlatform.Current, _backend))
+            foreach (var choice in EngineSelector.Candidates(hardware, EnginePlatform.Current, _backend, releases))
             {
                 if (EngineReleases.Newest(releases, choice) is not { } release) continue;
                 Progress?.Invoke(new InstallProgress("engine", $"Installing the {choice.Backend.DisplayName} engine ({release.Tag})", 0));
@@ -325,7 +325,7 @@ public sealed partial class ModelServices : IAsyncDisposable
         var releases = await _releases.ListAsync(10, ct).ConfigureAwait(false);
         EngineBackendKind? preferred;
         lock (_gate) preferred = _backend;
-        foreach (var choice in EngineSelector.Candidates(hardware, EnginePlatform.Current, preferred))
+        foreach (var choice in EngineSelector.Candidates(hardware, EnginePlatform.Current, preferred, releases))
         {
             if (EngineReleases.Newest(releases, choice) is not { } release) continue;
             var update = new EngineUpdate(current, release, choice);

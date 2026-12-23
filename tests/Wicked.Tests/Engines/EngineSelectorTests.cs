@@ -18,8 +18,10 @@ public sealed class EngineSelectorTests
     private static GpuInfo Intel() => new(GpuVendor.Intel, "Intel Arc", 8L << 30, null, null, null, "8086:56a0");
 
     [Theory]
-    [InlineData("13.4", "ubuntu-cuda-13.4-x64", "ubuntu-cuda-13.4-x64")]
-    [InlineData("13.0", "ubuntu-cuda-13.4-x64", "ubuntu-cuda-13.4-x64")]
+    [InlineData("14.1", "ubuntu-cuda-13.5-x64", "ubuntu-cuda-13.5-x64")]
+    [InlineData("13.5", "ubuntu-cuda-13.5-x64", "ubuntu-cuda-13.5-x64")]
+    [InlineData("13.4", "ubuntu-cuda-12.8-x64", "ubuntu-cuda-12.8-x64")] // a driver runs the runtimes up to its own, not a newer one
+    [InlineData("13.0", "ubuntu-cuda-12.8-x64", "ubuntu-cuda-12.8-x64")]
     [InlineData("12.9", "ubuntu-cuda-12.8-x64", "ubuntu-cuda-12.8-x64")]
     [InlineData("12.8", "ubuntu-cuda-12.8-x64", "ubuntu-cuda-12.8-x64")]
     [InlineData("12.6", "ubuntu-vulkan-x64", null)]
@@ -33,7 +35,8 @@ public sealed class EngineSelectorTests
     }
 
     [Theory]
-    [InlineData("13.4", "win-cuda-13.4-x64")]
+    [InlineData("13.5", "win-cuda-13.5-x64")]
+    [InlineData("13.4", "win-cuda-12.4-x64")]
     [InlineData("12.9", "win-cuda-12.4-x64")]
     [InlineData("12.4", "win-cuda-12.4-x64")]
     [InlineData("12.2", "win-vulkan-x64")]
@@ -79,16 +82,16 @@ public sealed class EngineSelectorTests
     [Fact]
     public void TheUserCanForceCpuOrVulkanOnANvidiaBox()
     {
-        var hw = Machine(Nvidia("13.4"));
+        var hw = Machine(Nvidia("13.5"));
 
         Assert.Equal("ubuntu-x64", EngineSelector.Choose(hw, Linux, EngineBackendKind.Cpu).Suffix);
         Assert.Equal("ubuntu-vulkan-x64", EngineSelector.Choose(hw, Linux, EngineBackendKind.Vulkan).Suffix);
-        Assert.Equal(["ubuntu-cuda-13.4-x64", "ubuntu-vulkan-x64", "ubuntu-x64"], EngineSelector.Candidates(hw, Linux).Select(c => c.Suffix));
+        Assert.Equal(["ubuntu-cuda-13.5-x64", "ubuntu-vulkan-x64", "ubuntu-x64"], EngineSelector.Candidates(hw, Linux).Select(c => c.Suffix));
     }
 
     [Fact]
     public void AnIntegratedAmdNextToANvidiaCardStillGetsCuda() =>
-        Assert.Equal("ubuntu-cuda-13.4-x64", EngineSelector.Choose(Machine(Nvidia("13.4"), Amd()), Linux).Suffix);
+        Assert.Equal("ubuntu-cuda-13.5-x64", EngineSelector.Choose(Machine(Nvidia("13.5"), Amd()), Linux).Suffix);
 
     [Fact]
     public void PicksTheNewestReleaseThatHasTheBuild()
@@ -97,10 +100,58 @@ public sealed class EngineSelectorTests
         var newest = new EngineRelease("b12", 12, DateTimeOffset.UtcNow, true, [Asset("llama-b12-bin-ubuntu-x64.tar.gz")]);
         var older = new EngineRelease("b11", 11, DateTimeOffset.UtcNow, true,
             [Asset("llama-b11-bin-ubuntu-cuda-13.4-x64.tar.gz"), Asset("cudart-llama-b11-bin-ubuntu-cuda-13.4-x64.tar.gz")]);
-        var cuda = EngineSelector.Choose(Machine(Nvidia("13.4")), Linux);
+        var cuda = EngineSelector.Choose(Machine(Nvidia("13.4")), Linux, releases: [newest, older]);
 
         Assert.Same(older, EngineReleases.Newest([newest, older], cuda));
         Assert.Null(EngineReleases.Newest([newest], cuda));
+    }
+
+    private static EngineRelease Release(int build, params string[] suffixes)
+    {
+        var assets = new List<EngineAsset>();
+        foreach (var suffix in suffixes)
+        {
+            var name = $"llama-b{build}-bin-{suffix}.tar.gz";
+            assets.Add(new EngineAsset(name, 1, new Uri("https://example.test/" + name), null));
+            if (suffix.Contains("-cuda-", StringComparison.Ordinal)) assets.Add(new EngineAsset("cudart-" + name, 1, new Uri("https://example.test/cudart-" + name), null));
+        }
+
+        return new EngineRelease($"b{build}", build, DateTimeOffset.UtcNow, true, assets);
+    }
+
+    [Theory]
+    [InlineData("13.5", "ubuntu-cuda-13.5-x64")]
+    [InlineData("14.0", "ubuntu-cuda-13.5-x64")]
+    [InlineData("13.4", "ubuntu-cuda-12.8-x64")]
+    [InlineData("12.6", "ubuntu-vulkan-x64")]
+    public void TheCudaBuildIsTheHighestRuntimeTheNewestReleaseHasThatTheDriverRuns(string driver, string expected)
+    {
+        // The project renamed its CUDA 13 builds from 13.4 to 13.5; with the name fixed in code, the choice fell through to
+        // Vulkan on every NVIDIA card. The names are read from the release instead.
+        var releases = new[] { Release(11803, "ubuntu-cuda-13.4-x64", "ubuntu-cuda-12.8-x64", "ubuntu-vulkan-x64", "ubuntu-x64"), Release(13638, "ubuntu-cuda-13.5-x64", "ubuntu-cuda-13.5-arm64", "ubuntu-cuda-12.8-x64", "ubuntu-vulkan-x64", "ubuntu-x64") };
+
+        var choice = EngineSelector.Choose(Machine(Nvidia(driver)), Linux, releases: releases);
+
+        Assert.Equal(expected, choice.Suffix);
+        if (choice.Backend.Kind == EngineBackendKind.Cuda) Assert.Same(releases[1], EngineReleases.Newest(releases, choice));
+    }
+
+    [Fact]
+    public void ARuntimeNameNobodyHasSeenYetIsFollowedWithoutAChangeHere()
+    {
+        var releases = new[] { Release(15000, "ubuntu-cuda-14.2-x64", "ubuntu-cuda-13.9-x64", "ubuntu-vulkan-x64", "ubuntu-x64") };
+
+        Assert.Equal("ubuntu-cuda-14.2-x64", EngineSelector.Choose(Machine(Nvidia("14.2")), Linux, releases: releases).Suffix);
+        Assert.Equal("ubuntu-cuda-13.9-x64", EngineSelector.Choose(Machine(Nvidia("14.1")), Linux, releases: releases).Suffix);
+        Assert.Equal("cuda-13.9", EngineSelector.Choose(Machine(Nvidia("14.1")), Linux, releases: releases).Backend.Slug);
+    }
+
+    [Fact]
+    public void AnOlderReleaseListStillGivesItsOwnNames()
+    {
+        var releases = new[] { Release(11803, "ubuntu-cuda-13.4-x64", "ubuntu-cuda-12.8-x64", "ubuntu-vulkan-x64", "ubuntu-x64") };
+
+        Assert.Equal("ubuntu-cuda-13.4-x64", EngineSelector.Choose(Machine(Nvidia("13.5")), Linux, releases: releases).Suffix);
     }
 
     [Fact]
@@ -108,10 +159,10 @@ public sealed class EngineSelectorTests
     {
         EngineAsset Asset(string name) => new(name, 1, new Uri("https://example.test/" + name), null);
         var release = new EngineRelease("b12", 12, DateTimeOffset.UtcNow, true,
-            [Asset("llama-b12-bin-win-cuda-13.4-x64.zip"), Asset("cudart-llama-bin-win-cuda-13.4-x64.zip")]);
-        var choice = EngineSelector.Choose(Machine(Nvidia("13.4")), Windows);
+            [Asset("llama-b12-bin-win-cuda-13.5-x64.zip"), Asset("cudart-llama-bin-win-cuda-13.5-x64.zip")]);
+        var choice = EngineSelector.Choose(Machine(Nvidia("13.5")), Windows, releases: [release]);
 
         Assert.True(choice.IsAvailableIn(release));
-        Assert.Equal("cudart-llama-bin-win-cuda-13.4-x64.zip", choice.FindCudart(release)!.Name);
+        Assert.Equal("cudart-llama-bin-win-cuda-13.5-x64.zip", choice.FindCudart(release)!.Name);
     }
 }
