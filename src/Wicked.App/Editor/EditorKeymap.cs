@@ -16,23 +16,26 @@ public static class EditorKeymap
 
     public static IReadOnlyList<(KeyGesture Gesture, EditorCommand Command)> Defaults { get; } = Build();
 
-    private static volatile IReadOnlyList<(KeyGesture Gesture, EditorCommand Command)> _effective = Defaults;
+    private static volatile IReadOnlyList<(KeyGesture Gesture, EditorCommand Command, Wicked.Core.Settings.WhenClause? When)> _effective = [.. Defaults.Select(d => (d.Gesture, d.Command, (Wicked.Core.Settings.WhenClause?)null))];
 
-    /// <summary>The keys in force: the defaults with keybindings.json applied (its bindings first, its removals gone).</summary>
-    public static IReadOnlyList<(KeyGesture Gesture, EditorCommand Command)> Effective => _effective;
+    /// <summary>
+    /// The keys in force: the defaults with keybindings.json applied (its bindings first, its removals gone). A binding
+    /// of the user's with a "when" clause applies while the clause holds; the key then goes on to the next binding.
+    /// </summary>
+    public static IReadOnlyList<(KeyGesture Gesture, EditorCommand Command, Wicked.Core.Settings.WhenClause? When)> Effective => _effective;
 
     /// <summary>Applies keybindings.json to the editor's commands (chords and unknown commands are for the workbench).</summary>
     public static void Apply(IReadOnlyList<Wicked.Core.Settings.Keybinding> bindings)
     {
         var byId = Defaults.Select(d => d.Command).DistinctBy(c => c.Id).ToDictionary(c => c.Id);
-        var list = Defaults.ToList();
+        var list = Defaults.Select(d => (d.Gesture, d.Command, When: (Wicked.Core.Settings.WhenClause?)null)).ToList();
         foreach (var b in bindings.Where(b => b.Remove && byId.ContainsKey(b.Command)))
         {
             list.RemoveAll(d => d.Command.Id == b.Command && (b.Keys is null || d.Gesture.Equals(KeyGesture.Parse(b.Keys))));
         }
 
         var added = bindings.Where(b => !b.Remove && b.Keys is { } keys && !keys.Contains(' ') && byId.ContainsKey(b.Command))
-            .Select(b => (KeyGesture.Parse(b.Keys!), byId[b.Command])).ToList();
+            .Select(b => (KeyGesture.Parse(b.Keys!), byId[b.Command], Wicked.Core.Settings.WhenClause.Parse(b.When))).ToList();
         _effective = [.. added, .. list];
     }
 

@@ -19,6 +19,9 @@ public sealed partial class ShellViewModel
     /// <summary>keybindings.json as last read: the Keyboard Shortcuts editor shows its "when" clauses.</summary>
     public IReadOnlyList<Keybinding> UserKeybindings => _userBindings;
 
+    /// <summary>The window's answer to a keybinding "when" clause's context keys (set by the window; null before it is).</summary>
+    public Func<string, string?>? KeyContext { get; set; }
+
     /// <summary>Installed extensions and init.csx.</summary>
     public ExtensionsViewModel Extensions { get; private set; } = null!;
 
@@ -148,7 +151,7 @@ public sealed partial class ShellViewModel
         // The keymap preset (workbench.keymap) lies over the defaults, extensions over it, keybindings.json over them all.
         var preset = Keymaps.For(Settings.Keymap);
         var presetName = Settings.Keymap == Keymaps.JetBrains ? "JetBrains" : "Preset";
-        Keys = new KeyDispatcher(Commands, [.. preset.Select(b => (b, presetName)), .. _extensionBindings.Select(b => (b, "Extension")), .. _userBindings.Select(b => (b, KeyDispatcher.UserSource))]);
+        Keys = new KeyDispatcher(Commands, [.. preset.Select(b => (b, presetName)), .. _extensionBindings.Select(b => (b, "Extension")), .. _userBindings.Select(b => (b, KeyDispatcher.UserSource))], key => KeyContext?.Invoke(key));
         EditorKeymap.Apply([.. _userBindings, .. _extensionBindings, .. preset]);
         _post(() => OnPropertyChanged(nameof(Keys)));
     }

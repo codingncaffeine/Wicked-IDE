@@ -13,7 +13,7 @@ using Wicked.Core;
 
 namespace Wicked.App.Views;
 
-public partial class MainWindow : Window, IWorkbenchDialogs
+public partial class MainWindow : Window, IWorkbenchDialogs, Wicked.App.Editor.IKeyContext
 {
     private const int SideColumn = 1;
     private const int AssistantColumn = 5;
@@ -136,6 +136,7 @@ public partial class MainWindow : Window, IWorkbenchDialogs
 
             _shell = DataContext as ShellViewModel;
             if (_shell is null) return;
+            _shell.KeyContext = KeyContext;
             _shell.PropertyChanged += OnShellChanged;
             _shell.BottomPanel.PropertyChanged += (_, pe) =>
             {
@@ -308,6 +309,45 @@ public partial class MainWindow : Window, IWorkbenchDialogs
 
     /// <summary>The keyboard is in a box that records keys (the Keyboard Shortcuts editor's): every key is its, none the window's.</summary>
     private bool IsKeyRecorder() => FocusManager?.GetFocusedElement() is StyledElement element && element.Classes.Contains("keyrecorder");
+
+    /// <summary>
+    /// The context keys a keybinding's "when" clause may name, by VS Code's names: where the keyboard is, what the active
+    /// editor holds, and which parts of the window show. Null for a key Wicked does not have, which a clause reads as false.
+    /// </summary>
+    public string? KeyContext(string key)
+    {
+        static string Flag(bool on) => on ? "true" : "false";
+        var focused = FocusManager?.GetFocusedElement() as Visual;
+        var editor = focused as Wicked.App.Editor.CodeEditor ?? focused?.FindAncestorOfType<Wicked.App.Editor.CodeEditor>();
+        switch (key)
+        {
+            case "isLinux": return Flag(OperatingSystem.IsLinux());
+            case "isWindows": return Flag(OperatingSystem.IsWindows());
+            case "isMac": return Flag(OperatingSystem.IsMacOS());
+            case "terminalFocus": return Flag(focused is Terminal.TerminalView || focused?.FindAncestorOfType<Terminal.TerminalView>() is not null);
+            case "filesExplorerFocus": return Flag(focused?.FindAncestorOfType<ExplorerView>() is not null);
+            case "listFocus": return Flag(focused is ListBoxItem or TreeViewItem or ListBox or TreeView);
+            case "textInputFocus" or "inputFocus" when focused is TextBox: return "true";
+        }
+
+        if (_shell is null) return editor?.KeyContext(key);
+        switch (key)
+        {
+            case "inDebugMode": return Flag(_shell.Debugger.HasSession);
+            case "sideBarVisible": return Flag(_shell.SidebarVisible);
+            case "panelVisible": return Flag(_shell.BottomPanel.IsVisible);
+            case "auxiliaryBarVisible": return Flag(_shell.AssistantVisible);
+            case "inZenMode": return Flag(_shell.ZenMode);
+            case "isFullscreen": return Flag(_shell.FullScreen);
+            case "inQuickOpen": return Flag(_shell.QuickInput.IsOpen);
+            case "explorerViewletVisible": return Flag(_shell.IsExplorer);
+            case "searchViewletVisible": return Flag(_shell.IsSearch);
+            case "editorIsOpen": return Flag(_shell.Workbench.ActiveTab is not null);
+        }
+
+        // What the active editor holds is asked of it even while the keyboard is elsewhere; its focus keys then say "false".
+        return (editor ?? _shell.Workbench.ActiveTab?.Editor)?.KeyContext(key);
+    }
 
     /// <summary>Keys the focused control left alone go to the workbench's commands (the editor takes its own first).</summary>
     private void OnKeyDown(object? sender, KeyEventArgs e)

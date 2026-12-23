@@ -4,6 +4,7 @@ Wicked can be extended four ways, from the lightest to the heaviest. None is req
 choice is also reachable from Settings and the built-in themes.
 
 1. **`settings.json`, `keybindings.json`, snippets, themes**: files in the config folder, in VS Code's formats.
+   [Key bindings](keybindings.md) lists what a binding's `when` clause can test.
 2. **`init.csx`**: one C# script that runs when Wicked starts, with the extension API as a global called `wicked`.
 3. **Declarative extensions**: a folder with a `wicked-extension.json` that adds themes, TextMate grammars, snippets,
    language servers, key bindings and setting defaults, with no code.

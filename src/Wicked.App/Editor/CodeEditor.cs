@@ -625,9 +625,11 @@ public sealed partial class CodeEditor : Control
             _snippet = null;
         }
 
-        foreach (var (gesture, command) in EditorKeymap.Effective)
+        Func<string, string?>? context = null;
+        foreach (var (gesture, command, when) in EditorKeymap.Effective)
         {
             if (!gesture.Matches(e)) continue;
+            if (when is not null && !when.Applies(context ??= TopLevel.GetTopLevel(this) is IKeyContext window ? window.KeyContext : KeyContext)) continue;
             command.Run(this);
             e.Handled = true;
             AfterCommand();

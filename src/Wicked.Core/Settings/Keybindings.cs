@@ -6,13 +6,13 @@ namespace Wicked.Core.Settings;
 /// <param name="Keys">In Avalonia's gesture syntax ("Ctrl+Shift+D", "Ctrl+K Ctrl+O"); null when a removal names no key.</param>
 /// <param name="Command">The command id.</param>
 /// <param name="Remove">The line takes a default binding away.</param>
-/// <param name="When">The line's "when" clause as written (shown in the Keyboard Shortcuts editor; not yet evaluated).</param>
+/// <param name="When">The line's "when" clause as written (<see cref="WhenClause"/> reads it).</param>
 public sealed record Keybinding(string? Keys, string Command, bool Remove, string? When = null);
 
 /// <summary>
 /// keybindings.json in VS Code's own format (an array of { "key", "command", "when" }, comments allowed), so a file
 /// from VS Code mostly reads as-is. Keys are translated from VS Code's names ("ctrl+/", "pagedown") to Avalonia's.
-/// "when" clauses are kept out for now: editor commands bind in the editor, the rest everywhere.
+/// A line's "when" clause decides when its keys apply (<see cref="WhenClause"/>).
 /// </summary>
 public static class Keybindings
 {

@@ -434,7 +434,16 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
-        Notices.Clear("keybindings");
+        // A "when" clause that cannot be read keeps its key from applying anywhere: the file's owner is told which one.
+        if (bindings.Select(b => Wicked.Core.Settings.WhenClause.Parse(b.When)).FirstOrDefault(w => w?.Problem is not null) is { } unread)
+        {
+            Notices.Post(new Notice("keybindings", $"keybindings.json: the \"when\" clause \"{unread.Text}\" could not be read ({unread.Problem}), so its key is not applied.", NoticeKind.Warning, $"tab/{Paths.KeybindingsFile}"));
+        }
+        else
+        {
+            Notices.Clear("keybindings");
+        }
+
         SetUserBindings(bindings);
     }
 

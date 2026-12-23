@@ -34,7 +34,8 @@ public sealed record WorkbenchCommand(string Id, string Category, string Title, 
 /// </summary>
 public sealed class KeyDispatcher
 {
-    private readonly IReadOnlyList<(KeyGesture[] Gestures, WorkbenchCommand Command, string Source)> _bindings;
+    private readonly IReadOnlyList<(KeyGesture[] Gestures, WorkbenchCommand Command, string Source, Wicked.Core.Settings.WhenClause? When)> _bindings;
+    private readonly Func<string, string?> _context;
     private KeyGesture? _pending;
     private readonly HashSet<string> _editorActions;
 
@@ -42,27 +43,30 @@ public sealed class KeyDispatcher
     public const string UserSource = "User";
 
     /// <summary>The commands' default keys, with keybindings.json applied: its bindings first, its removals gone.</summary>
-    public KeyDispatcher(IReadOnlyList<WorkbenchCommand> commands, IReadOnlyList<Wicked.Core.Settings.Keybinding>? overrides = null)
-        : this(commands, [.. (overrides ?? []).Select(o => (o, UserSource))])
+    public KeyDispatcher(IReadOnlyList<WorkbenchCommand> commands, IReadOnlyList<Wicked.Core.Settings.Keybinding>? overrides = null, Func<string, string?>? context = null)
+        : this(commands, [.. (overrides ?? []).Select(o => (o, UserSource))], context)
     {
     }
 
     /// <summary>
     /// The commands' default keys with layers over them, each binding named by where it comes from (a keymap preset,
     /// an extension, keybindings.json): a later layer's bindings come first, its removals take earlier keys away.
+    /// A binding with a "when" clause applies while the clause holds in <paramref name="context"/>, which gives a
+    /// context key's value ("true", a language id) or null; the key then goes on to the next binding that has it.
     /// </summary>
-    public KeyDispatcher(IReadOnlyList<WorkbenchCommand> commands, IReadOnlyList<(Wicked.Core.Settings.Keybinding Binding, string Source)> layers)
+    public KeyDispatcher(IReadOnlyList<WorkbenchCommand> commands, IReadOnlyList<(Wicked.Core.Settings.Keybinding Binding, string Source)> layers, Func<string, string?>? context = null)
     {
+        _context = context ?? (_ => null);
         var byId = commands.ToDictionary(c => c.Id);
         // The defaults with a "when" come before those without, so a key shared by two commands (F11: Step Into while
         // debugging, full screen otherwise) reaches the specific one first; keybindings.json's go before them all.
-        var list = commands.Where(c => c.Gestures.Length > 0).OrderBy(c => c.When is null ? 1 : 0).Select(c => (c.Gestures, Command: c, Source: "Default")).ToList();
+        var list = commands.Where(c => c.Gestures.Length > 0).OrderBy(c => c.When is null ? 1 : 0).Select(c => (c.Gestures, Command: c, Source: "Default", When: (Wicked.Core.Settings.WhenClause?)null)).ToList();
         foreach (var (o, source) in layers)
         {
             if (!byId.TryGetValue(o.Command, out var command)) continue;
             var gestures = o.Keys is null ? null : o.Keys.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(KeyGesture.Parse).ToArray();
             if (o.Remove) list.RemoveAll(b => b.Command == command && (gestures is null || b.Gestures.SequenceEqual(gestures)));
-            else if (gestures is not null) list.Insert(0, (gestures, command, source));
+            else if (gestures is not null) list.Insert(0, (gestures, command, source, Wicked.Core.Settings.WhenClause.Parse(o.When)));
         }
 
         _bindings = list;
@@ -85,18 +89,20 @@ public sealed class KeyDispatcher
     /// <summary>The first half of a chord is waiting for its second ("Ctrl+K was pressed...").</summary>
     public bool ChordPending => _pending is not null;
 
+    private bool Applies(WorkbenchCommand command, Wicked.Core.Settings.WhenClause? when) => command.Applies && when?.Applies(_context) != false;
+
     public WorkbenchCommand? Match(KeyEventArgs e)
     {
         if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin) return null;
         if (_pending is { } first)
         {
             _pending = null;
-            return _bindings.FirstOrDefault(b => b.Gestures.Length == 2 && b.Gestures[0].Equals(first) && b.Gestures[1].Matches(e) && b.Command.Applies).Command;
+            return _bindings.FirstOrDefault(b => b.Gestures.Length == 2 && b.Gestures[0].Equals(first) && b.Gestures[1].Matches(e) && Applies(b.Command, b.When)).Command;
         }
 
-        var single = _bindings.FirstOrDefault(b => b.Gestures.Length == 1 && b.Gestures[0].Matches(e) && b.Command.Applies).Command;
+        var single = _bindings.FirstOrDefault(b => b.Gestures.Length == 1 && b.Gestures[0].Matches(e) && Applies(b.Command, b.When)).Command;
         if (single is not null) return single;
-        var chordStart = _bindings.FirstOrDefault(b => b.Gestures.Length == 2 && b.Gestures[0].Matches(e));
+        var chordStart = _bindings.FirstOrDefault(b => b.Gestures.Length == 2 && b.Gestures[0].Matches(e) && Applies(b.Command, b.When));
         if (chordStart.Command is not null)
         {
             _pending = chordStart.Gestures[0];

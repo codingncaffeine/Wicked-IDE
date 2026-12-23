@@ -4,12 +4,34 @@ using Wicked.Editor.Features;
 
 namespace Wicked.App.Editor;
 
+/// <summary>A window that answers the context keys of keybinding "when" clauses for the controls in it.</summary>
+public interface IKeyContext
+{
+    /// <summary>A context key's value ("true", "false", a language id), or null when the key is not known.</summary>
+    string? KeyContext(string key);
+}
+
 /// <summary>
 /// What the editor offers the features layered on it (language servers, source control, the debugger, the assistant):
 /// marks to draw, the places of text on screen, and hooks into its input that run before its own handling.
 /// </summary>
 public sealed partial class CodeEditor
 {
+    /// <summary>The editor's own context keys for "when" clauses, by VS Code's names; null for a key that is not the editor's.</summary>
+    public string? KeyContext(string key) => key switch
+    {
+        "editorTextFocus" or "textInputFocus" or "inputFocus" => IsFocused ? "true" : "false",
+        "editorFocus" => IsKeyboardFocusWithin ? "true" : "false",
+        "editorHasSelection" => Document.Selections.Any(s => !s.IsEmpty) ? "true" : "false",
+        "editorHasMultipleSelections" => Document.Selections.Length > 1 ? "true" : "false",
+        "editorReadonly" => Document.IsReadOnly ? "true" : "false",
+        "editorLangId" or "resourceLangId" => Language?.Id ?? "plaintext",
+        "resourceExtname" => FilePath is null ? null : Path.GetExtension(FilePath),
+        "resourceFilename" => FilePath is null ? null : Path.GetFileName(FilePath),
+        "findWidgetVisible" => Find.IsOpen ? "true" : "false",
+        _ => null,
+    };
+
     /// <summary>The language features serving this editor's file, when it has a server (set by them).</summary>
     public Wicked.App.Language.LanguageFeatures? LanguageService { get; set; }
 
