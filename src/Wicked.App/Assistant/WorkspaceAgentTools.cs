@@ -46,8 +46,8 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             Schema("""{"type":"object","properties":{"path":{"type":"string","description":"optional"}}}""")),
         new("edit_file", "Replace text in a file: old_text must appear exactly once (include enough lines to make it unique); new_text takes its place.",
             Schema("""{"type":"object","properties":{"path":{"type":"string"},"old_text":{"type":"string"},"new_text":{"type":"string"}},"required":["path","old_text","new_text"]}""")),
-        new("create_file", "Create a new file with the given content (it must not exist yet).",
-            Schema("""{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}""")),
+        new("create_file", "Create a new file with the given content. To rewrite a file that exists from top to bottom, set overwrite to true.",
+            Schema("""{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"},"overwrite":{"type":"boolean","description":"replace the whole of an existing file, optional"}},"required":["path","content"]}""")),
         new("run_command", "Run a shell command in the project folder (no input; two minutes at most) and get its output and exit code.",
             Schema("""{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}""")),
     ];
@@ -145,6 +145,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
                     return await EditAsync(steps, step, Str("path"), Str("old_text"), Str("new_text"), ct);
                 case "create_file":
                     step = await steps.AddAsync("Icon.FilePlus", $"Create {Str("path")}");
+                    if (File.Exists(Resolve(Str("path"))) && (Bool("overwrite") || string.IsNullOrWhiteSpace(await TextOfAsync(Resolve(Str("path")), ct)))) return await EditAsync(steps, step, Str("path"), null, Str("content"), ct);
                     return await CreateAsync(steps, step, Str("path"), Str("content"), ct);
                 case "run_command":
                     step = await steps.AddAsync("Icon.Terminal", $"Run {Str("command")}");
@@ -157,7 +158,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         catch (AgentToolException ex)
         {
             if (step is not null) await Failed(steps, step, ex.Message);
-            return ex.Message;
+            return ex.ForModel is { } more ? ex.Message + "\n" + more : ex.Message;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ChatException or Wicked.Core.Web.WebReadException)
         {
@@ -266,20 +267,25 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         return answer != Consent.Deny;
     }
 
-    private async Task<string> EditAsync(IAgentSteps steps, AgentStep step, string path, string oldText, string newText, CancellationToken ct)
+    /// <summary>Changes a file in its editor; a null <paramref name="oldText"/> replaces all of it.</summary>
+    private async Task<string> EditAsync(IAgentSteps steps, AgentStep step, string path, string? oldText, string newText, CancellationToken ct)
     {
         var full = Resolve(path);
         var text = await TextOfAsync(full, ct) ?? throw new AgentToolException($"{path} does not exist; use create_file.");
-        oldText = oldText.Replace("\r\n", "\n", StringComparison.Ordinal);
+        // An empty file has no old text to name: whatever is sent for it becomes its text.
+        var blank = string.IsNullOrWhiteSpace(text);
+        var whole = oldText is null || blank && string.IsNullOrWhiteSpace(oldText);
+        oldText = whole ? text : oldText!.Replace("\r\n", "\n", StringComparison.Ordinal);
         newText = newText.Replace("\r\n", "\n", StringComparison.Ordinal);
         var at = text.IndexOf(oldText, StringComparison.Ordinal);
-        if (oldText.Length == 0 || at < 0) throw new AgentToolException($"old_text was not found in {path}; read the file again and copy the lines exactly.");
-        if (text.IndexOf(oldText, at + 1, StringComparison.Ordinal) >= 0) throw new AgentToolException($"old_text appears more than once in {path}; include more lines around it.");
+        // The text as it stands goes back with the refusal: a small model otherwise sends the same wrong guess again and again.
+        if (!whole && (oldText.Length == 0 || at < 0)) throw new AgentToolException($"old_text was not found in {path}. Copy the lines to replace exactly from the file, or use create_file with overwrite set to true to replace all of it.", NowReads(text));
+        if (!whole && text.IndexOf(oldText, at + 1, StringComparison.Ordinal) >= 0) throw new AgentToolException($"old_text appears more than once in {path}; include more lines around it.");
         var removed = oldText.Count(c => c == '\n') + 1;
         var added = newText.Count(c => c == '\n') + 1;
         await steps.UpdateAsync(() => step.Detail = Preview(oldText, newText));
         var (before, after) = ("", "");
-        if (!await ConsentAsync(steps, step, $"Change {removed} line{(removed == 1 ? "" : "s")} in {path}?", _editsAllowed, () => _editsAllowed = true, ct)) return "The user did not allow this edit.";
+        if (!await ConsentAsync(steps, step, blank ? $"Fill the empty file {path}?" : whole ? $"Replace everything in {path}?" : $"Change {removed} line{(removed == 1 ? "" : "s")} in {path}?", _editsAllowed, () => _editsAllowed = true, ct)) return "The user did not allow this edit.";
         var applied = await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             var tab = await shell.Workbench.OpenAsync(full);
@@ -287,7 +293,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             var doc = tab.Document;
             var current = doc.Text.ToString();
             var where = current.IndexOf(oldText, StringComparison.Ordinal);
-            if (where < 0) return false;
+            if (where < 0 || whole && current != oldText) return false;
             if (!doc.Apply([new TextChange(where, oldText.Length, newText)], [Selection.Caret(where + newText.Length)])) return false;
             before = current;
             after = doc.Text.ToString();
@@ -295,12 +301,47 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         });
         if (!applied) throw new AgentToolException($"{path} changed while the edit waited; read it again.");
         await steps.ChangedAsync(new AgentFileChange(full, Relative(full), before, after));
+        _unsaved[full] = (steps, after);
         await steps.UpdateAsync(() =>
         {
             step.Text = $"Edited {path} (−{removed} +{added})";
             step.State = StepState.Done;
         });
-        return $"Edited {path}: {removed} line(s) replaced by {added}. The change is in the editor, unsaved.";
+        return $"Edited {path}: {removed} line(s) replaced by {added}. The change is in the editor and is saved when you run a command.";
+    }
+
+    /// <summary>The files the agent edited in the editor since they were last saved, with the turn that did it and the text it left.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (IAgentSteps Turn, string After)> _unsaved = new(StringComparer.Ordinal);
+
+    private static string NowReads(string text) =>
+        string.IsNullOrWhiteSpace(text) ? "The file is empty: leave old_text empty to fill it."
+        : text.Length > RefusalCap ? $"It begins like this (use read_file for the rest):\n{text[..RefusalCap]}" : $"The whole file now reads:\n{text}";
+
+    private const int RefusalCap = 6000;
+
+    /// <summary>The agent's edits that are still only in the editor (UI thread).</summary>
+    private List<Wicked.App.Workbench.EditorTab> EditedTabs() =>
+        [.. shell.Workbench.AllTabs.Where(t => t.IsDirty && t.Path is { } p && _unsaved.ContainsKey(p)).DistinctBy(t => t.Path)];
+
+    /// <summary>
+    /// Saves the agent's edits before a command runs: a build or a test reads the files on disk, and would otherwise judge
+    /// them as they were before the edit. The turn that made an edit learns that it is on disk, so "Undo all" saves too.
+    /// </summary>
+    private async Task SaveEditsAsync()
+    {
+        foreach (var tab in await Dispatcher.UIThread.InvokeAsync(EditedTabs))
+        {
+            var path = tab.Path!;
+            var (saved, before, after) = await Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                var was = tab.Document.Text.ToString();
+                var ok = await shell.Workbench.SaveAsync(tab, auto: true);
+                return (ok, was, tab.Document.Text.ToString());
+            });
+            if (!saved) throw new AgentToolException($"{Relative(path)} could not be saved, so the command was not run.");
+            // Text the user typed after the agent's edit is theirs: then the turn's record stays as it was.
+            if (_unsaved.TryRemove(path, out var edit) && edit.After == before) await edit.Turn.ChangedAsync(new AgentFileChange(path, Relative(path), before, after, OnDisk: true));
+        }
     }
 
     public Task<string> UndoAsync(IReadOnlyList<AgentFileChange> changes) => Dispatcher.UIThread.InvokeAsync(async () =>
@@ -377,7 +418,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
     private async Task<string> CreateAsync(IAgentSteps steps, AgentStep step, string path, string content, CancellationToken ct)
     {
         var full = Resolve(path);
-        if (File.Exists(full)) throw new AgentToolException($"{path} exists already; use edit_file.");
+        if (File.Exists(full)) throw new AgentToolException($"{path} exists already. Use edit_file to change part of it, or create_file with overwrite set to true to replace all of it.");
         await steps.UpdateAsync(() => step.Detail = string.Join('\n', content.Split('\n').Take(12)));
         if (!await ConsentAsync(steps, step, $"Create {path}?", _editsAllowed, () => _editsAllowed = true, ct)) return "The user did not allow creating this file.";
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
@@ -409,7 +450,10 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         }
 
         var allowed = _allowedCommands.Contains(command) || verdict == CommandVerdict.Allow;
-        if (!await ConsentAsync(steps, step, $"Run this command in {Path.GetFileName(Root)}?", allowed, () => _allowedCommands.Add(command), ct)) return "The user did not allow running this command.";
+        var edited = await Dispatcher.UIThread.InvokeAsync(() => EditedTabs().ConvertAll(t => Path.GetFileName(t.Path!)));
+        var saves = edited.Count == 0 ? "" : edited.Count <= 3 ? $" It saves {string.Join(", ", edited)} first." : $" It saves the {edited.Count} files the agent edited first.";
+        if (!await ConsentAsync(steps, step, $"Run this command in {Path.GetFileName(Root)}?{saves}", allowed, () => _allowedCommands.Add(command), ct)) return "The user did not allow running this command.";
+        await SaveEditsAsync();
         var (exit, output, timedOut) = await RunProcessAsync(command, Root, ct);
         var tail = output.Length > OutputCap ? "…" + output[^OutputCap..] : output;
         await steps.UpdateAsync(() =>
@@ -474,4 +518,8 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
 }
 
 /// <summary>A tool refused its call; the message goes back to the model so it can try otherwise.</summary>
-public sealed class AgentToolException(string message) : Exception(message);
+public sealed class AgentToolException(string message, string? forModel = null) : Exception(message)
+{
+    /// <summary>More for the model than the step shows the user (the text of the file it got wrong).</summary>
+    public string? ForModel { get; } = forModel;
+}

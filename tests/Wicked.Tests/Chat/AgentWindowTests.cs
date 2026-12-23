@@ -159,6 +159,110 @@ public sealed class AgentWindowTests
 
     [Trait("Tier", "Window")]
     [Theory]
+    [InlineData("edit_file", """{"path":"empty.txt","old_text":"","new_text":"filled\n"}""")]
+    [InlineData("create_file", """{"path":"empty.txt","content":"filled\n"}""")]
+    public async Task AnEmptyFileCanBeFilled(string tool, string arguments)
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "empty.txt"), "");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = (request, ct) => request.Messages.Any(m => m.Role == ChatRole.Tool)
+            ? FakeEngine.Reply("Done.", 2, TimeSpan.FromMilliseconds(5), ct)
+            : Call("c1", tool, arguments, ct);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel && chat.AgentMode, 5), "no agent");
+            chat.Draft = "Fill the empty file";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => chat.Messages.Last().Steps.Any(s => s.IsAsking), 10), "it did not ask");
+            Assert.Equal("Fill the empty file empty.txt?", chat.Messages.Last().Steps[0].Question);
+            Input.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "StepAllow" && b.IsEffectivelyVisible));
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 10), "the turn did not finish");
+            Assert.Equal("filled\n", shell.Workbench.AllTabs.Single(t => t.Title == "empty.txt").Document.Text.ToString());
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ACommandSeesTheEditsMadeBeforeItAndUndoAllTakesThemOffTheDiskAgain()
+    {
+        if (OperatingSystem.IsWindows()) return; // the command is a shell one
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        var file = Path.Combine(root, "notes.txt");
+        File.WriteAllText(file, "hello world\n");
+        File.WriteAllText(Path.Combine(root, "mine.txt"), "mine\n");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = (request, ct) => request.Messages.Count(m => m.Role == ChatRole.Tool) switch
+        {
+            0 => Call("c1", "edit_file", """{"path":"notes.txt","old_text":"goodbye","new_text":"hello agent"}""", ct),
+            1 => Call("c2", "edit_file", """{"path":"notes.txt","old_text":"hello world","new_text":"hello agent"}""", ct),
+            2 => Call("c3", "run_command", """{"command":"cat notes.txt mine.txt"}""", ct),
+            3 => Call("c4", "create_file", """{"path":"notes.txt","content":"all new\n"}""", ct),
+            4 => Call("c5", "create_file", """{"path":"notes.txt","content":"all new\n","overwrite":true}""", ct),
+            _ => FakeEngine.Reply("Done.", 2, TimeSpan.FromMilliseconds(5), ct),
+        };
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            // A file with the user's own unsaved words, which no command of the agent's may save.
+            var open = shell.Workbench.OpenAsync(Path.Combine(root, "mine.txt"));
+            Assert.True(Ui.PumpUntil(() => open.IsCompleted, 5));
+            var mine = open.Result!;
+            mine.Document.Apply([new Wicked.Editor.Model.TextChange(0, 0, "draft ")], [Wicked.Editor.Model.Selection.Caret(0)]);
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel && chat.AgentMode, 5), "no agent");
+            chat.Draft = "Change the greeting and check it";
+            chat.SendCommand.Execute(null);
+            var reply = () => chat.Messages.Last();
+            void Allow() => Input.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "StepAllow" && b.IsEffectivelyVisible));
+            Assert.True(Ui.PumpUntil(() => reply().Steps.Any(s => s.IsAsking), 10), "the edit did not ask");
+            Allow();
+            Assert.True(Ui.PumpUntil(() => reply().Steps.Count == 3 && reply().Steps[2].IsAsking, 10), "the command did not ask");
+            // Asked first: what the command saves is said, and nothing is on disk until it is allowed.
+            Assert.EndsWith("It saves notes.txt first.", reply().Steps[2].Question, StringComparison.Ordinal);
+            Assert.Equal("hello world\n", File.ReadAllText(file));
+            Allow();
+            // An existing file is replaced only when the call says so, in the editor like any edit, and after asking.
+            Assert.True(Ui.PumpUntil(() => reply().Steps.Count == 5 && reply().Steps[4].IsAsking, 10), "the rewrite did not ask");
+            Assert.Equal("Replace everything in notes.txt?", reply().Steps[4].Question);
+            Assert.Equal(StepState.Failed, reply().Steps[3].State);
+            Allow();
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 10), "the turn did not finish");
+            Assert.Equal("all new\n", shell.Workbench.AllTabs.Single(t => t.Title == "notes.txt").Document.Text.ToString());
+            Assert.Equal("hello agent\n", File.ReadAllText(file));
+
+            var told = world.Engine.Requests.Last().Messages.Where(m => m.Role == ChatRole.Tool).ToList();
+            // A wrong old_text is answered with what the file says; the step keeps to the reason.
+            Assert.Contains("The whole file now reads:\nhello world", told[0].Content, StringComparison.Ordinal);
+            Assert.DoesNotContain("hello world", reply().Steps[0].Detail, StringComparison.Ordinal);
+            Assert.Contains("hello agent\nmine\n", told[2].Content, StringComparison.Ordinal);
+            Assert.True(mine.IsDirty);
+            Assert.Equal("mine\n", File.ReadAllText(Path.Combine(root, "mine.txt")));
+
+            Input.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "UndoChanges" && b.IsEffectivelyVisible));
+            Assert.True(Ui.PumpUntil(() => !reply().CanUndoChanges, 5), "Undo all did nothing");
+            Assert.Equal("hello world\n", File.ReadAllText(file));
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task UndoAllPutsBackEveryFileATurnChangedAndLeavesAloneWhatTheUserChangedSince(bool userEditsAfter)

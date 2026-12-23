@@ -58,7 +58,7 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     {
         var at = _changes.FindIndex(c => c.Path == change.Path);
         // A file changed twice in the turn goes back to how it was before the first change.
-        if (at >= 0) _changes[at] = _changes[at] with { After = change.After };
+        if (at >= 0) _changes[at] = _changes[at] with { After = change.After, OnDisk = _changes[at].OnDisk || change.OnDisk };
         else _changes.Add(change);
         ChangesText = _changes.Count == 1 ? $"Changed {_changes[0].Name}" : $"Changed {_changes.Count} files: {string.Join(", ", _changes.Select(c => c.Name))}";
         CanUndoChanges = true;
