@@ -130,6 +130,38 @@ public sealed class RemoteWindowTests
         });
     }
 
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task APasswordIsAskedForInTheWindow()
+    {
+        using var rig = new RemoteRig("app");
+        rig.Sh("printf 'one\\n' > a.txt");
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Ui.Start(rig.Paths);
+            void Open(string? password)
+            {
+                var opening = shell.OpenPlaceAsync(rig.Place with { Target = "locked@box" });
+                Wait(() => shell.SourceControl.Prompt is not null, "no question: " + string.Join(" | ", shell.Notices.All.Select(n => n.Text)));
+                Assert.Equal(("A password is needed", "locked@box's password", true), (shell.SourceControl.Prompt!.Title, shell.SourceControl.Prompt.Prompt, shell.SourceControl.Prompt.IsSecret));
+                Ui.Pump(0.2);
+                Assert.True(Find<Border>(window, "GitPromptLayer").IsVisible);
+                shell.SourceControl.Prompt.Answer = password ?? "";
+                if (password is null) shell.SourceControl.Prompt.CancelCommand.Execute(null);
+                else shell.SourceControl.Prompt.AcceptCommand.Execute(null);
+                Wait(opening, "it did not go on");
+            }
+
+            Open(null);
+            Assert.Null(shell.Workbench.Root);
+            Assert.Contains(shell.Notices.All, n => n.Text.Contains("Permission denied", StringComparison.Ordinal));
+            Open("open sesame");
+            Assert.Equal("one\n", File.ReadAllText(Path.Combine(shell.Workbench.Root!, "a.txt")));
+            window.Close();
+            return 0;
+        });
+    }
+
     private static void Shot(Window window, string name)
     {
         if (Environment.GetEnvironmentVariable("WICKED_SHOTS") is not { Length: > 0 } folder) return;

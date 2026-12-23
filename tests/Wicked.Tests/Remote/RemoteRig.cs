@@ -28,6 +28,9 @@ internal sealed class RemoteRig : IDisposable
             for f in "${0%/*}"/down.*; do
               [ -f "$f" ] && case $last in *"$(cat "$f")"*) echo "ssh: connect to host box port 22: Connection refused" >&2; exit 255;; esac
             done
+            if [ -n "$hold" ] && [ "$last" = locked@box ]; then
+              [ "$SSH_ASKPASS_REQUIRE" = force ] && [ "$("$SSH_ASKPASS" "locked@box's password: ")" = "open sesame" ] || { echo "locked@box: Permission denied (password)." >&2; exit 255; }
+            fi
             if [ -n "$hold" ]; then : > "$socket"; exec sleep 600; fi
             # A home of its own: a shell there must not read or write the files of whoever runs the tests.
             HOME=${0%/*}/home; export HOME; mkdir -p "$HOME"; cd "$HOME"
