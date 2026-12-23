@@ -21,10 +21,9 @@
           </StackPanel>
         </DataTemplate>
         <DataTemplate DataType="lang:ReferenceRow">
-          <TextBlock Margin="22,0,0,0" TextTrimming="CharacterEllipsis">
-            <Run Text="{Binding Before}" Foreground="{DynamicResource Brush.Text.Secondary}" />
-            <Run Text="{Binding Hit}" Background="{DynamicResource Brush.Match}" />
-            <Run Text="{Binding After}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+          <TextBlock Name="ReferenceLine" Margin="22,0,0,0" TextTrimming="CharacterEllipsis">
+            <!-- No line breaks between the pieces: each would be drawn as a space inside the line, around the name. -->
+            <Run Text="{Binding Before}" Foreground="{DynamicResource Brush.Text.Secondary}" /><Run Text="{Binding Hit}" Background="{DynamicResource Brush.Match}" /><Run Text="{Binding After}" Foreground="{DynamicResource Brush.Text.Secondary}" />
           </TextBlock>
         </DataTemplate>
         <DataTemplate DataType="lang:CallRow">
