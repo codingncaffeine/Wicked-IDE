@@ -351,6 +351,20 @@ public sealed class AgentWindowTests
         }
     }
 
+    /// <summary>
+    /// Python trusts the compiled copy of a file while the file's size and its time, to the second, are unchanged: an
+    /// agent that edits a file to the same length and runs it again at once would be shown what the old code did.
+    /// </summary>
+    [Fact]
+    public async Task ACommandTheAgentRunsLeavesNoCompiledPythonBehindToGoStale()
+    {
+        using var profile = new TempProfile();
+        var folder = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(folder);
+        var (exit, output, _) = await WorkspaceAgentTools.RunProcessAsync(OperatingSystem.IsWindows() ? "echo %PYTHONDONTWRITEBYTECODE%" : "echo $PYTHONDONTWRITEBYTECODE", folder, TestContext.Current.CancellationToken);
+        Assert.Equal((0, "1"), (exit, output.Trim()));
+    }
+
     [Fact]
     public void AnEditsPreviewShowsOnlyTheLinesThatDiffer()
     {

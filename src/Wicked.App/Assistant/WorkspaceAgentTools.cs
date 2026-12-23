@@ -619,6 +619,10 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         info.Environment["TERM"] = "dumb";
         info.Environment["NO_COLOR"] = "1";
         info.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        // Python keeps a compiled copy of each file and trusts it while the file's size and its time, to the second, are
+        // the same. An agent that edits a file to the same length and runs it again within that second would be shown
+        // the old code's result. Without the copies there is nothing stale to read, and no cache folders are left behind.
+        info.Environment["PYTHONDONTWRITEBYTECODE"] = "1";
         remote?.Redirect(info, stoppable: true);
         using var process = Process.Start(info) ?? throw new AgentToolException("The command did not start.");
         // A command on the other side is ended by closing its input, so that one stays open.

@@ -85,6 +85,10 @@ Wicked. Two settings in `settings.json` make standing rules, each a list of the 
 
 They are a guard against slips, not a sandbox: a command you allow can still do anything that command can do.
 
+A command starts in the project folder, gets no input, and is stopped after two minutes. The agent's edits are saved
+before it runs. Commands run with `PYTHONDONTWRITEBYTECODE=1`, so Python doesn't write `__pycache__` folders into your
+project and a test that runs right after an edit never picks up compiled code from before the edit.
+
 ## Next edits
 
 With a next-edit model installed, Wicked suggests the change that follows from the one you just made: the other uses of a
