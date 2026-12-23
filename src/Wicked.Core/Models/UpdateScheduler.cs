@@ -209,6 +209,7 @@ public sealed class UpdateScheduler : IAsyncDisposable
     private SweepResult Finish(SweepResult result)
     {
         if (result.Skipped is null) lock (_gate) _last = result;
+        Log.Info(Describe(result));
         try
         {
             Swept?.Invoke(result);
@@ -219,6 +220,30 @@ public sealed class UpdateScheduler : IAsyncDisposable
         }
 
         return result;
+    }
+
+    /// <summary>One line for the log per look, so a log shows whether and when updates were checked and what came of it.</summary>
+    internal static string Describe(SweepResult result)
+    {
+        if (result.Skipped is { } why)
+        {
+            return "Update check skipped: " + why switch
+            {
+                SweepSkip.Offline => "offline mode is on",
+                SweepSkip.NoNetwork => "no network",
+                SweepSkip.Disabled => "update checks are turned off",
+                _ => "another Wicked process is checking",
+            };
+        }
+
+        var parts = new List<string>();
+        if (result.Models is { } models) parts.Add($"{models.Checked} model repositories looked at, {models.Found.Count} with a newer upload");
+        if (result.Catalog is { } catalog) parts.Add(catalog.Changed ? "a newer catalog" : "catalog unchanged");
+        parts.Add(result.Engine is { } engine ? $"engine {engine.Id} available" : "engine up to date");
+        if (result.App is { } app) parts.Add($"Wicked {app.Version} available");
+        if (result.Applied.Count > 0) parts.Add($"{result.Applied.Count} updated automatically");
+        if (result.Problem is { } problem) parts.Add("problem: " + problem);
+        return "Update check: " + string.Join("; ", parts);
     }
 
     private async Task<SweepResult> LookAsync(CancellationToken ct)

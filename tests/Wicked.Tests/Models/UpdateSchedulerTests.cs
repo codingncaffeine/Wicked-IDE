@@ -364,4 +364,20 @@ public sealed class UpdateSchedulerTests
         Assert.Null(manual.Skipped);
         Assert.Equal(baseline + 1, rig.InfoRequests);
     }
+
+    [Fact]
+    public void EveryLookLeavesOneLineInTheLogSayingWhatItFoundOrWhyItDidNotLook()
+    {
+        // Two sessions shorter than the first look's delay left a log with no word about updates: nothing said whether a
+        // check had run. Each look, and each one skipped, now says so.
+        var at = DateTimeOffset.UnixEpoch;
+        Assert.Equal("Update check skipped: no network", UpdateScheduler.Describe(SweepResult.Skip(SweepSkip.NoNetwork, at)));
+        Assert.Equal("Update check skipped: update checks are turned off", UpdateScheduler.Describe(SweepResult.Skip(SweepSkip.Disabled, at)));
+
+        var found = new SweepResult(at, null, new UpdateCheck(3, 0, []), new CatalogRefresh(true, null, []), null, new AppRelease("0.0.7", "https://example.test/v0.0.7", null, null), [], null, null);
+        Assert.Equal("Update check: 3 model repositories looked at, 0 with a newer upload; a newer catalog; engine up to date; Wicked 0.0.7 available", UpdateScheduler.Describe(found));
+
+        var failed = new SweepResult(at, null, new UpdateCheck(2, 2, []), null, null, null, [], "None of the model repositories could be reached.", null);
+        Assert.EndsWith("; engine up to date; problem: None of the model repositories could be reached.", UpdateScheduler.Describe(failed), StringComparison.Ordinal);
+    }
 }
