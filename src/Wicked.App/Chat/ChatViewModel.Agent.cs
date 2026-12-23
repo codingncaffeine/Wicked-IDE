@@ -79,10 +79,15 @@ public sealed partial class ChatViewModel
     {
         if (CanUseAgent) _agentWanted = value;
         OnPropertyChanged(nameof(CanPlan));
+        WelcomeChanged();
     }
 
     /// <summary>A project came or went: Agent follows it, in the mode the user last chose.</summary>
-    private void FollowAgentAvailability() => AgentMode = CanUseAgent && _agentWanted;
+    private void FollowAgentAvailability()
+    {
+        AgentMode = CanUseAgent && _agentWanted;
+        WelcomeChanged(); // a folder can come with Agent left off
+    }
 
     public bool CanUseAgent => _host.Agent is not null;
 
@@ -99,6 +104,7 @@ public sealed partial class ChatViewModel
     {
         OnPropertyChanged(nameof(ActiveFileName));
         OnPropertyChanged(nameof(HasActiveFile));
+        OnPropertyChanged(nameof(Starters));
     }
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]

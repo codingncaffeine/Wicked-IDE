@@ -32,10 +32,10 @@
                        IsVisible="{Binding IsLoading}" Margin="0,3,0,0" />
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-          <Button Classes="quiet" Padding="5" Command="{Binding LoadCommand}" IsVisible="{Binding CanLoad}" ToolTip.Tip="Load into memory" AutomationProperties.Name="Load">
+          <Button Classes="quiet" Padding="5" Command="{Binding LoadCommand}" IsVisible="{Binding CanLoad}" ToolTip.Tip="Start it now" AutomationProperties.Name="Load">
             <shell:Icon Data="{StaticResource Icon.Play}" Size="14" />
           </Button>
-          <Button Classes="quiet" Padding="5" Command="{Binding UnloadCommand}" IsVisible="{Binding CanUnload}" ToolTip.Tip="Unload from memory" AutomationProperties.Name="Unload">
+          <Button Classes="quiet" Padding="5" Command="{Binding UnloadCommand}" IsVisible="{Binding CanUnload}" ToolTip.Tip="Stop it and free its memory" AutomationProperties.Name="Unload">
             <shell:Icon Data="{StaticResource Icon.Power}" Size="14" />
           </Button>
           <Button Classes="quiet" Padding="5" Command="{Binding RunSettingsCommand}" IsVisible="{Binding CanRun}" ToolTip.Tip="Run settings" AutomationProperties.Name="Run settings">

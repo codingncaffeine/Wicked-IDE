@@ -217,7 +217,7 @@ public sealed class ChatConversationsWindowTests
             var (window, shell) = world.Start(profile.Paths);
             Ui.PumpUntil(() => shell.Chat.SelectedModel is not null, 5);
             _ = shell.Chat.StartAsync();
-            Assert.Equal("System prompt", shell.Chat.PromptLabel);
+            Assert.Equal("Instructions", shell.Chat.PromptLabel);
 
             // The chip opens on this chat's prompt, in a box to type in.
             Input.Click(window, ChatUi.Control<Button>(window, "PromptChip"));
@@ -226,7 +226,7 @@ public sealed class ChatConversationsWindowTests
             Assert.Equal("", box.Text);
             box.Focus();
             box.Text = "Reply in French.";
-            Assert.True(Ui.PumpUntil(() => shell.Chat.PromptLabel == "Custom prompt", 5), "the chip does not say a prompt is set");
+            Assert.True(Ui.PumpUntil(() => shell.Chat.PromptLabel == "Your instructions", 5), "the chip does not say a prompt is set");
             Input.Chord(window, Key.Escape, RawInputModifiers.None);
             Ui.Pump(0.3);
 
@@ -263,7 +263,7 @@ public sealed class ChatConversationsWindowTests
 
             // Add a prompt in the editor and make it the default.
             Input.Click(window, ChatUi.Control<Button>(window, "PromptChip"));
-            Assert.True(Ui.PumpUntil(() => ChatUi.Named(window, "No system prompt") is not null, 5));
+            Assert.True(Ui.PumpUntil(() => ChatUi.Named(window, "No instructions") is not null, 5));
             Input.Click(window, ChatUi.Control<Button>(window, "EditPromptsButton"));
             Ui.Pump(0.4);
             Input.Click(window, ChatUi.Control<Button>(window, "AddPrompt"));
@@ -297,8 +297,8 @@ public sealed class ChatConversationsWindowTests
             Assert.True(Ui.PumpUntil(() => shell.Chat.Messages.Count == 0, 5));
             Assert.Equal("Terse", shell.Chat.PromptLabel);
             Input.Click(window, ChatUi.Control<Button>(window, "PromptChip"));
-            Assert.True(Ui.PumpUntil(() => ChatUi.Named(window, "No system prompt") is not null, 5));
-            Input.Click(window, ChatUi.Named(window, "No system prompt")!);
+            Assert.True(Ui.PumpUntil(() => ChatUi.Named(window, "No instructions") is not null, 5));
+            Input.Click(window, ChatUi.Named(window, "No instructions")!);
             Ui.Pump(0.4);
             ChatUi.Send(window, "plain");
             Assert.True(Ui.PumpUntil(() => world.Engine.Requests.Count == 2 && !shell.Chat.IsStreaming, 10));

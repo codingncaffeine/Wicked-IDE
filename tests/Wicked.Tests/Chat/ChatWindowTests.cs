@@ -185,6 +185,46 @@ public sealed class ChatWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
+    public async Task AnEmptyChatOffersSomethingToAskAndAClickWritesItWithoutSending()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "a.txt"), "one\n");
+        var world = WorldWithModels();
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            Assert.True(Ui.PumpUntil(() => shell.Chat.SelectedModel is not null, 5));
+            List<Button> Offers() => [.. window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("starter") && b.IsEffectivelyVisible)];
+            string? Said() => ChatUi.Control<TextBlock>(window, "WelcomeText").Text;
+            // Without a folder there is no project to speak of, and the way to one is said.
+            Assert.True(Ui.PumpUntil(() => Offers().Count == 2, 5));
+            Assert.Contains("Open a folder", Said(), StringComparison.Ordinal);
+
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Chat.AgentMode && Offers().Count == 3, 10));
+            Assert.Contains("asks before it changes anything", Said(), StringComparison.Ordinal);
+            var file = shell.Workbench.OpenAsync(Path.Combine(root, "a.txt"));
+            Assert.True(Ui.PumpUntil(() => file.IsCompleted && shell.Chat.Starters.Contains("Look for bugs in a.txt"), 5));
+            Ui.Pump(0.2);
+            ModelsUi.Shot(window, "chat-starters");
+            Input.Click(window, Offers()[0]);
+            Assert.Equal("Explain what this project does", shell.Chat.Draft);
+            Assert.True(Ui.PumpUntil(() => ChatUi.Control<TextBox>(window, "Composer").IsFocused, 5));
+            Assert.Empty(world.Engine.Requests);
+
+            // Agent off: nothing here promises work on the project.
+            shell.Chat.AgentMode = false;
+            Assert.True(Ui.PumpUntil(() => Offers().Count == 2, 5));
+            Assert.Contains("Turn on Agent", Said(), StringComparison.Ordinal);
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
     public async Task TheModelChipSwitchesTheModelEvenMidConversation()
     {
         using var profile = new TempProfile();

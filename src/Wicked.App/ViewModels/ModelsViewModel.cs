@@ -164,10 +164,10 @@ public sealed partial class InstalledRow(string id, ModelsViewModel owner) : Obs
         ? "Failed: " + (LoadError ?? Run.Error ?? "the model did not load")
         : Run.State switch
         {
-            RunState.Loaded => "Loaded",
-            RunState.Sleeping => "Loaded, asleep",
+            RunState.Loaded => "Running",
+            RunState.Sleeping => "Running, idle",
             RunState.Loading => Run.LoadProgress is { } p ? $"Loading {p.ToString("0%", CultureInfo.InvariantCulture)}" : "Loading…",
-            _ => "Not loaded",
+            _ => "Not running: starts when you use it",
         };
 
     /// <summary>The id the runtime knows this model by: its variant (<c>repo:Q4_K_M</c>) once matched, else the stored id.</summary>
@@ -319,7 +319,7 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
             ? $"Loading {loading.DisplayName}{(loading.LoadProgress is { } p ? " " + p.ToString("0%", CultureInfo.InvariantCulture) : "…")}"
             : loaded.Count > 0 ? loaded.Count == 1 ? loaded[0].DisplayName : $"{loaded[0].DisplayName} +{loaded.Count - 1}"
             : failed is not null ? $"{failed.DisplayName} failed to load"
-            : "No model loaded";
+            : "No model running";
     }
 
     /// <summary>

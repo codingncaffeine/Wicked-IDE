@@ -37,6 +37,17 @@ public partial class ChatView : UserControl
     }
 
     /// <summary>Puts the cursor in the composer.</summary>
+    private void OnStarter(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_chat is null || (sender as Control)?.DataContext is not string text) return;
+        _chat.Draft = text;
+        Dispatcher.UIThread.Post(() =>
+        {
+            Composer.Focus();
+            Composer.CaretIndex = text.Length;
+        }, DispatcherPriority.Input);
+    }
+
     public void FocusComposer() => Dispatcher.UIThread.Post(() => Composer.Focus(), DispatcherPriority.Input);
 
     // ── Keys ─────────────────────────────────────────────────────────────────────────────────────

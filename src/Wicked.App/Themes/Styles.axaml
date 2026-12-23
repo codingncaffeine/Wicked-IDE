@@ -379,6 +379,7 @@
     <Setter Property="BoxShadow" Value="0 16 48 0 #A6000000" />
   </Style>
   <Style Selector="Button.primary">
+    <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Background" Value="{DynamicResource Brush.Button}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Button.Text}" />
     <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
@@ -589,6 +590,22 @@
   </Style>
   <Style Selector="Button.secondary.small, Button.primary.small">
     <Setter Property="Padding" Value="10,4" />
+  </Style>
+  <!-- A question to begin a chat with. -->
+  <Style Selector="Button.starter">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="12,7" />
+  </Style>
+  <Style Selector="Button.starter:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
   </Style>
   <!-- A drop-down that opens a list of its own: outlined and as wide as its place, so it reads as a choice to make. -->
   <Style Selector="Button.picker">

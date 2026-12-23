@@ -59,7 +59,7 @@ public sealed partial class ModelChoice(string id, ChatViewModel owner) : Observ
         RunState.Loading => Progress is { } p ? $"Loading {p.ToString("0%", CultureInfo.InvariantCulture)}" : "Loading…",
         RunState.Sleeping => "Sleeping",
         RunState.Failed => Error is { Length: > 0 } e ? $"Failed: {e}" : "Failed",
-        _ => "Not loaded",
+        _ => "Starts when you send",
     };
 
     /// <summary>The state in the picker at the top of the chat, where "Not loaded" would read as something the user has to fix.</summary>
@@ -139,7 +139,7 @@ public sealed partial class PromptChoice(ChatViewModel owner, PromptPreset? pres
 {
     public PromptPreset? Preset { get; } = preset;
 
-    public string Name => Preset?.Name ?? "No system prompt";
+    public string Name => Preset?.Name ?? "No instructions";
 
     [ObservableProperty]
     private bool _isCurrent;
@@ -250,7 +250,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
     private bool _contextHigh;
 
     [ObservableProperty]
-    private string _promptLabel = "No system prompt";
+    private string _promptLabel = "Instructions";
 
     [ObservableProperty]
     private string _composerNote = "";
@@ -1070,8 +1070,8 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         PromptChoices.Clear();
         PromptChoices.Add(new PromptChoice(this, null) { IsCurrent = _systemPrompt.Length == 0 });
         foreach (var preset in _presets) PromptChoices.Add(new PromptChoice(this, preset) { IsCurrent = _systemPrompt == preset.Prompt && _systemPrompt.Length > 0 });
-        PromptLabel = _systemPrompt.Length == 0 ? "System prompt"
-            : _presets.FirstOrDefault(p => p.Prompt == _systemPrompt)?.Name ?? "Custom prompt";
+        PromptLabel = _systemPrompt.Length == 0 ? "Instructions"
+            : _presets.FirstOrDefault(p => p.Prompt == _systemPrompt)?.Name ?? "Your instructions";
         OnPropertyChanged(nameof(SystemPrompt));
     }
 

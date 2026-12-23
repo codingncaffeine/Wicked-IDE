@@ -59,7 +59,21 @@ public sealed partial class ChatViewModel
     /// <summary>The line under "Ask anything".</summary>
     public string WelcomeText => SelectedModel is { Outside: not null } m
         ? $"{m.Name} uses its own account and model, so your code may leave this PC. Enter sends, Shift+Enter starts a new line."
-        : "Everything runs on this PC. Enter sends, Shift+Enter starts a new line.";
+        : AgentMode ? "Everything runs on this PC. The model can read and change this project, and it asks before it changes anything."
+        : CanUseAgent ? "Everything runs on this PC. Turn on Agent below to let the model work on this project's files."
+        : "Everything runs on this PC. Open a folder to let the model work on its files.";
+
+    /// <summary>What an empty chat offers to begin with; none for a coding agent of another maker, which has its own ways.</summary>
+    public IReadOnlyList<string> Starters => SelectedModel?.Outside is not null ? []
+        : !AgentMode ? ["Explain how something works", "Write a small script for me"]
+        : ActiveFileName is { } file ? ["Explain what this project does", $"Look for bugs in {file}", "Add a feature to this project"]
+        : ["Explain what this project does", "Look for bugs in this project", "Add a feature to this project"];
+
+    private void WelcomeChanged()
+    {
+        OnPropertyChanged(nameof(WelcomeText));
+        OnPropertyChanged(nameof(Starters));
+    }
 
     private void WireOutside()
     {
@@ -94,7 +108,7 @@ public sealed partial class ChatViewModel
         OnPropertyChanged(nameof(ShowsAgentToggle));
         OnPropertyChanged(nameof(ShowsOutsideOptions));
         OnPropertyChanged(nameof(CanPlan));
-        OnPropertyChanged(nameof(WelcomeText));
+        WelcomeChanged();
         OnPropertyChanged(nameof(HasModels));
     }
 

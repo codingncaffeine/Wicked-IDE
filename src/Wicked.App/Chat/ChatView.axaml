@@ -139,7 +139,7 @@
 
         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
           <!-- The system prompt this chat keeps. -->
-          <Button Grid.Column="1" Name="PromptChip" Classes="chipbutton" HorizontalAlignment="Left" IsVisible="{Binding ShowsPrompt}" ToolTip.Tip="System prompt for this chat" AutomationProperties.Name="System prompt">
+          <Button Grid.Column="1" Name="PromptChip" Classes="chipbutton" HorizontalAlignment="Left" IsVisible="{Binding ShowsPrompt}" ToolTip.Tip="What the model is told before every question in this chat (its system prompt)" AutomationProperties.Name="System prompt">
             <!-- A grid, not a stack: the label trims when the row is narrow (this chip is the one that gives way). -->
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5">
               <shell:Icon Data="{StaticResource Icon.SlidersHorizontal}" Size="12" />
@@ -148,9 +148,9 @@
             <Button.Flyout>
               <Flyout Placement="TopEdgeAlignedLeft" ShowMode="Standard" Closed="OnPromptFlyoutClosed">
                 <StackPanel Width="320" Spacing="2">
-                  <TextBlock Classes="heading" Text="SYSTEM PROMPT FOR THIS CHAT" Margin="4,2,4,4" />
+                  <TextBlock Classes="heading" Text="INSTRUCTIONS FOR THIS CHAT" Margin="4,2,4,4" />
                   <TextBox Name="SystemPromptBox" Text="{Binding SystemPrompt}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="220"
-                           PlaceholderText="None: the model answers with its own defaults" Margin="0,0,0,8" AutomationProperties.Name="System prompt text" />
+                           PlaceholderText="For example: Answer briefly. Use C# unless I say otherwise." Margin="0,0,0,8" AutomationProperties.Name="System prompt text" />
                   <TextBlock Classes="heading" Text="PRESETS" Margin="4,2,4,2" />
                   <ItemsControl Name="PromptList" ItemsSource="{Binding PromptChoices}">
                     <ItemsControl.ItemTemplate>
@@ -206,10 +206,12 @@
                 <TextBlock Text="Agent" FontSize="{DynamicResource Font.Size.Small}" />
               </StackPanel>
             </ToggleButton>
-            <!-- Plan first: an icon alone, so the row keeps its width. -->
             <ToggleButton Name="PlanToggle" Classes="chipbutton" IsChecked="{Binding PlanMode}" IsVisible="{Binding CanPlan}"
                           ToolTip.Tip="Plan first: the agent only reads and answers with a plan; nothing changes until you run the plan" AutomationProperties.Name="Plan mode">
-              <shell:Icon Data="{StaticResource Icon.ListChecks}" Size="12" />
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <shell:Icon Data="{StaticResource Icon.ListChecks}" Size="12" />
+                <TextBlock Text="Plan" FontSize="{DynamicResource Font.Size.Small}" />
+              </StackPanel>
             </ToggleButton>
           </StackPanel>
           <!-- Pictures: only for a model that can see. -->
@@ -263,6 +265,19 @@
         <shell:Icon Data="{StaticResource Icon.Sparkles}" Size="26" StrokeWidth="1.4" Foreground="{DynamicResource Brush.Accent}" />
         <TextBlock Text="Ask anything" HorizontalAlignment="Center" FontWeight="SemiBold" />
         <TextBlock Classes="muted" TextAlignment="Center" TextWrapping="Wrap" Name="WelcomeText" Text="{Binding WelcomeText}" />
+        <!-- Something to begin with: a click writes it in the message box, where it can be changed before it is sent. -->
+        <ItemsControl Name="StarterList" ItemsSource="{Binding Starters}" Margin="0,8,0,0">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Button Classes="starter" Click="OnStarter" AutomationProperties.Name="{Binding}">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
 
       <!-- The conversation. A plain stack, not a virtualizing one: a streaming reply taller than the view made the
