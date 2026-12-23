@@ -16,6 +16,7 @@ namespace Wicked.Tests.Chat;
 [Collection(RealEngineCollection.Name)]
 public sealed class RealAgentTests
 {
+    [Trait("Tier", "Window")]
     [Fact]
     public async Task ARealModelBuildsAnAppFromAnEmptyFolder()
     {
