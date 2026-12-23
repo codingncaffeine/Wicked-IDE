@@ -480,12 +480,16 @@ public sealed class ModelRuntime : IModelRuntime, IAsyncDisposable
                     return adoptedClient;
                 }
 
+                // The router takes requests only with a key made for this run (RouterKeys): it goes in through the environment,
+                // so it is in no command line and no log, and out to the other Wicked processes through router.json.
+                var key = RouterKeys.New();
                 var options = new RouterOptions(engine.ServerPath, PresetPath, LogPath, ModelsMax: plan.ModelsMax, ExtraArguments: ["--no-webui"],
+                    Environment: new Dictionary<string, string>(StringComparer.Ordinal) { [RouterKeys.Variable] = key },
                     MaxConsecutiveFailures: Tuning.MaxConsecutiveFailures, RestartDelayBase: Tuning.RestartDelayBase);
                 var router = new RouterProcess(options, _http);
                 router.Exited += OnRouterExited;
                 // Each start, the first and every restart, says where the router listens now.
-                router.Started += (_, _) => ownership!.Publish(new RouterRuntimeInfo(router.BaseAddress.Port, router.ProcessId ?? 0, Environment.ProcessId, engine.Id, plan.ModelsMax, DateTimeOffset.UtcNow));
+                router.Started += (_, _) => ownership!.Publish(new RouterRuntimeInfo(router.BaseAddress.Port, router.ProcessId ?? 0, Environment.ProcessId, engine.Id, plan.ModelsMax, DateTimeOffset.UtcNow, key));
                 try
                 {
                     await router.StartAsync(ct).ConfigureAwait(false);

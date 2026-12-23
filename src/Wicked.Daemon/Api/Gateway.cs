@@ -318,6 +318,8 @@ internal static class Gateway
         request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
         if (http.Request.Headers.TryGetValue("anthropic-version", out var version)) request.Headers.TryAddWithoutValidation("anthropic-version", version.ToString());
         if (stream) request.Headers.Accept.ParseAdd("text/event-stream");
+        // The caller's key was for this gateway; the router has its own.
+        Wicked.Core.Engines.RouterKeys.Authorize(request);
 
         HttpResponseMessage response;
         try

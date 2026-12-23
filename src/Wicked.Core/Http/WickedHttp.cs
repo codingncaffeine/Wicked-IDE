@@ -45,7 +45,7 @@ public static class WickedHttp
             PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
             MaxConnectionsPerServer = 16,
         };
-        var client = new HttpClient(new OfflineHandler(offline ?? (() => IsOffline), new RedirectHandler(inner)))
+        var client = new HttpClient(new OfflineHandler(offline ?? (() => IsOffline), new RouterKeyHandler(new RedirectHandler(inner))))
         {
             Timeout = Timeout.InfiniteTimeSpan,
         };
@@ -67,6 +67,16 @@ public static class WickedHttp
         if (uri.IsLoopback) return true;
         return IPAddress.TryParse(uri.Host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip)
                || ip?.AddressFamily == AddressFamily.InterNetworkV6 && ip.IsIPv4MappedToIPv6 && IPAddress.IsLoopback(ip.MapToIPv4());
+    }
+
+    /// <summary>A request to a router of ours carries that router's key (see <see cref="Engines.RouterKeys"/>).</summary>
+    private sealed class RouterKeyHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Engines.RouterKeys.Authorize(request);
+            return base.SendAsync(request, cancellationToken);
+        }
     }
 
     private sealed class OfflineHandler(Func<bool> offline, HttpMessageHandler inner) : DelegatingHandler(inner)

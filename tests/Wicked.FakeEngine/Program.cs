@@ -181,6 +181,25 @@ var app = builder.Build();
 
 IResult Json(int status, JsonNode body) => Results.Text(body.ToJsonString(), "application/json", Encoding.UTF8, status);
 
+// As llama-server does with LLAMA_API_KEY set: everything but /health needs the key, so a request Wicked sends without it fails.
+var apiKey = Environment.GetEnvironmentVariable("LLAMA_API_KEY");
+if (apiKey is { Length: > 0 })
+{
+    app.Use(async (http, next) =>
+    {
+        if (http.Request.Path == "/health" || http.Request.Headers.Authorization.ToString() == "Bearer " + apiKey)
+        {
+            await next(http);
+            return;
+        }
+
+        Log("unauthorized", e => e["path"] = http.Request.Path.ToString());
+        http.Response.StatusCode = 401;
+        http.Response.ContentType = "application/json";
+        await http.Response.WriteAsync("""{"error":{"message":"Invalid API Key","type":"authentication_error","code":401}}""");
+    });
+}
+
 app.MapGet("/health", () => Json(200, new JsonObject { ["status"] = "ok" }));
 
 app.MapGet("/models", (HttpContext http) =>

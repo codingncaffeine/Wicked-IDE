@@ -261,4 +261,56 @@ public sealed class ModelRuntimeTests
 
         Assert.Throws<ArgumentException>(() => Process.GetProcessById(pid));
     }
+
+    [Fact]
+    public async Task TheRouterTakesRequestsOnlyWithTheKeyOfItsRunAndTheKeyIsInNoLog()
+    {
+        await using var rig = await RuntimeRig.StartAsync();
+
+        await rig.Runtime.LoadAsync(RuntimeRig.ChatId, Ct);
+
+        var info = Wicked.Core.Engines.RouterOwnership.Read(rig.Paths)!;
+        Assert.Matches("^[0-9a-f]{64}$", info.Key);
+        // Wicked's own requests carried it: the stand-in, like llama-server with a key, refused none of them.
+        Assert.DoesNotContain(rig.FakeLog(), e => e.GetProperty("t").GetString() == "unauthorized");
+        Assert.Equal(RunState.Loaded, rig.Model(RuntimeRig.ChatId).State);
+
+        // Anything else on the machine is refused; only the health check answers without the key.
+        using var stranger = new HttpClient();
+        var router = rig.Runtime.Router!.BaseAddress;
+        using (var models = await stranger.GetAsync(new Uri(router, "models"), Ct)) Assert.Equal(System.Net.HttpStatusCode.Unauthorized, models.StatusCode);
+        using (var chat = await stranger.PostAsync(new Uri(router, "v1/chat/completions"), new StringContent("{}"), Ct)) Assert.Equal(System.Net.HttpStatusCode.Unauthorized, chat.StatusCode);
+        using (var health = await stranger.GetAsync(new Uri(router, "health"), Ct)) Assert.Equal(System.Net.HttpStatusCode.OK, health.StatusCode);
+
+        // The key went in through the environment: it is in no command line, so not in the router's log either.
+        Assert.DoesNotContain(info.Key!, await File.ReadAllTextAsync(rig.Runtime.LogPath, Ct), StringComparison.Ordinal);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Wicked.Core.Engines.RouterOwnership.InfoPath(rig.Paths)));
+        }
+    }
+
+    [Fact]
+    public async Task AnotherWickedProcessLearnsTheKeyWithTheRoutersAddress()
+    {
+        await using var rig = await RuntimeRig.StartAsync();
+        await rig.Runtime.LoadAsync(RuntimeRig.ChatId, Ct);
+        var port = rig.Runtime.Router!.BaseAddress.Port;
+        var key = Wicked.Core.Engines.RouterKeys.For(port);
+        Assert.NotNull(key);
+
+        // A process that has not seen this router knows no key for it, until it reads where the router is.
+        Wicked.Core.Engines.RouterKeys.Set(port, null);
+        Assert.Null(Wicked.Core.Engines.RouterKeys.For(port));
+        Assert.Equal(port, Wicked.Core.Engines.RouterOwnership.Read(rig.Paths)!.Port);
+        Assert.Equal(key, Wicked.Core.Engines.RouterKeys.For(port));
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(rig.Runtime.Router.BaseAddress, "models"));
+        Wicked.Core.Engines.RouterKeys.Authorize(request);
+        Assert.Equal("Bearer " + key, request.Headers.Authorization!.ToString());
+        // A request to anything else is left alone.
+        using var elsewhere = new HttpRequestMessage(HttpMethod.Get, new Uri("https://example.org:" + port + "/models"));
+        Wicked.Core.Engines.RouterKeys.Authorize(elsewhere);
+        Assert.Null(elsewhere.Headers.Authorization);
+    }
 }

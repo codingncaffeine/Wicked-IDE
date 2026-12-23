@@ -14,7 +14,8 @@ namespace Wicked.Core.Engines;
 /// <param name="EngineTag">The engine install the router was started from, e.g. <c>b11765-cpu</c>.</param>
 /// <param name="ModelsMax">How many models the router was started to hold at once.</param>
 /// <param name="StartedAt">When this router process was started.</param>
-public sealed record RouterRuntimeInfo(int Port, int RouterPid, int OwnerPid, string? EngineTag, int ModelsMax, DateTimeOffset StartedAt);
+/// <param name="Key">The key the router takes requests with (<see cref="RouterKeys"/>); null for a router started without one.</param>
+public sealed record RouterRuntimeInfo(int Port, int RouterPid, int OwnerPid, string? EngineTag, int ModelsMax, DateTimeOffset StartedAt, string? Key = null);
 
 /// <summary>
 /// One router per profile (D3, D10). The process that supervises the router holds an exclusive lock on <c>router.lock</c> in the
@@ -61,7 +62,11 @@ public sealed class RouterOwnership : IDisposable
         try
         {
             var path = InfoPath(paths);
-            return File.Exists(path) ? JsonSerializer.Deserialize<RouterRuntimeInfo>(File.ReadAllText(path), Json) : null;
+            if (!File.Exists(path)) return null;
+            var info = JsonSerializer.Deserialize<RouterRuntimeInfo>(File.ReadAllText(path), Json);
+            // Whoever learns where the router is learns its key with it.
+            if (info is not null) RouterKeys.Set(info.Port, info.Key);
+            return info;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -73,8 +78,14 @@ public sealed class RouterOwnership : IDisposable
     public void Publish(RouterRuntimeInfo info)
     {
         var temp = _infoPath + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(info, Json));
+        // The file holds the router's key: it is the user's alone from the moment it exists (Windows keeps a profile's
+        // files to their user already).
+        File.Delete(temp);
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        using (var file = new StreamWriter(temp, new System.Text.UTF8Encoding(false), options)) file.Write(JsonSerializer.Serialize(info, Json));
         File.Move(temp, _infoPath, overwrite: true);
+        RouterKeys.Set(info.Port, info.Key);
         _published = true;
     }
 
