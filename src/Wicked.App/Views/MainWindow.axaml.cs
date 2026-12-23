@@ -485,8 +485,18 @@ public partial class MainWindow : Window, IWorkbenchDialogs
         if (WindowState != WindowState.Normal) return;
         if ((Screens.ScreenFromWindow(this) ?? Screens.Primary) is not { } screen)
         {
-            Log.Info("Window: no screen reported, so the window cannot be fitted to one");
+            // Native Wayland names its screens a moment after the window opens: the window is fitted when they arrive.
+            if (_waitingForAScreen) return;
+            _waitingForAScreen = true;
+            Log.Info("Window: no screen reported yet, so the window is fitted when one is");
+            Screens.Changed += OnScreensChanged;
             return;
+        }
+
+        if (_waitingForAScreen)
+        {
+            _waitingForAScreen = false;
+            Screens.Changed -= OnScreensChanged;
         }
 
         // The screen's area is in its own units at its own scaling: pixels on X11 and Windows, already logical on Wayland.
@@ -504,6 +514,10 @@ public partial class MainWindow : Window, IWorkbenchDialogs
         Height = fit.Size.Height;
         Position = fit.Position;
     }
+
+    private bool _waitingForAScreen;
+
+    private void OnScreensChanged(object? sender, EventArgs e) => FitToScreen();
 
     /// <summary>The size (in the window's units) and place (in the screen's pixels) that fit a window into a working area; null when it fits already.</summary>
     internal static (Size Size, PixelPoint Position)? Fit(Size window, Size minimum, PixelRect area, double scale)
