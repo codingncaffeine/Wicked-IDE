@@ -400,7 +400,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         var request = BuildRequest(model, assistant);
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
-        var turn = AgentMode && _host.Agent is { } tools ? AgentPumpAsync(request, assistant, tools, ct) : PumpAsync(request, assistant, ct);
+        var turn = AgentMode && _host.Agent is { } tools ? AgentPumpAsync(request, assistant, tools, model.ContextSize ?? _contextSize, ct) : PumpAsync(request, assistant, ct);
         _turn = turn;
         TurnResult result;
         try

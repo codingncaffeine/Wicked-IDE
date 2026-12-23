@@ -156,6 +156,7 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
             if (root.ValueKind != JsonValueKind.Object) return default;
             if (root.TryGetProperty("error", out var error))
             {
+                if (OutOfContext(error) is { } full) throw new ChatException(full);
                 throw new ChatException(error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString()! : error.ToString());
             }
 
@@ -201,6 +202,14 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
 
             return new Parsed(content, reasoning, finish, usage, tools);
         }
+    }
+
+    /// <summary>The engine's "the request exceeds the available context size" (type <c>exceed_context_size_error</c>), in words a person can act on.</summary>
+    internal static string? OutOfContext(JsonElement error)
+    {
+        if (error.ValueKind != JsonValueKind.Object || !error.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String) return null;
+        if (type.GetString() != "exceed_context_size_error") return null;
+        return AgentContext.OutOfContext(error.TryGetProperty("n_ctx", out var n) && n.TryGetInt32(out var size) ? size : null);
     }
 
     private static int Int(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
@@ -310,6 +319,7 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
             using var doc = JsonDocument.Parse(text);
             if (doc.RootElement.TryGetProperty("error", out var error))
             {
+                if (OutOfContext(error) is { } full) return full;
                 if (error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var m) && m.GetString() is { Length: > 0 } message) return message;
                 if (error.ValueKind == JsonValueKind.String) return error.GetString()!;
             }

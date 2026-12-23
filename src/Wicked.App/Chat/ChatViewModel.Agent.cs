@@ -81,7 +81,11 @@ public sealed partial class ChatViewModel
         public Task UpdateAsync(Action change) => Dispatcher.UIThread.InvokeAsync(change).GetTask();
     }
 
-    private Task<TurnResult> AgentPumpAsync(ChatRequest request, ChatMessageViewModel target, IAgentTools tools, CancellationToken ct) => Task.Run(async () =>
+    /// <summary>
+    /// One agent turn. <paramref name="contextSize"/> is the context the model is loaded with when that is known already (the
+    /// engine's own count replaces it after the first round): the conversation is kept inside it by dropping old tool output.
+    /// </summary>
+    private Task<TurnResult> AgentPumpAsync(ChatRequest request, ChatMessageViewModel target, IAgentTools tools, int? contextSize, CancellationToken ct) => Task.Run(async () =>
     {
         var renderer = new StreamRenderer(target.PostFrame);
         renderer.Start();
@@ -100,6 +104,13 @@ public sealed partial class ChatViewModel
             var system = request.Messages.FirstOrDefault(m => m.Role == ChatRole.System)?.Content;
             messages.Add(new ChatMessage(ChatRole.System, AgentInstructions + "\n" + workspace + (system is { Length: > 0 } ? "\n" + system : "")));
             messages.AddRange(request.Messages.Where(m => m.Role != ChatRole.System));
+            // Earlier turns ride along with their tool calls: make room before the first request, by estimate.
+            if (contextSize is > 0)
+            {
+                var start = AgentContext.Estimate(messages) + tools.Definitions.Sum(t => AgentContext.Estimate(t.Description) + AgentContext.Estimate(t.Parameters.GetRawText()));
+                if (start > contextSize.Value * AgentContext.Full) AgentContext.Trim(messages, start - (int)(contextSize.Value * AgentContext.Target), keepLast: 1);
+            }
+
             for (var round = 0; round < MaxAgentSteps; round++)
             {
                 var calls = new SortedDictionary<int, (string? Id, string? Name, StringBuilder Arguments)>();
@@ -130,18 +141,57 @@ public sealed partial class ChatViewModel
                     }
                 }
 
+                var window = usage?.ContextSize ?? contextSize;
+                // Cut off at a length limit: the last call is half written, so none of them is run, and the turn says why.
+                if (reason == "length")
+                {
+                    error = AgentContext.CutOffReason(usage, window);
+                    break;
+                }
+
                 // No calls: the model has answered.
                 if (calls.Count == 0 || reason == "cancelled") break;
-                var made = calls.Select((kv, i) => new ChatToolCall(kv.Value.Id ?? $"call_{round}_{i}", kv.Value.Name ?? "", kv.Value.Arguments.ToString())).ToList();
+                // A call whose arguments are not a JSON object is not run, and is kept as an empty one: the engine refuses a
+                // conversation that shows it a call it cannot parse, which would end every later turn of this chat.
+                var broken = new HashSet<string>(StringComparer.Ordinal);
+                var made = calls.Select((kv, i) =>
+                {
+                    var id = kv.Value.Id ?? $"call_{round}_{i}";
+                    var arguments = kv.Value.Arguments.Length == 0 ? "{}" : kv.Value.Arguments.ToString();
+                    if (AgentContext.IsJsonObject(arguments)) return new ChatToolCall(id, kv.Value.Name ?? "", arguments);
+                    broken.Add(id);
+                    return new ChatToolCall(id, kv.Value.Name ?? "", "{}");
+                }).ToList();
                 var asked = new ChatMessage(ChatRole.Assistant, said.ToString(), ToolCalls: made);
                 messages.Add(asked);
                 await Dispatcher.UIThread.InvokeAsync(() => target.Transcript.Add(asked));
+                var added = 0;
                 foreach (var call in made)
                 {
-                    var answer = await tools.RunAsync(call, steps, ct).ConfigureAwait(false);
+                    string answer;
+                    if (broken.Contains(call.Id))
+                    {
+                        var step = await steps.AddAsync("Icon.CircleAlert", $"{call.Name}: the call was not complete").ConfigureAwait(false);
+                        await steps.UpdateAsync(() => step.State = StepState.Failed).ConfigureAwait(false);
+                        answer = $"The arguments of this {call.Name} call were not a complete JSON object, so nothing was done. Send the call again, whole.";
+                    }
+                    else
+                    {
+                        answer = AgentContext.Cap(await tools.RunAsync(call, steps, ct).ConfigureAwait(false), window);
+                    }
+
                     var told = new ChatMessage(ChatRole.Tool, answer, ToolCallId: call.Id);
                     messages.Add(told);
+                    added += AgentContext.Estimate(told);
                     await Dispatcher.UIThread.InvokeAsync(() => target.Transcript.Add(told));
+                }
+
+                // What the engine counted for this round, plus the answers just added, is the next request: when that nears
+                // the context, old tool output goes (this round's stays).
+                if (window is > 0 && usage is not null)
+                {
+                    var next = usage.PromptTokens + usage.CompletionTokens + added;
+                    if (next > window.Value * AgentContext.Full) AgentContext.Trim(messages, next - (int)(window.Value * AgentContext.Target), keepLast: made.Count + 1);
                 }
 
                 if (said.Length > 0)

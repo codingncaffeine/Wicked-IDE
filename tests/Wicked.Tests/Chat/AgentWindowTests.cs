@@ -161,4 +161,147 @@ public sealed class AgentWindowTests
             return 0;
         });
     }
+
+    /// <summary>A reply that stops at a length limit with its tool call half written, as the engine sends it.</summary>
+    private static async IAsyncEnumerable<ChatChunk> CutOff(string arguments, int prompt, int completion, int context, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await Task.Delay(10, ct);
+        yield return new ContentDelta("Let me write the file.");
+        yield return new ToolCallDelta(0, "c1", "create_file", "");
+        yield return new ToolCallDelta(0, null, null, arguments);
+        yield return new ChatUsage(prompt, completion, null, context);
+        yield return new ChatFinished("length");
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task AReplyCutOffInTheMiddleOfACallRunsNothingAndSaysTheContextIsFull()
+    {
+        // 2026-10-25: a model loaded with 4096 tokens was cut off while writing a file; the half-written call was run and
+        // then sent back, and the engine refused the conversation with a JSON parse error.
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 4096, null));
+        world.Engine.Script = (_, ct) => CutOff("""{"path":"App.cs","content":"using Avalonia;""", 3682, 413, 4096, ct);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel, 5));
+            chat.AgentMode = true;
+            chat.Draft = "build the app";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 10));
+            var reply = chat.Messages.Last();
+            Assert.Contains("filled the model's context (4,096 tokens)", reply.Error, StringComparison.Ordinal);
+            Assert.Contains("larger context", reply.Error, StringComparison.Ordinal);
+            // The half-written call was not run, not shown as a step, and no second request went out.
+            Assert.Empty(reply.Steps);
+            Assert.False(File.Exists(Path.Combine(root, "App.cs")));
+            Assert.Single(world.Engine.Requests);
+            Assert.Empty(reply.Transcript);
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ACallThatIsNotJsonIsNotRunAndIsShownToTheEngineAsAnEmptyOne()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 16384, null));
+        world.Engine.Script = (request, ct) => request.Messages.Any(m => m.Role == ChatRole.Tool)
+            ? FakeEngine.Reply("I will send it again.", 1, TimeSpan.FromMilliseconds(5), ct)
+            : Call("c1", "create_file", """{"path":"App.cs","content":"using Avalonia;""", ct);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel, 5));
+            chat.AgentMode = true;
+            chat.Draft = "build the app";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 10));
+            var reply = chat.Messages.Last();
+            Assert.Null(reply.Error);
+            Assert.Equal(StepState.Failed, Assert.Single(reply.Steps).State);
+            Assert.False(File.Exists(Path.Combine(root, "App.cs")));
+            // What the engine is shown again must parse: the engine answers 500 to a call whose arguments do not.
+            var second = world.Engine.Requests.Last().Messages;
+            Assert.Equal("{}", second.Single(m => m.ToolCalls is not null).ToolCalls![0].Arguments);
+            Assert.Contains(second, m => m.Role == ChatRole.Tool && m.Content.Contains("not a complete JSON object", StringComparison.Ordinal));
+            window.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>A call, with the engine's count of the conversation so far.</summary>
+    private static async IAsyncEnumerable<ChatChunk> CallCounted(string id, string name, string arguments, int prompt, int context, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await foreach (var chunk in Call(id, name, arguments, ct).WithCancellation(ct))
+        {
+            if (chunk is ChatFinished) yield return new ChatUsage(prompt, 40, null, context);
+            yield return chunk;
+        }
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task OldToolOutputIsDroppedBeforeTheContextFillsAndTheNewestIsKept()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        // Each file is about 2,000 tokens; the model reads three, and its context holds 8,192.
+        foreach (var name in new[] { "a.txt", "b.txt", "c.txt" }) File.WriteAllText(Path.Combine(root, name), string.Join('\n', Enumerable.Repeat(name + " " + new string('z', 50), 100)));
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        // The conversation is one list the turn goes on changing: what each request showed the engine is noted as it arrives.
+        var shown = new List<List<string>>();
+        world.Engine.Script = (request, ct) =>
+        {
+            lock (shown) shown.Add([.. request.Messages.Where(m => m.Role == ChatRole.Tool).Select(m => m.Content)]);
+            return Next(request, ct);
+        };
+        static IAsyncEnumerable<ChatChunk> Next(ChatRequest request, CancellationToken ct) => request.Messages.Count(m => m.Role == ChatRole.Tool) switch
+        {
+            0 => CallCounted("c1", "read_file", """{"path":"a.txt"}""", 1000, 8192, ct),
+            1 => CallCounted("c2", "read_file", """{"path":"b.txt"}""", 3100, 8192, ct),
+            2 => CallCounted("c3", "read_file", """{"path":"c.txt"}""", 5200, 8192, ct),
+            _ => FakeEngine.Reply("Read all three.", 1, TimeSpan.FromMilliseconds(5), ct),
+        };
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel, 5));
+            chat.AgentMode = true;
+            chat.IncludeActiveFile = false;
+            chat.Draft = "read the three files";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 15));
+            Assert.Null(chat.Messages.Last().Error);
+            // The third request still had everything (5,200 counted, under three quarters of 8,192)...
+            Assert.Equal(4, shown.Count);
+            Assert.Equal(2, shown[2].Count);
+            Assert.All(shown[2], answer => Assert.NotEqual(AgentContext.Dropped, answer));
+            // ...the fourth would have been about 7,300 tokens: the two oldest answers went, the newest stayed whole.
+            Assert.Equal([AgentContext.Dropped, AgentContext.Dropped], shown[3].Take(2));
+            Assert.StartsWith("1: c.txt", shown[3][2], StringComparison.Ordinal);
+            window.Close();
+            return 0;
+        });
+    }
 }
