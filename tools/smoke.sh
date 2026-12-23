@@ -39,8 +39,8 @@ xvfb-run -a dbus-run-session --config-file="$root/packaging/isolated-bus.conf" "
 wrapper=$!
 apid=""
 for _ in $(seq 1 100); do
+    # Only ever the window this script started (a child of its own wrapper): a Wicked the user has open is never looked for.
     apid=$(pgrep -P "$(pgrep -P "$wrapper" -d, || echo 0)" -x wicked 2>/dev/null || true)
-    [ -z "$apid" ] && apid=$(pgrep -x -n wicked || true)
     grep -q "Windowing:" "$root/scratch/smoke/app.out" 2>/dev/null && break
     sleep 0.1
 done
