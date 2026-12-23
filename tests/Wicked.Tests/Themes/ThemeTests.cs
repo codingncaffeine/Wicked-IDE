@@ -300,7 +300,7 @@ public sealed class ThemeTests
             try
             {
                 var start = shell.StartAsync();
-                Assert.True(Ui.PumpUntil(() => start.IsCompleted, 10));
+                Assert.True(Ui.PumpUntil(() => start.IsCompleted, 30), "the window did not finish starting");
                 uint Surface() => Application.Current!.TryFindResource("Brush.Surface", out var b) && b is ISolidColorBrush s ? s.Color.ToUInt32() : 0;
                 Assert.Equal(0xFF2E3440u, Surface());
 

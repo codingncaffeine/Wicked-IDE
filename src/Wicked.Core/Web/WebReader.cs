@@ -31,8 +31,8 @@ public sealed class WebReader : IDisposable
     /// <param name="inner">Stands in for the network in tests, for pages and searches both.</param>
     public WebReader(HttpMessageHandler? inner = null)
     {
-        _pages = WickedHttp.CreateClient(inner ?? PublicOnly(), redirects: false);
-        _search = inner is null ? WickedHttp.Shared : WickedHttp.CreateClient(inner);
+        _pages = WickedHttp.CreateClient(inner ?? PublicOnly(), inner is null ? null : () => false, redirects: false);
+        _search = inner is null ? WickedHttp.Shared : WickedHttp.CreateClient(inner, () => false);
     }
 
     /// <summary>The address as the agent may open it, or the reason it may not.</summary>

@@ -589,8 +589,10 @@ public sealed class TextView
     public float XOf(int line, int column)
     {
         if (TryShaped(line, out var shaped)) return shaped.XOf(column);
-        return TextNavigation.VisualColumn(LineText(line), column, Options.TabSize) * Fonts.CharAdvance;
+        return GridX(line, column);
     }
+
+    private float GridX(int line, int column) => TextNavigation.VisualColumn(LineText(line), column, Options.TabSize) * Fonts.CharAdvance;
 
     private int ColumnAt(int line, float x)
     {
@@ -654,8 +656,11 @@ public sealed class TextView
             // A row of a wrapped line: the line drawn shifted so the row's first character sits at its indent, clipped to the row.
             var (start, end) = wrap.Segment(line, sub, key.Text.Length);
             var lastSub = sub == wrap.RowsOf(line) - 1;
-            var left = XOf(line, start);
-            var right = lastSub ? float.PositiveInfinity : XOf(line, end);
+            // Measured on the shape this frame draws: a shape that arrives while the frame is built would put the later rows'
+            // edges beside the earlier ones'.
+            float Edge(int column) => shaped?.XOf(column) ?? GridX(line, column);
+            var left = Edge(start);
+            var right = lastSub ? float.PositiveInfinity : Edge(end);
             lines.Add(new FrameLine(line, y, shaped, key.Text, key.Tokens, key.Colors, currentLines.Contains(line), FoldMark(line), sub, lastSub, left, right, wrap.IndentOf(line, sub) - left));
         }
 
