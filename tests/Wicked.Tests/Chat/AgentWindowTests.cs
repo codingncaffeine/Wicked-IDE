@@ -134,6 +134,16 @@ public sealed class AgentWindowTests
     }
 
     [Fact]
+    public void AWrongFolderIsAnsweredWithWhereTheFileIs()
+    {
+        string[] files = ["Shop/Cart.cs", "Old/SmartCart.cs", "report.py"];
+        Assert.Equal(" The project has Shop/Cart.cs.", WorkspaceAgentTools.SameName(files, "../../bin/Shop/Cart.cs"));
+        Assert.Equal(" The project has report.py.", WorkspaceAgentTools.SameName(files, "src/report.py"));
+        Assert.Equal(" The project has Shop/Cart.cs.", WorkspaceAgentTools.SameName(files, "bin\\Shop\\Cart.cs"));
+        Assert.Equal("", WorkspaceAgentTools.SameName(files, "Shop/None.cs"));
+    }
+
+    [Fact]
     public void ATextFoundTwiceIsShownInBothPlacesWithTheLinesAroundIt() =>
         Assert.Equal("It is in these places:\n\nLine 2:\na\nx\nb\nc\n\nLine 5:\nb\nc\nx\nd", WorkspaceAgentTools.Places("a\nx\nb\nc\nx\nd", "x"));
 

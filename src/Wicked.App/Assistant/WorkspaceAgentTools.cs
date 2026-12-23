@@ -60,7 +60,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         var root = Path.GetFullPath(Root);
         var full = Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
         var prefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
-        if (full != root && !full.StartsWith(prefix, StringComparison.Ordinal)) throw new AgentToolException($"{relative} is outside the project folder.");
+        if (full != root && !full.StartsWith(prefix, StringComparison.Ordinal)) throw new AgentToolException($"{relative} is outside the project folder.{MeantFor(relative)}");
         return full;
     }
 
@@ -226,7 +226,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
     private async Task<string> ReadAsync(string path, int? from, int? to, CancellationToken ct)
     {
         var full = Resolve(path);
-        var text = await TextOfAsync(full, ct) ?? throw new AgentToolException($"{path} does not exist.");
+        var text = await TextOfAsync(full, ct) ?? throw new AgentToolException($"{path} does not exist.{MeantFor(path)}");
         var lines = text.Split('\n');
         var start = Math.Clamp((from ?? 1) - 1, 0, Math.Max(0, lines.Length - 1));
         var end = Math.Clamp(to ?? start + ReadLineCap, start + 1, lines.Length);
@@ -301,7 +301,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
     private async Task<string> EditAsync(IAgentSteps steps, AgentStep step, string path, string? oldText, string newText, CancellationToken ct)
     {
         var full = Resolve(path);
-        var text = await TextOfAsync(full, ct) ?? throw new AgentToolException($"{path} does not exist; use create_file.");
+        var text = await TextOfAsync(full, ct) ?? throw new AgentToolException($"{path} does not exist; use create_file to make it.{MeantFor(path)}");
         // An empty file has no old text to name: whatever is sent for it becomes its text.
         var blank = string.IsNullOrWhiteSpace(text);
         var whole = oldText is null || blank && string.IsNullOrWhiteSpace(oldText);
@@ -353,6 +353,16 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
 
     /// <summary>The files the agent edited in the editor since they were last saved, with the turn that did it and the text it left.</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (IAgentSteps Turn, string After)> _unsaved = new(StringComparer.Ordinal);
+
+    /// <summary>The project's files with the name of one that is not there: a model often has the name right and the folder wrong.</summary>
+    private string MeantFor(string path) => shell.Workbench.Index is { } index ? SameName([.. index.Files.Select(Relative)], path) : "";
+
+    internal static string SameName(IReadOnlyList<string> files, string path)
+    {
+        var name = path[(path.LastIndexOfAny(['/', '\\']) + 1)..]; // not a path of this machine: a model writes either slash
+        var same = files.Where(f => f.EndsWith(name, StringComparison.OrdinalIgnoreCase) && (f.Length == name.Length || f[^(name.Length + 1)] == '/')).Take(5).ToList();
+        return name.Length == 0 || same.Count == 0 ? "" : $" The project has {string.Join(", ", same)}.";
+    }
 
     /// <summary>Each place (the first few) that holds the text, with the lines around it: what a model needs to say which one it means.</summary>
     internal static string Places(string text, string wanted)
