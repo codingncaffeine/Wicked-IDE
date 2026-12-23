@@ -1,68 +1,68 @@
-<!-- Wicked Dark: the default theme's tokens. Every surface takes its color from a key here, never a literal, so a theme
+<!-- Nordic: the default theme's tokens. Every surface takes its color from a key here, never a literal, so a theme
      replaces this one dictionary and the whole window follows. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!-- Surfaces: the ground shows between the floating panels; panels and the editor sit on it. -->
-  <SolidColorBrush x:Key="Brush.Ground" Color="#0D0E11" />
-  <SolidColorBrush x:Key="Brush.Surface" Color="#15171B" />
-  <SolidColorBrush x:Key="Brush.Editor" Color="#111216" />
-  <SolidColorBrush x:Key="Brush.Raised" Color="#1D2026" />
-  <SolidColorBrush x:Key="Brush.Hover" Color="#232730" />
-  <SolidColorBrush x:Key="Brush.Pressed" Color="#2A2E38" />
+  <SolidColorBrush x:Key="Brush.Ground" Color="#242933" />
+  <SolidColorBrush x:Key="Brush.Surface" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.Editor" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.Raised" Color="#3B4252" />
+  <SolidColorBrush x:Key="Brush.Hover" Color="#434C5E" />
+  <SolidColorBrush x:Key="Brush.Pressed" Color="#4C566A" />
 
   <!-- Lines -->
-  <SolidColorBrush x:Key="Brush.Border.Subtle" Color="#1F2228" />
-  <SolidColorBrush x:Key="Brush.Border" Color="#2C3038" />
-  <SolidColorBrush x:Key="Brush.Border.Focus" Color="#8B7BF7" />
+  <SolidColorBrush x:Key="Brush.Border.Subtle" Color="#353C4A" />
+  <SolidColorBrush x:Key="Brush.Border" Color="#434C5E" />
+  <SolidColorBrush x:Key="Brush.Border.Focus" Color="#88C0D0" />
 
   <!-- Ink -->
-  <SolidColorBrush x:Key="Brush.Text" Color="#E7E9EE" />
-  <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#A2A8B4" />
-  <SolidColorBrush x:Key="Brush.Text.Muted" Color="#6C7280" />
-  <SolidColorBrush x:Key="Brush.Text.OnAccent" Color="#0D0E11" />
+  <SolidColorBrush x:Key="Brush.Text" Color="#ECEFF4" />
+  <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#C5CCDA" />
+  <SolidColorBrush x:Key="Brush.Text.Muted" Color="#8E99B0" />
+  <SolidColorBrush x:Key="Brush.Text.OnAccent" Color="#2E3440" />
 
   <!-- Accent -->
-  <SolidColorBrush x:Key="Brush.Accent" Color="#8B7BF7" />
-  <SolidColorBrush x:Key="Brush.Accent.Hover" Color="#A194FA" />
-  <SolidColorBrush x:Key="Brush.Accent.Subtle" Color="#268B7BF7" />
+  <SolidColorBrush x:Key="Brush.Accent" Color="#88C0D0" />
+  <SolidColorBrush x:Key="Brush.Accent.Hover" Color="#9FCFDC" />
+  <SolidColorBrush x:Key="Brush.Accent.Subtle" Color="#2E88C0D0" />
 
   <!-- Status -->
-  <SolidColorBrush x:Key="Brush.Success" Color="#3FCF8E" />
-  <SolidColorBrush x:Key="Brush.Warning" Color="#F2B84B" />
-  <SolidColorBrush x:Key="Brush.Danger" Color="#F0616D" />
+  <SolidColorBrush x:Key="Brush.Success" Color="#A3BE8C" />
+  <SolidColorBrush x:Key="Brush.Warning" Color="#EBCB8B" />
+  <SolidColorBrush x:Key="Brush.Danger" Color="#D0707A" />
 
   <!-- Search results: the matched text, and what a replacement would put there. -->
-  <SolidColorBrush x:Key="Brush.Match" Color="#40F2B84B" />
-  <SolidColorBrush x:Key="Brush.Inserted" Color="#402EA043" />
+  <SolidColorBrush x:Key="Brush.Match" Color="#45EBCB8B" />
+  <SolidColorBrush x:Key="Brush.Inserted" Color="#40A3BE8C" />
 
-  <!-- Terminal: the 16 ANSI colors (VS Code's dark set), and the surface the text sits on -->
-  <SolidColorBrush x:Key="Brush.Terminal.Background" Color="#111216" />
-  <SolidColorBrush x:Key="Brush.Terminal.Foreground" Color="#D4D4D4" />
-  <SolidColorBrush x:Key="Brush.Terminal.Cursor" Color="#A194FA" />
-  <SolidColorBrush x:Key="Brush.Terminal.Selection" Color="#598B7BF7" />
-  <SolidColorBrush x:Key="Brush.Terminal.Selection.Inactive" Color="#332C3038" />
-  <SolidColorBrush x:Key="Brush.Terminal.FindMatch" Color="#66F2B84B" />
-  <SolidColorBrush x:Key="Brush.Terminal.FindMatch.Current" Color="#B3F2B84B" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi0" Color="#000000" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi1" Color="#CD3131" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi2" Color="#0DBC79" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi3" Color="#E5E510" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi4" Color="#2472C8" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi5" Color="#BC3FBC" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi6" Color="#11A8CD" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi7" Color="#E5E5E5" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi8" Color="#666666" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi9" Color="#F14C4C" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi10" Color="#23D18B" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi11" Color="#F5F543" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi12" Color="#3B8EEA" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi13" Color="#D670D6" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi14" Color="#29B8DB" />
-  <SolidColorBrush x:Key="Brush.Terminal.Ansi15" Color="#FFFFFF" />
+  <!-- Terminal: the 16 ANSI colors (the default theme's set), and the surface the text sits on -->
+  <SolidColorBrush x:Key="Brush.Terminal.Background" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.Terminal.Foreground" Color="#D8DEE9" />
+  <SolidColorBrush x:Key="Brush.Terminal.Cursor" Color="#D8DEE9" />
+  <SolidColorBrush x:Key="Brush.Terminal.Selection" Color="#4088C0D0" />
+  <SolidColorBrush x:Key="Brush.Terminal.Selection.Inactive" Color="#33434C5E" />
+  <SolidColorBrush x:Key="Brush.Terminal.FindMatch" Color="#66EBCB8B" />
+  <SolidColorBrush x:Key="Brush.Terminal.FindMatch.Current" Color="#B3EBCB8B" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi0" Color="#3B4252" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi1" Color="#BF616A" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi2" Color="#A3BE8C" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi3" Color="#EBCB8B" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi4" Color="#81A1C1" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi5" Color="#B48EAD" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi6" Color="#88C0D0" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi7" Color="#E5E9F0" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi8" Color="#7B88A1" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi9" Color="#D0707A" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi10" Color="#B4CC9E" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi11" Color="#F0D8A4" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi12" Color="#96B3CF" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi13" Color="#C5A3BF" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi14" Color="#8FBCBB" />
+  <SolidColorBrush x:Key="Brush.Terminal.Ansi15" Color="#ECEFF4" />
 
   <!-- Caption -->
-  <SolidColorBrush x:Key="Brush.Caption.Close" Color="#E5484D" />
+  <SolidColorBrush x:Key="Brush.Caption.Close" Color="#BF616A" />
 
   <!-- Geometry -->
   <CornerRadius x:Key="Radius.Panel">10</CornerRadius>

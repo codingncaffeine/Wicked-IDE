@@ -512,6 +512,26 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Pressed}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
   </Style>
+  <!-- The chips that switch something on (the open file, Agent): the quiet chip when off, the accent with its own ink when on. -->
+  <Style Selector="ToggleButton.chipbutton">
+    <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="7,3" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="ToggleButton.chipbutton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Pressed}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+  </Style>
+  <Style Selector="ToggleButton.chipbutton:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}" />
+  </Style>
+  <Style Selector="ToggleButton.chipbutton:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Accent.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}" />
+  </Style>
   <Style Selector="Button.send">
     <Setter Property="Width" Value="30" />
     <Setter Property="Height" Value="30" />

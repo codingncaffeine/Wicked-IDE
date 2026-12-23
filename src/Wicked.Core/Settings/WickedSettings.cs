@@ -165,7 +165,7 @@ public sealed record WickedSettings
     /// <summary>The window theme by name (VS Code's workbench.colorTheme): a built-in one or a theme.json in config/themes.</summary>
     [Setting("The window's theme, by name: a built-in one or a theme in the themes folder.")]
     [JsonPropertyName("workbench.colorTheme")]
-    public string ColorTheme { get; init; } = "Wicked Dark";
+    public string ColorTheme { get; init; } = "Nordic";
 
     /// <summary>The code's colors, chosen apart from the window's theme (D28); empty means the theme's own.</summary>
     [Setting("The code's colors, chosen apart from the window's theme; empty uses the theme's own.")]
@@ -179,11 +179,11 @@ public sealed record WickedSettings
 
     [Setting("The theme used when the desktop asks for dark and the window follows it.")]
     [JsonPropertyName("workbench.preferredDarkColorTheme")]
-    public string PreferredDarkColorTheme { get; init; } = "Wicked Dark";
+    public string PreferredDarkColorTheme { get; init; } = "Nordic";
 
     [Setting("The theme used when the desktop asks for light and the window follows it.")]
     [JsonPropertyName("workbench.preferredLightColorTheme")]
-    public string PreferredLightColorTheme { get; init; } = "Wicked Light";
+    public string PreferredLightColorTheme { get; init; } = "Nordic Light";
 
     [Setting("The folder and the files open when Wicked last closed open again when it starts.")]
     [JsonPropertyName("window.restoreWindows")]

@@ -20,7 +20,7 @@ namespace Wicked.App.Themes;
 /// </summary>
 public sealed class ThemeService : IDisposable
 {
-    private static readonly string[] BuiltinFiles = ["wicked-dark", "wicked-light", "ember", "neon", "paper", "high-contrast"];
+    private static readonly string[] BuiltinFiles = ["nordic", "nordic-light", "wicked-dark", "wicked-light", "ember", "neon", "paper", "high-contrast"];
 
     private readonly string _folder;
     private readonly Dictionary<string, uint> _base;
@@ -105,7 +105,7 @@ public sealed class ThemeService : IDisposable
     private WickedTheme FallbackFor(WickedTheme theme) => theme.Kind switch
     {
         ThemeKind.Light => Builtins[1],
-        ThemeKind.HighContrast => Builtins[5],
+        ThemeKind.HighContrast => Builtins.First(t => t.Kind == ThemeKind.HighContrast),
         _ => Builtins[0],
     };
 
@@ -121,13 +121,26 @@ public sealed class ThemeService : IDisposable
     public void Apply(WickedTheme theme, EditorServices? editor)
     {
         if (Application.Current is not { } app) return;
-        foreach (var (key, color) in TokensOf(theme)) app.Resources[key] = new SolidColorBrush(Color.FromUInt32(color));
+        var tokens = TokensOf(theme);
+        foreach (var (key, color) in tokens) app.Resources[key] = new SolidColorBrush(Color.FromUInt32(color));
         app.RequestedThemeVariant = theme.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
+        // The controls that draw with the toolkit's own accent (a checked toggle, a chip) take the theme's, not a fixed purple.
+        if (app.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().FirstOrDefault() is { } fluent
+            && fluent.Palettes.TryGetValue(app.RequestedThemeVariant, out var palette) && tokens.TryGetValue("Brush.Accent", out var accent))
+        {
+            palette.Accent = Color.FromUInt32(accent | 0xFF000000);
+        }
+
         if (editor is not null)
         {
             editor.EditorTheme = (theme.IsDark ? EditorTheme.WickedDark : EditorTheme.Light).WithPalette(theme.Colors);
-            editor.WindowCodeTheme = Enum.TryParse<ThemeName>(theme.CodeTheme, ignoreCase: true, out var code) ? code : theme.IsDark ? ThemeName.DarkPlus : ThemeName.LightPlus;
-            editor.WindowCodeThemeJson = theme.TokenColorsJson is { } tokens ? $$"""{"name":{{System.Text.Json.JsonSerializer.Serialize(theme.Name)}},"tokenColors":{{tokens}}}""" : null;
+            editor.WindowCodeTheme = Enum.TryParse<ThemeName>(theme.CodeTheme, ignoreCase: true, out var named) ? named : theme.IsDark ? ThemeName.DarkPlus : ThemeName.LightPlus;
+            // The code colors start from a rule with no scope, which sets the color of every token no later rule names. Most
+            // themes leave it to "editor.foreground"; without it such tokens (a parameter, a field being declared) drew black.
+            var ink = WickedTheme.Hex(editor.EditorTheme.Foreground | 0xFF000000);
+            editor.WindowCodeThemeJson = theme.TokenColorsJson is { } code
+                ? "{\"name\":" + System.Text.Json.JsonSerializer.Serialize(theme.Name) + ",\"tokenColors\":[{\"settings\":{\"foreground\":\"" + ink + "\"}}," + code.Trim()[1..] + "}"
+                : null;
         }
 
         Current = theme;

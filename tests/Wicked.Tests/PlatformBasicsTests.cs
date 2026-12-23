@@ -31,26 +31,26 @@ public sealed class PlatformBasicsTests
             Assert.True(Ui.PumpUntil(() => start.IsCompleted, 10), "settings did not load");
             var scheme = new FakeScheme { PrefersDark = false };
             shell.SystemScheme = scheme;
-            Assert.Equal("Wicked Dark", shell.Themes.Current?.Name); // not following: the settings' own theme
+            Assert.Equal("Nordic", shell.Themes.Current?.Name); // not following: the settings' own theme
 
             var on = shell.UpdateSettingsAsync(s => s with { AutoDetectColorScheme = true });
-            Assert.True(Ui.PumpUntil(() => on.IsCompleted && shell.Themes.Current?.Name == "Wicked Light", 5), shell.Themes.Current?.Name);
+            Assert.True(Ui.PumpUntil(() => on.IsCompleted && shell.Themes.Current?.Name == "Nordic Light", 5), shell.Themes.Current?.Name);
 
             // The desktop turns dark: the window follows at once.
             scheme.PrefersDark = true;
             scheme.Raise();
-            Assert.True(Ui.PumpUntil(() => shell.Themes.Current?.Name == "Wicked Dark", 5), shell.Themes.Current?.Name);
+            Assert.True(Ui.PumpUntil(() => shell.Themes.Current?.Name == "Nordic", 5), shell.Themes.Current?.Name);
 
             // A theme picked while following becomes the preferred one for the desktop's choice; the settings' own is kept.
             var pick = shell.RunCommandAsync("workbench.action.selectTheme");
             Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen && shell.QuickInput.Items.Any(i => i.Label == "Ember"), 5));
             var chosen = shell.QuickInput.Items.First(i => i.Label == "Ember").Choose();
             Assert.True(Ui.PumpUntil(() => chosen.IsCompleted && shell.Settings.PreferredDarkColorTheme == "Ember" && shell.Themes.Current?.Name == "Ember", 5), shell.Themes.Current?.Name);
-            Assert.Equal("Wicked Dark", shell.Settings.ColorTheme);
+            Assert.Equal("Nordic", shell.Settings.ColorTheme);
 
             // Off again: the settings' own theme, whatever the desktop says.
             var off = shell.UpdateSettingsAsync(s => s with { AutoDetectColorScheme = false });
-            Assert.True(Ui.PumpUntil(() => off.IsCompleted && shell.Themes.Current?.Name == "Wicked Dark", 5), shell.Themes.Current?.Name);
+            Assert.True(Ui.PumpUntil(() => off.IsCompleted && shell.Themes.Current?.Name == "Nordic", 5), shell.Themes.Current?.Name);
             window.Close();
             return 0;
         });

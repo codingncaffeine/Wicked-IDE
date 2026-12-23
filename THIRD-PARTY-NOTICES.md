@@ -67,8 +67,13 @@ Font License 1.1 (the full text is `src/Wicked.Editor/Fonts/JetBrainsMono-OFL.tx
 ## TextMateSharp and its grammars
 
 Syntax highlighting uses TextMateSharp and TextMateSharp.Grammars (MIT), which bundle the TextMate grammars, language
-configurations and colour themes of Visual Studio Code's built-in extensions (MIT, Microsoft Corporation).
+configurations and color themes of Visual Studio Code's built-in extensions (MIT, Microsoft Corporation).
 https://github.com/danipen/TextMateSharp
+
+## The Nord color palette
+
+The built-in Nordic and Nordic Light themes (`src/Wicked.App/Themes/Builtin/nordic*.json`) take their sixteen base
+colors from the Nord palette (MIT, Sven Greb and Arctic Ice Studio). https://www.nordtheme.com
 
 ## SkiaSharp and HarfBuzzSharp
 

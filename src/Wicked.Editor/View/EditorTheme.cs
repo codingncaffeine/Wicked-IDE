@@ -166,6 +166,14 @@ public sealed record EditorTheme
             Selection = Pick("editor.selectionBackground", Selection),
             SelectionUnfocused = Pick("editor.inactiveSelectionBackground", SelectionUnfocused),
             Caret = Pick("editorCursor.foreground", Caret),
+            BracketMatch = Pick("editorBracketMatch.border", BracketMatch),
+            BracketColors =
+            [
+                Pick("editorBracketHighlight.foreground1", BracketColors[0]),
+                Pick("editorBracketHighlight.foreground2", BracketColors[1]),
+                Pick("editorBracketHighlight.foreground3", BracketColors[2]),
+            ],
+            BracketUnmatched = Pick("editorBracketHighlight.unexpectedBracket.foreground", BracketUnmatched),
             LineNumber = Pick("editorLineNumber.foreground", LineNumber),
             LineNumberActive = Pick("editorLineNumber.activeForeground", LineNumberActive),
             IndentGuide = Pick("editorIndentGuide.background", IndentGuide),

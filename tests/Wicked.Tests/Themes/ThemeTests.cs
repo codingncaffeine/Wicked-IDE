@@ -11,7 +11,50 @@ namespace Wicked.Tests.Themes;
 /// <summary>The window themes: readable (WCAG contrast), VS Code's files understood, and switched live in the window.</summary>
 public sealed class ThemeTests
 {
-    private static readonly string[] Names = ["Wicked Dark", "Wicked Light", "Ember", "Neon", "Paper", "High Contrast"];
+    private static readonly string[] Names = ["Nordic", "Nordic Light", "Wicked Dark", "Wicked Light", "Ember", "Neon", "Paper", "High Contrast"];
+
+    private static double Hue(uint argb)
+    {
+        var (r, g, b) = (((argb >> 16) & 0xFF) / 255.0, ((argb >> 8) & 0xFF) / 255.0, (argb & 0xFF) / 255.0);
+        var (max, min) = (Math.Max(r, Math.Max(g, b)), Math.Min(r, Math.Min(g, b)));
+        if (max - min < 0.001) return 0;
+        var hue = max == r ? (g - b) / (max - min) % 6 : max == g ? (b - r) / (max - min) + 2 : (r - g) / (max - min) + 4;
+        return (hue * 60 + 360) % 360;
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheTintsOfEveryBuiltInThemeAreFaintAndInTheAccentsOwnColor()
+    {
+        // The tint behind a selected row and the editor's selection are the accent at a low alpha. Written alpha first in
+        // files read alpha last, they came out as a nearly solid color of another hue: teal under a purple accent.
+        using var profile = new TempProfile();
+        var problems = await Ui.Run(() =>
+        {
+            var service = new ThemeService(profile.Paths);
+            var found = new List<string>();
+            foreach (var theme in service.Builtins)
+            {
+                var t = service.TokensOf(theme);
+                var accent = t["Brush.Accent"];
+                foreach (var (name, tint) in new[] { ("Brush.Accent.Subtle", t["Brush.Accent.Subtle"]), ("editor.selectionBackground", theme.Colors["editor.selectionBackground"]) })
+                {
+                    var alpha = tint >> 24;
+                    if (alpha > 0x99) found.Add($"{theme.Name}: {name} is nearly solid (alpha {alpha:X2})");
+                    var apart = Math.Abs(Hue(tint) - Hue(accent));
+                    if (Math.Min(apart, 360 - apart) > 30) found.Add($"{theme.Name}: {name} is {Hue(tint):0}°, the accent {Hue(accent):0}°");
+                }
+
+                foreach (var name in new[] { "Brush.Match", "Brush.Inserted" })
+                {
+                    if (t[name] >> 24 > 0x99) found.Add($"{theme.Name}: {name} is nearly solid");
+                }
+            }
+
+            return found;
+        });
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
 
     [Trait("Tier", "Window")]
     [Fact]
@@ -92,7 +135,7 @@ public sealed class ThemeTests
                 var start = shell.StartAsync();
                 Assert.True(Ui.PumpUntil(() => start.IsCompleted, 10));
                 uint Surface() => Application.Current!.TryFindResource("Brush.Surface", out var b) && b is ISolidColorBrush s ? s.Color.ToUInt32() : 0;
-                Assert.Equal(0xFF15171Bu, Surface());
+                Assert.Equal(0xFF2E3440u, Surface());
 
                 shell.Commands.First(c => c.Id == "workbench.action.selectTheme").Run();
                 Assert.True(shell.QuickInput.IsOpen);
@@ -101,7 +144,7 @@ public sealed class ThemeTests
                 Assert.True(Ui.PumpUntil(() => Surface() == 0xFFF5F6F8u, 5), "no preview");
                 Assert.Equal(ThemeVariant.Light, Application.Current!.ActualThemeVariant);
                 shell.QuickInput.Close();                                              // Escape: back as it was
-                Assert.True(Ui.PumpUntil(() => Surface() == 0xFF15171Bu, 5), "Escape did not restore");
+                Assert.True(Ui.PumpUntil(() => Surface() == 0xFF2E3440u, 5), "Escape did not restore");
 
                 shell.Commands.First(c => c.Id == "workbench.action.selectTheme").Run();
                 var ember = shell.QuickInput.Items.ToList().FindIndex(i => i.Label == "Ember");

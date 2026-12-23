@@ -8,11 +8,11 @@
     "wicked.Brush.Border.Subtle": "#6FC3DF", "wicked.Brush.Border": "#6FC3DF", "wicked.Brush.Border.Focus": "#F38518",
     "wicked.Brush.Text": "#FFFFFF", "wicked.Brush.Text.Secondary": "#FFFFFF", "wicked.Brush.Text.Muted": "#D0D0D0",
     "wicked.Brush.Text.OnAccent": "#000000", "wicked.Brush.Accent": "#F38518", "wicked.Brush.Accent.Hover": "#FFA54F",
-    "wicked.Brush.Accent.Subtle": "#40F38518", "wicked.Brush.Success": "#89D185", "wicked.Brush.Warning": "#FFD700",
-    "wicked.Brush.Danger": "#FF6B6B", "wicked.Brush.Match": "#80F38518", "wicked.Brush.Inserted": "#6089D185",
+    "wicked.Brush.Accent.Subtle": "#F3851840", "wicked.Brush.Success": "#89D185", "wicked.Brush.Warning": "#FFD700",
+    "wicked.Brush.Danger": "#FF6B6B", "wicked.Brush.Match": "#F3851880", "wicked.Brush.Inserted": "#89D18560",
     "wicked.Brush.Caption.Close": "#FF6B6B",
     "editor.background": "#000000", "editor.foreground": "#FFFFFF", "editor.lineHighlightBackground": "#0F0F0F",
-    "editor.selectionBackground": "#80F38518", "editorCursor.foreground": "#FFFFFF",
+    "editor.selectionBackground": "#F3851880", "editorCursor.foreground": "#FFFFFF",
     "editorLineNumber.foreground": "#B0B0B0", "editorLineNumber.activeForeground": "#FFFFFF",
     "terminal.background": "#000000", "terminal.foreground": "#FFFFFF"
   }
