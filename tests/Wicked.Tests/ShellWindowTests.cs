@@ -150,6 +150,41 @@ public sealed class ShellWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
+    public async Task ARunningDaemonFollowsTheMemoryKeptFreeWhetherItIsChangedInTheWindowOrInTheFile()
+    {
+        using var profile = new TempProfile();
+        DaemonHost? daemon = null;
+        try
+        {
+            daemon = await DaemonHost.StartAsync(profile.Paths, CancellationToken.None, new DaemonOptions
+            {
+                AllowNetwork = false,
+                ServicesFactory = paths => new Wicked.Core.Models.ModelServices(paths, offline: () => true, hardware: _ => Task.FromResult(CatalogTestData.Machine(16, 64))),
+            });
+            await Ui.Run(() =>
+            {
+                var (window, shell) = Ui.Start(profile.Paths);
+                var start = shell.StartAsync();
+                Assert.True(Ui.PumpUntil(() => start.IsCompleted, 10));
+                Assert.True(Ui.PumpUntil(() => daemon.Services.State.Hardware is not null, 10), "the daemon never looked at the machine");
+
+                _ = shell.UpdateSettingsAsync(s => s with { KeepFreeGb = 4 });
+                Assert.True(Ui.PumpUntil(() => daemon.Services.State.Hardware!.KeepFreeGb == 4, 10), "the change in the window did not reach the daemon");
+
+                File.WriteAllText(profile.Paths.SettingsFile, "{ \"models.keepFreeGB\": 1.5 }");
+                Assert.True(Ui.PumpUntil(() => daemon.Services.State.Hardware!.KeepFreeGb == 1.5, 10), "the change in the file did not reach the daemon");
+                window.Close();
+                return 0;
+            });
+        }
+        finally
+        {
+            if (daemon is not null) await daemon.DisposeAsync();
+        }
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
     public async Task TheFooterShowsTheDaemonOnlyWhileItAnswers()
     {
         using var profile = new TempProfile();

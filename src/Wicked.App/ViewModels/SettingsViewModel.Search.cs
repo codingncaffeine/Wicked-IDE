@@ -98,7 +98,13 @@ public sealed partial class SettingRow : ObservableObject
 
     partial void OnNumberValueChanged(decimal? value)
     {
-        if (value is not { } v) return;
+        if (value is not { } v)
+        {
+            // Emptied: a number that may be absent goes back to having none.
+            if (Info.Property.PropertyType == typeof(double?)) Apply(null);
+            return;
+        }
+
         Apply(Info.Kind == SettingKind.Integer ? JsonValue.Create((int)v) : JsonValue.Create((double)v));
     }
 

@@ -1,3 +1,4 @@
+using Wicked.Core.Catalog;
 using Wicked.Core.Chat;
 using Wicked.Core.Engines;
 using Wicked.Core.Hardware;
@@ -31,7 +32,26 @@ public sealed class RunPlannerTests
     [InlineData(16, 2730)]
     [InlineData(48, 3072)]
     public void ALoadedModelLeavesTheDesktopItsShareOfTheCard(int cardGib, long spareMib) =>
-        Assert.Equal(spareMib, RunPlanner.SpareVram((long)cardGib << 30) >> 20);
+        Assert.Equal(spareMib, SpareVideoMemory.Recommended((long)cardGib << 30) >> 20);
+
+    [Fact]
+    public void TheUsersAmountReachesTheEngineTheContextAndTheNumberOfModels()
+    {
+        StoredModel[] models = [Model("a/chat", "Q4_K_M", 6 * Gib, Gguf(context: 131_072)), Model("a/other", "Q4_K_M", 2 * Gib, Gguf(context: 131_072))];
+        RunPlan With(double? gb) => RunPlanner.Plan(models, null, Machine(16 * Gib) with { KeepFreeGb = gb }, EngineBackendKind.Cuda, _ => new ModelRunSettings(), null);
+        string Chat(double? gb) => PresetWriter.Render(null, [With(gb).Models[0].Section]);
+
+        Assert.Contains("fit-target = 2730\n", Chat(null), StringComparison.Ordinal);
+        Assert.Contains("\nc = 32768\n", Chat(null), StringComparison.Ordinal);
+        Assert.Contains("fit-target = 512\n", Chat(0.5), StringComparison.Ordinal);
+        // Six GB free: the comfortable context no longer fits, so the engine fits the context itself.
+        Assert.Contains("fit-target = 6144\n", Chat(6), StringComparison.Ordinal);
+        Assert.DoesNotContain("\nc =", Chat(6), StringComparison.Ordinal);
+        Assert.Equal(2, With(0).ModelsMax);
+        Assert.Equal(1, With(6).ModelsMax);
+        // An amount this card cannot give is not used.
+        Assert.Contains("fit-target = 2730\n", Chat(40), StringComparison.Ordinal);
+    }
 
     [Fact]
     public void AutomaticDefaultsOnACudaCardLeaveTheLayersToTheEngineAndAskForTheComfortableContext()

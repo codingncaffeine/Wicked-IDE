@@ -6,6 +6,7 @@ using Wicked.App.Editor;
 using Wicked.App.Language;
 using Wicked.App.Shell;
 using Wicked.Core;
+using Wicked.Core.Models;
 using Wicked.Core.Settings;
 using Wicked.Editor.Model;
 using Wicked.App.Workbench;
@@ -394,8 +395,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>A change from the Settings sheet or a command: applied now, written to settings.json on a worker.</summary>
     public async Task UpdateSettingsAsync(Func<WickedSettings, WickedSettings> change)
     {
-        var next = change(Settings);
-        if (next == Settings) return;
+        var before = Settings;
+        var next = change(before);
+        if (next == before) return;
         await ApplySettingsAsync(next);
         var text = System.Text.Json.JsonSerializer.Serialize(next, WickedSettings.Json) + "\n";
         lock (_ownWrites)
@@ -417,6 +419,19 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         {
             _settingsWrite.Release();
         }
+
+        await TellDaemonAsync(before, next);
+    }
+
+    /// <summary>A running daemon loads models too: when one of their settings changed, it reads settings.json again.</summary>
+    private async Task TellDaemonAsync(WickedSettings before, WickedSettings next)
+    {
+        if (ModelOptionsFile.From(before) == ModelOptionsFile.From(next)) return;
+        await Task.Run(async () =>
+        {
+            using var client = new DaemonClient(Paths.DaemonSocket, TimeSpan.FromSeconds(15));
+            await client.ApplyAsync(CancellationToken.None);
+        });
     }
 
     /// <summary>settings.json edited by hand (the code layer, D16): read again a moment after it changes, and applied.</summary>
@@ -546,7 +561,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         Notices.Clear("settings");
+        var before = Settings;
         await ApplySettingsAsync(settings);
+        await TellDaemonAsync(before, settings);
         Notices.Post(new Notice("settings-applied", "Settings applied", NoticeKind.Success));
     }
 

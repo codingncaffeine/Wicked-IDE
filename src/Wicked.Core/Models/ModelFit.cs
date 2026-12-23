@@ -26,7 +26,7 @@ public static class ModelFit
         if (hardware is null || tiers.Count == 0) return tiers.OrderBy(t => Math.Abs(t.Quality - 90)).FirstOrDefault() ?? model.Tiers[0];
 
         var budget = Recommender.BudgetFor(hardware);
-        var gpuMode = budget.VramBytes >= 2L << 30;
+        var gpuMode = budget.UsesGpu;
         var wanted = gpuMode ? FitLevel.FitsInVram : FitLevel.FitsWithOffload;
         var context = BadgeContext(model.ContextLength);
         var cozy = Math.Min(options.ComfortableContext, model.ContextLength);
@@ -60,7 +60,7 @@ public static class ModelFit
     /// <summary>The same rule for a fit already judged; <paramref name="activeBillions"/> is null when the parameter count is not known (a Hugging Face repo).</summary>
     public static bool Usable(FitResult fit, int layers, bool moe, double? activeBillions, FitBudget budget)
     {
-        if (budget.VramBytes >= Recommender.GpuModeVram)
+        if (budget.UsesGpu)
         {
             return fit.Level == FitLevel.FitsInVram
                 || fit.Level == FitLevel.FitsWithOffload && (moe || fit.GpuLayers >= layers * Recommender.ListedOnGpu);

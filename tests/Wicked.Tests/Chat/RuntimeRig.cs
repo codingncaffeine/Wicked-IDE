@@ -20,6 +20,8 @@ internal sealed class RuntimeRig : IAsyncDisposable
 
     private readonly TempProfile _profile = new();
     private HubStandIn? _hub;
+    private Wicked.Core.Hardware.HardwareInfo? _hardware;
+    private EngineBackendKind _backend = EngineBackendKind.Cpu;
 
     private RuntimeRig()
     {
@@ -35,10 +37,13 @@ internal sealed class RuntimeRig : IAsyncDisposable
 
     public Wicked.Core.WickedPaths Paths => _profile.Paths;
 
-    public static async Task<RuntimeRig> StartAsync(params string[] repos)
+    public static Task<RuntimeRig> StartAsync(params string[] repos) => StartAsync(null, EngineBackendKind.Cpu, repos);
+
+    /// <summary>The rig on a machine of the test's choosing, with the engine build it names (the stand-in GitHub has CPU and Vulkan ones).</summary>
+    public static async Task<RuntimeRig> StartAsync(Wicked.Core.Hardware.HardwareInfo? hardware, EngineBackendKind backend, params string[] repos)
     {
         Assert.SkipUnless(StandIns.CanRunFakeRouter, "needs a shell for the fake engine wrapper");
-        var rig = new RuntimeRig();
+        var rig = new RuntimeRig { _hardware = hardware, _backend = backend };
         try
         {
             return await rig.StartCoreAsync(repos);
@@ -55,8 +60,8 @@ internal sealed class RuntimeRig : IAsyncDisposable
         var rig = this;
         rig._hub = await HubStandIn.StartAsync(app => StandIns.MapGitHub(app, 999));
         foreach (var repo in repos.Length == 0 ? [Chat] : repos) rig.AddModel(repo);
-        rig.Services = StandIns.Services(rig._profile, rig._hub.Server);
-        rig.Services.Configure(new ModelOptions(Backend: EngineBackendKind.Cpu));
+        rig.Services = StandIns.Services(rig._profile, rig._hub.Server, rig._hardware);
+        rig.Services.Configure(new ModelOptions(Backend: rig._backend));
         rig.Runtime.Tuning = new RuntimeTuning { RestartDelayBase = TimeSpan.FromMilliseconds(50), PollInterval = TimeSpan.FromMilliseconds(400), HealthTimeout = TimeSpan.FromSeconds(30) };
         await rig.Services.InitializeAsync(allowNetwork: false, TestContext.Current.CancellationToken);
         var engine = await rig.Services.EnsureEngineAsync(TestContext.Current.CancellationToken);

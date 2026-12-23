@@ -38,6 +38,35 @@ public static partial class PresetWriter
         return text.ToString();
     }
 
+    /// <summary>
+    /// <paramref name="planned"/> with the sections of the models in <paramref name="inUse"/> as <paramref name="current"/> (the
+    /// file's text now) has them. The router unloads a model whose section changed as soon as it reads the file again (measured
+    /// on b13656), which would cut a reply off; new values are for the next load, and a load plans again first. A model whose
+    /// files moved is taken as planned.
+    /// </summary>
+    public static IReadOnlyList<PresetSection> KeepInUse(string current, IEnumerable<PresetSection> planned, IReadOnlySet<string> inUse)
+    {
+        var before = Read(current);
+        return [.. planned.Select(section => inUse.Contains(section.Name) && before.TryGetValue(section.Name, out var old) && SameFiles(old, section.Values) ? section with { Values = old } : section)];
+    }
+
+    private static bool SameFiles(IReadOnlyDictionary<string, string> a, IReadOnlyDictionary<string, string> b) =>
+        a.GetValueOrDefault("model") == b.GetValueOrDefault("model") && a.GetValueOrDefault("mmproj") == b.GetValueOrDefault("mmproj");
+
+    /// <summary>The model sections of a file <see cref="Render"/> wrote.</summary>
+    private static Dictionary<string, IReadOnlyDictionary<string, string>> Read(string text)
+    {
+        var sections = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        Dictionary<string, string>? values = null;
+        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (line.StartsWith('[') && line.EndsWith(']')) sections[line[1..^1]] = values = new Dictionary<string, string>(StringComparer.Ordinal);
+            else if (values is not null && line.IndexOf(" = ", StringComparison.Ordinal) is > 0 and var at) values[line[..at]] = line[(at + 3)..];
+        }
+
+        return sections;
+    }
+
     /// <summary>Writes the file atomically; returns false when it already had exactly this text.</summary>
     public static async Task<bool> WriteAsync(string path, IReadOnlyDictionary<string, string>? globals, IEnumerable<PresetSection> models, CancellationToken ct = default)
     {

@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Wicked.App.ViewModels;
 using Wicked.Core;
+using Wicked.Core.Catalog;
 using Wicked.Tests.Models;
 
 namespace Wicked.Tests;
@@ -101,6 +102,55 @@ public sealed class ModelsSettingsWindowTests
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(ModelWorld.Coder).Busy, 30), "the install did not finish");
             Assert.True(Directory.GetFiles(Path.Combine(elsewhere, "test", "Tiny-Coder-GGUF"), "*.gguf").Length == 1);
             Assert.False(Directory.Exists(world.Store(profile.Paths)));
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheMemoryKeptFreeIsRecommendedUntilTheUserChangesItAndAnImpossibleAmountIsRefusedWithTheReason()
+    {
+        Assert.SkipUnless(StandIns.CanRunEngine, "the stand-in engine is a shell script");
+        using var profile = new TempProfile();
+        await using var world = await ModelWorld.StartAsync();
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            Start(shell);
+            Assert.True(Ui.PumpUntil(() => shell.Models.Services.State.Picks.Count > 0, 20), "the machine was not looked at");
+            var card = shell.Models.Services.State.Hardware!.PrimaryGpu!.VramTotal!.Value;
+            OpenSettings(window, shell);
+            Input.Click(window, Control<Button>(window, "JumpModels"));
+            var box = Control<CheckBox>(window, "KeepFreeRecommendedBox");
+            box.BringIntoView();
+            Ui.Pump(0.2);
+            Assert.True(OnScreen(window, box));
+            Assert.True(box.IsChecked);
+            Assert.Equal($"Recommended ({SpareVideoMemory.Gb(SpareVideoMemory.Recommended(card))} GB on this card)", box.Content);
+            var amount = Control<NumericUpDown>(window, "KeepFreeBox");
+            Assert.False(amount.IsEffectivelyVisible);
+            ModelsUi.Shot(window, "settings-keep-free-recommended");
+
+            Press(window, box);
+            Assert.True(Ui.PumpUntil(() => amount.IsEffectivelyVisible, 5), "no amount to set");
+            amount.Value = 0.5m;
+            Assert.True(Ui.PumpUntil(() => SettingsFileHas(profile, "\"models.keepFreeGB\": 0.5"), 5), "the amount was not kept");
+            Assert.True(Ui.PumpUntil(() => Recommender.BudgetFor(shell.Models.Services.State.Hardware!).SpareVramBytes == 1L << 29, 5), "the fits do not follow");
+            var note = Control<TextBlock>(window, "KeepFreeNote");
+            Assert.Contains("stutter", note.Text, StringComparison.Ordinal);
+
+            amount.Value = 500;
+            Assert.True(Ui.PumpUntil(() => note.Text!.Contains("too little for a model", StringComparison.Ordinal), 5), note.Text);
+            Assert.Contains("error", note.Classes);
+            Ui.Pump(0.3);
+            Assert.True(SettingsFileHas(profile, "\"models.keepFreeGB\": 0.5"));
+            amount.BringIntoView();
+            Ui.Pump(0.2);
+            ModelsUi.Shot(window, "settings-keep-free-refused");
+
+            Press(window, box);
+            Assert.True(Ui.PumpUntil(() => shell.Settings.KeepFreeGb is null && shell.Models.Services.State.Hardware!.KeepFreeGb is null, 5), "the recommended amount did not come back");
             window.Close();
             return 0;
         });

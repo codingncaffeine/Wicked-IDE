@@ -16,16 +16,19 @@ public sealed class RecommenderTests
         $"{string.Join("+", new[] { p.Kind }.Concat(p.AlsoFor))}:{p.Model.Id}:{p.Tier.Quant}:{p.Context}{(p.Companion is { } c ? "+" + c.Model.Id : "")}"));
 
     [Theory]
-    // The budget is the card less what the desktop and the engine keep: the larger of 1.5 GiB or a tenth (8 → 6.5, 12 → 10.5,
-    // 16 → 14.4, 24 → 21.6 GiB). Counting the whole card called models "fits" that crashed on a 16 GB card (2026-10-21).
-    // 8 GiB: only the 4B fits (Q8, room for 32k); fim-small no longer fits beside it; the tiny model is the quick one.
-    [InlineData(8.0, 16L, "Everyday+Coding:small:Q8_0:32768 | Fast:tiny:Q8_0:32768")]
-    // 12 GiB: the 14B at Q4 needs 11.55 at 16k, over 10.5: the 4B is the pick, with fim-small; the 14B is the Big pick, 30 of 32 layers on the GPU.
-    [InlineData(12.0, 32L, "Everyday+Coding:small:Q8_0:32768+fim-small | Big:mid-new:Q4_K_M:16384")]
-    // 16 GiB: the 14B at Q4; fim-small beside it trims the room to 16k; the 32B would be well under 75% on the GPU.
-    [InlineData(16.0, 64L, "Everyday+Coding:mid-new:Q4_K_M:16384+fim-small | Fast:tiny:Q8_0:32768")]
-    // 24 GiB: the 32B at Q4 needs 22.0, over 21.6: it is the Big pick (31 of 32 layers on the GPU); the 14B at Q8 is the everyday pick and the MoE the coding one.
-    [InlineData(24.0, 64L, "Everyday:mid-new:Q8_0:32768 | Coding:coder-moe:Q4_K_M:16384 | Big:big:Q4_K_M:16384")]
+    // The budget is the card less the desktop's share (the larger of 1.5 GiB or a tenth) and what stays free once a model is
+    // loaded (a sixth, 1 to 3 GiB): 8 → 5.17, 10.8 → 7.5, 12 → 8.5, 16 → 11.73, 24 → 18.6 GiB. Counting the whole card called
+    // models "fits" that crashed on a 16 GB card (2026-10-21).
+    // 8 GiB: the 4B with 32k needs 6.27 at Q8 and 5.17 (a hair over) at Q6, so Q4 (4.4); nothing fits beside it.
+    [InlineData(8.0, 16L, "Everyday+Coding:small:Q4_K_M:32768 | Fast:tiny:Q8_0:32768")]
+    // 10.8 GiB: the 4B at Q8 (6.27) leaves too little for fim-small (2.17); at Q6 both fit, and the 4B keeps its 32k.
+    [InlineData(10.8, 32L, "Everyday+Coding:small:Q6_K:32768+fim-small | Fast:tiny:Q8_0:32768")]
+    // 12 GiB: the 4B at Q8 with fim-small; the 14B would have 24 of 32 layers on the GPU, too few for the Big pick.
+    [InlineData(12.0, 32L, "Everyday+Coding:small:Q8_0:32768+fim-small | Fast:tiny:Q8_0:32768")]
+    // 16 GiB: the 14B at Q4 needs 11.0 at 16k; there is no room beside it and no smaller quant good enough.
+    [InlineData(16.0, 64L, "Everyday+Coding:mid-new:Q4_K_M:16384 | Fast:tiny:Q8_0:32768")]
+    // 24 GiB: the MoE at Q4 needs 20.35 and the 32B 22.0 (27 of 32 layers on the GPU); the 14B at Q6 has room for 32k (16.5), 16k beside fim-small.
+    [InlineData(24.0, 64L, "Everyday+Coding:mid-new:Q6_K:16384+fim-small | Fast:tiny:Q8_0:32768")]
     public void PicksForPlantedGpus(double vram, long ram, string expected) =>
         Assert.Equal(expected, Summary(Recommender.Recommend(CatalogTestData.Machine(vram, ram), Catalog)));
 
@@ -44,10 +47,10 @@ public sealed class RecommenderTests
     [Fact]
     public void AnAppleChipUsesItsUnifiedMemoryOnceWithNoOffload()
     {
-        // 24 GiB of GPU memory (a 32 GB Mac) and no extra RAM budget: as the 24 GiB card, minus any offload.
+        // 24 GiB of GPU memory (a 32 GB Mac) less the 3 that stay free, and no extra RAM budget: 21 holds the 14B at Q8 with 32k (19.8) and the MoE with 16k (20.35).
         var picks = Recommender.Recommend(CatalogTestData.Machine(24, 32, GpuVendor.Apple), Catalog);
 
-        Assert.Equal("Everyday+Coding:big:Q4_K_M:16384 | Fast:tiny:Q8_0:32768", Summary(picks));
+        Assert.Equal("Everyday:mid-new:Q8_0:32768 | Coding:coder-moe:Q4_K_M:16384 | Fast:tiny:Q8_0:32768", Summary(picks));
     }
 
     [Theory]
@@ -141,10 +144,10 @@ public sealed class RecommenderTests
     [Fact]
     public void ReasonsNameTheGpuAndTheContext()
     {
-        var picks = Recommender.Recommend(CatalogTestData.Machine(16, 64), Catalog);
+        var picks = Recommender.Recommend(CatalogTestData.Machine(12, 32), Catalog);
 
-        Assert.Equal("Fits your 16 GB GPU with room for 16k context, leaving room for the code completion model below", picks[0].Reason);
-        Assert.StartsWith("Small and quick: fits your 16 GB GPU with room for 128k context", picks[1].Reason, StringComparison.Ordinal);
+        Assert.Equal("Fits your 12 GB GPU with room for 32k context, leaving room for the code completion model below", picks[0].Reason);
+        Assert.StartsWith("Small and quick: fits your 12 GB GPU with room for 64k context", picks[1].Reason, StringComparison.Ordinal);
         Assert.Equal("fim-small", picks[0].Companion!.Model.Id);
         Assert.Equal(PickKind.Completion, picks[0].Companion!.Kind);
         Assert.StartsWith("Fills in code as you type in the editor", picks[0].Companion!.Reason, StringComparison.Ordinal);
@@ -188,9 +191,13 @@ public sealed class RecommenderTests
     public void BudgetsFollowTheHardware()
     {
         var gpu = Recommender.BudgetFor(CatalogTestData.Machine(16, 64));
-        Assert.Equal(16 * CatalogTestData.Gib - 16 * CatalogTestData.Gib / 10, gpu.VramBytes); // a tenth kept back
+        // A tenth for the desktop, and a sixth that stays free once a model is loaded.
+        Assert.Equal(16 * CatalogTestData.Gib / 6, gpu.SpareVramBytes);
+        Assert.Equal(16 * CatalogTestData.Gib - 16 * CatalogTestData.Gib / 10 - gpu.SpareVramBytes, gpu.VramBytes);
         Assert.Equal(16 * CatalogTestData.Gib, gpu.CardVramBytes);
-        Assert.Equal(8 * CatalogTestData.Gib - 3 * CatalogTestData.Gib / 2, Recommender.BudgetFor(CatalogTestData.Machine(8, 16)).VramBytes); // at least 1.5 GiB kept back
+        Assert.Equal(8 * CatalogTestData.Gib - 3 * CatalogTestData.Gib / 2 - 8 * CatalogTestData.Gib / 6, Recommender.BudgetFor(CatalogTestData.Machine(8, 16)).VramBytes); // at least 1.5 GiB for the desktop
+        // The user's own amount takes the place of the recommended one.
+        Assert.Equal(16 * CatalogTestData.Gib - 16 * CatalogTestData.Gib / 10 - 5 * CatalogTestData.Gib, Recommender.BudgetFor(CatalogTestData.Machine(16, 64) with { KeepFreeGb = 5 }).VramBytes);
         Assert.Equal(46 * CatalogTestData.Gib, gpu.RamBytes);
         Assert.Equal(0, Recommender.BudgetFor(CatalogTestData.Machine(24, 32, GpuVendor.Apple)).RamBytes);
         Assert.Equal(0, Recommender.BudgetFor(CatalogTestData.Machine(null, 1)).RamBytes);

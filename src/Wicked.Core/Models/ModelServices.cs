@@ -72,7 +72,16 @@ public sealed partial class ModelServices : IAsyncDisposable
     private readonly Func<CancellationToken, Task<HardwareInfo>> _detectHardware;
 
     /// <summary>The machine's hardware: what start-up found, or a look now when it has not run yet.</summary>
-    internal async Task<HardwareInfo> HardwareAsync(CancellationToken ct) => State.Hardware ?? await _detectHardware(ct).ConfigureAwait(false);
+    internal async Task<HardwareInfo> HardwareAsync(CancellationToken ct) => State.Hardware ?? Judged(_detected ??= await _detectHardware(ct).ConfigureAwait(false));
+
+    private HardwareInfo? _detected;
+    private double? _keepFree;
+
+    // The machine with the memory the user keeps free, which is what every fit and every load is worked out from.
+    private HardwareInfo Judged(HardwareInfo hardware)
+    {
+        lock (_gate) return hardware.KeepFreeGb == _keepFree ? hardware : hardware with { KeepFreeGb = _keepFree };
+    }
 
     private UpdatePolicy _defaultPolicy = UpdatePolicy.Notify;
     private bool _checksEnabled = true;
@@ -166,13 +175,15 @@ public sealed partial class ModelServices : IAsyncDisposable
     public void Configure(ModelOptions options)
     {
         var location = string.IsNullOrWhiteSpace(options.StoreLocation) ? null : Path.GetFullPath(options.StoreLocation);
-        bool storeChanged;
+        bool storeChanged, keepFreeChanged;
         lock (_gate)
         {
             _token = options.HuggingFaceToken?.Trim();
             _backend = options.Backend;
             _defaultPolicy = options.DefaultUpdatePolicy;
             _checksEnabled = options.CheckForUpdates;
+            keepFreeChanged = _keepFree != options.KeepFreeGb;
+            _keepFree = options.KeepFreeGb;
             var root = location ?? _defaultRoot;
             storeChanged = !string.Equals(_store.Root, root, StringComparison.Ordinal);
             if (storeChanged)
@@ -184,6 +195,24 @@ public sealed partial class ModelServices : IAsyncDisposable
 
         Downloads.BandwidthLimit = options.BandwidthBytesPerSecond is > 0 ? options.BandwidthBytesPerSecond : null;
         if (storeChanged) Log.Info($"Models: new installs go to {Store.Root}");
+        if (keepFreeChanged && State.Hardware is not null) _ = Task.Run(JudgeAgainAsync);
+    }
+
+    /// <summary>The user changed what stays free on the card: the fits, the recommendations and the plan for the next load follow. A model already loaded stays as it is.</summary>
+    private async Task JudgeAgainAsync()
+    {
+        try
+        {
+            Update(s => s.Hardware is { } known && Judged(known) is var hardware
+                ? s with { Hardware = hardware, Picks = s.Catalog is { } load ? Recommender.Recommend(hardware, load.Catalog) : s.Picks }
+                : s);
+            await Runtime.RefreshAsync(CancellationToken.None).ConfigureAwait(false);
+            if (State.Hardware is { PrimaryGpu.VramTotal: > 0 } now) Log.Info($"Models: {SpareVideoMemory.Gb(SpareVideoMemory.On(now))} GB of video memory stays free from the next load");
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"The change to the video memory kept free was not applied: {ex.Message}");
+        }
     }
 
     private ModelStore StoreAt(string root)
@@ -215,13 +244,13 @@ public sealed partial class ModelServices : IAsyncDisposable
     public async Task InitializeAsync(bool allowNetwork, CancellationToken ct = default)
     {
         var hardware = await _detectHardware(ct).ConfigureAwait(false);
-        Update(s => s with { Hardware = hardware });
+        Update(s => s with { Hardware = Judged(hardware) });
         await Downloads.LoadAsync(ct).ConfigureAwait(false);
         await LoadRootsAsync(ct).ConfigureAwait(false);
 
         var catalog = await _catalog.LoadAsync(allowNetwork, ct).ConfigureAwait(false);
         if (catalog.Note is { } note) Log.Info($"Catalog: {note}");
-        Update(s => s with { Catalog = catalog, Picks = Recommender.Recommend(hardware, catalog.Catalog) });
+        Update(s => s with { Catalog = catalog, Picks = Recommender.Recommend(Judged(hardware), catalog.Catalog) });
         await RescanAsync(ct).ConfigureAwait(false);
         await Runtime.InitializeAsync(ct).ConfigureAwait(false);
         _ = Task.Run(() => RecoverUpdatesAsync(CancellationToken.None)).ContinueWith(t => Log.Warn($"Finishing an interrupted update failed: {t.Exception?.GetBaseException().Message}"), CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);

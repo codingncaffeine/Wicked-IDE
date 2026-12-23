@@ -99,8 +99,9 @@ internal static class StandIns
         return (model, tier);
     }
 
-    public static ModelServices Services(TempProfile profile, LocalServer server) =>
-        new(profile.Paths, WickedHttp.CreateClient(offline: () => false), hubBase: server.Url("/"), githubBase: server.Url("/"), offline: () => false);
+    public static ModelServices Services(TempProfile profile, LocalServer server, Wicked.Core.Hardware.HardwareInfo? hardware = null) =>
+        new(profile.Paths, WickedHttp.CreateClient(offline: () => false), hubBase: server.Url("/"), githubBase: server.Url("/"), offline: () => false,
+            hardware: hardware is null ? null : _ => Task.FromResult(hardware));
 
     /// <summary>Bytes that look like weights: patterned, so a wrong byte shows.</summary>
     public static byte[] Weights(int size, byte seed = 7)

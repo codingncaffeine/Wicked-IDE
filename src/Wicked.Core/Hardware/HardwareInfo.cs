@@ -32,6 +32,9 @@ public sealed record GpuInfo(
 /// <summary>What this machine can run models on. Immutable, so it can be handed to any thread.</summary>
 public sealed record HardwareInfo(CpuInfo Cpu, long RamTotal, long RamAvailable, IReadOnlyList<GpuInfo> Gpus)
 {
+    /// <summary>The video memory to keep free in GB, or null for the recommended amount. It comes from the settings and is kept here so that every fit is judged with it.</summary>
+    public double? KeepFreeGb { get; init; }
+
     /// <summary>The GPU with the most VRAM, or null when there is none worth offloading to.</summary>
     public GpuInfo? PrimaryGpu => Gpus.OrderByDescending(g => g.VramTotal ?? 0).FirstOrDefault();
 }

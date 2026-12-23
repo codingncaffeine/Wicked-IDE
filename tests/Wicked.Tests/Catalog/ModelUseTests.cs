@@ -74,7 +74,8 @@ public sealed class ModelUseTests
         Assert.True(ModelFit.Usable(Find("coder-moe"), Find("coder-moe").Tiers.Single(t => t.Quant == "Q4_K_M"), machine));
         // What fits in video memory is usable; a quant that does not fit is not, though a smaller one of the same model is.
         var mid = Find("mid");
-        Assert.True(ModelFit.Usable(mid, mid.Tiers.Single(t => t.Quant == "Q8_0"), machine));
+        Assert.True(ModelFit.Usable(mid, mid.Tiers.Single(t => t.Quant == "Q6_K"), machine));
+        Assert.False(ModelFit.Usable(mid, mid.Tiers.Single(t => t.Quant == "Q8_0"), machine)); // 21 of 32 layers on the card
         Assert.True(ModelFit.Usable(Find("fim-mid"), Find("fim-mid").Tiers[0], machine));
     }
 

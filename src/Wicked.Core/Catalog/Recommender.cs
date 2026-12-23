@@ -66,7 +66,7 @@ public static class Recommender
 {
     private const long Gib = 1L << 30;
 
-    /// <summary>The least video memory left for the desktop and the engine's spare (see <see cref="BudgetFor"/>).</summary>
+    /// <summary>The least video memory counted as in use by the desktop (see <see cref="DesktopShare"/>).</summary>
     private const long VramReserve = 3 * Gib / 2;
 
     /// <summary>
@@ -95,7 +95,7 @@ public static class Recommender
         var budget = BudgetFor(hardware);
         // The CPU way counts no video memory at all: what a small card holds is the engine's to use, not a promise on a card.
         var onCpu = budget with { VramBytes = 0 };
-        if (budget.VramBytes < GpuModeVram) return Recommend(catalog, onCpu, gpuMode: false, options);
+        if (!budget.UsesGpu) return Recommend(catalog, onCpu, gpuMode: false, options);
         var picks = Recommend(catalog, budget, gpuMode: true, options);
         // A card too small for two models worth having (4 GB holds one tiny one): the machine is judged by its RAM, as one
         // without a card is, when that offers more.
@@ -114,12 +114,14 @@ public static class Recommender
         if (everyday is not null) picks.Add(everyday with { Kind = PickKind.Everyday });
         if (coding is not null)
         {
-            var withPartner = WithCompanion(coding, catalog, budget, gpuMode, options);
+            var withPartner = MakingRoomForCompanion(coding, catalog, budget, gpuMode, options);
             if (picks.Find(p => p.Model.Id == coding.Model.Id) is { } same)
             {
                 picks[picks.IndexOf(same)] = same with
                 {
                     AlsoFor = [PickKind.Coding],
+                    Tier = withPartner.Tier,
+                    Fit = withPartner.Fit,
                     Companion = withPartner.Companion,
                     Context = Math.Min(same.Context, withPartner.Context),
                     Reason = withPartner.Reason,
@@ -160,20 +162,25 @@ public static class Recommender
     }
 
     /// <summary>
-    /// The memory the machine offers: the primary GPU's memory less what the desktop and the engine keep (the larger of 1.5 GiB or
-    /// a tenth: the compositor, browsers and chat apps take 1–3 GB, and the engine keeps 1 GiB spare for its buffers), and three
-    /// quarters of RAM less 2 GB for what spills over. Counting the whole card called models "fits on the GPU" that did not.
+    /// The memory the machine offers: the primary GPU's memory less the desktop's share and what stays free once a model is loaded
+    /// (<see cref="SpareVideoMemory"/>; the engine is told the same amount), and three quarters of RAM less 2 GB for what spills
+    /// over. Counting the whole card called models "fits on the GPU" that did not.
     /// </summary>
     public static FitBudget BudgetFor(HardwareInfo hardware)
     {
         var gpu = hardware.PrimaryGpu;
         var total = gpu?.VramTotal ?? 0;
-        var vram = gpu?.Vendor == GpuVendor.Apple ? total : Math.Max(0, total - Math.Max(VramReserve, total / 10));
+        var spare = SpareVideoMemory.On(hardware);
+        var used = gpu?.Vendor == GpuVendor.Apple ? 0 : DesktopShare(total);
+        var vram = Math.Max(0, total - used - spare);
         var ram = Math.Max(0, hardware.RamTotal * 3 / 4 - 2 * Gib);
         // Apple's GPU memory is the same pool as RAM: do not count it twice.
         if (gpu?.Vendor == GpuVendor.Apple) ram = 0;
-        return new FitBudget(vram, ram, total);
+        return new FitBudget(vram, ram, total, spare);
     }
+
+    /// <summary>What the desktop is counted as using of a card: the larger of 1.5 GiB or a tenth (the compositor, browsers and chat apps take 1–3 GB).</summary>
+    public static long DesktopShare(long cardBytes) => Math.Max(VramReserve, cardBytes / 10);
 
     private static Pick? BestFor(Role role, List<CatalogModel> models, FitBudget budget, bool gpuMode, RecommenderOptions o)
     {
@@ -223,6 +230,20 @@ public static class Recommender
         }
 
         return fast;
+    }
+
+    /// <summary>
+    /// The coding pick with a completion model beside it. When none fits, the pick's next quant down is tried: a step in quality
+    /// is hard to notice and code completion is not, but the pick never gives up context for it.
+    /// </summary>
+    private static Pick MakingRoomForCompanion(Pick coding, ModelCatalog catalog, FitBudget budget, bool gpuMode, RecommenderOptions o)
+    {
+        var whole = WithCompanion(coding, catalog, budget, gpuMode, o);
+        if (!gpuMode || whole.Companion is not null || coding.Model.Has(Capability.Fim)) return whole;
+        var next = coding.Model.Tiers.Where(t => t.Quality < coding.Tier.Quality && t.Quality >= o.QualityFloor).MaxBy(t => t.Quality);
+        if (next is null) return whole;
+        var smaller = WithCompanion(coding with { Tier = next }, catalog, budget, gpuMode, o);
+        return smaller.Companion is not null && smaller.Context >= coding.Context ? smaller : whole;
     }
 
     /// <summary>Adds a small completion model that fits next to the coding pick, or the coding pick itself when it can complete code.</summary>

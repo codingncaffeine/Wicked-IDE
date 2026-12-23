@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Wicked.Core.Catalog;
 using Wicked.Core.Settings;
 using Wicked.Editor.Syntax;
 
@@ -29,6 +30,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         DownloadLimits = [new("0", "Unlimited"), .. new[] { 1, 2, 5, 10, 25, 50, 100 }.Select(n => new SettingChoice(n.ToString(CultureInfo.InvariantCulture), n + " MB/s"))];
         Runtime = new RuntimeViewModel(shell.Models, shell.UpdateSettingsAsync);
         LanguageServers = new LanguageServersViewModel(shell);
+        shell.Models.Applied += _ => ShowKeepFree();
         Server = new ServerViewModel(shell);
         shell.PropertyChanged += (_, e) =>
         {
@@ -292,6 +294,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         HuggingFaceToken = s.HuggingFaceToken;
         var limit = s.DownloadLimit.ToString("0.##", CultureInfo.InvariantCulture);
         DownloadLimit = DownloadLimits.FirstOrDefault(c => c.Value == limit) ?? new SettingChoice(limit, limit + " MB/s");
+        ShowKeepFree();
         CheckForUpdates = s.CheckForUpdates;
         UpdatePolicy = UpdatePolicies.FirstOrDefault(c => c.Value == s.UpdatePolicy) ?? UpdatePolicies[0];
         Runtime.Load(s);
@@ -338,6 +341,77 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnDownloadLimitChanged(SettingChoice? value) =>
         Change(s => s with { DownloadLimit = double.TryParse(value?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var mb) ? mb : 0 });
+
+    // ── Video memory kept free ──
+
+    private long CardBytes => _shell.Models.Services.State.Hardware?.PrimaryGpu?.VramTotal ?? 0;
+
+    /// <summary>The setting is shown on a PC with a graphics card of its own; without one there is nothing to keep free.</summary>
+    [ObservableProperty]
+    private bool _hasCard;
+
+    /// <summary>"Recommended (2.7 GB on this card)".</summary>
+    [ObservableProperty]
+    private string _keepFreeRecommendedText = "Recommended";
+
+    [ObservableProperty]
+    private bool _keepFreeRecommended = true;
+
+    [ObservableProperty]
+    private decimal? _keepFreeAmount;
+
+    /// <summary>What the amount means, or why it cannot be used.</summary>
+    [ObservableProperty]
+    private string _keepFreeNote = "";
+
+    [ObservableProperty]
+    private bool _keepFreeRefused;
+
+    private void ShowKeepFree()
+    {
+        var loading = _loading;
+        _loading = true;
+        try
+        {
+            var card = CardBytes;
+            var chosen = _shell.Settings.KeepFreeGb;
+            HasCard = card > 0;
+            var recommended = SpareVideoMemory.Recommended(card);
+            KeepFreeRecommendedText = $"Recommended ({SpareVideoMemory.Gb(recommended)} GB on this card)";
+            KeepFreeRecommended = chosen is null;
+            KeepFreeAmount = chosen is { } gb ? (decimal)gb : Math.Round((decimal)recommended / (1L << 30), 1);
+            DescribeKeepFree(card, chosen, typed: false);
+        }
+        finally
+        {
+            _loading = loading;
+        }
+    }
+
+    private void DescribeKeepFree(long card, double? gb, bool typed)
+    {
+        var refusal = card > 0 && gb is { } amount ? SpareVideoMemory.Refusal(card, amount) : null;
+        KeepFreeRefused = refusal is not null;
+        var recommended = SpareVideoMemory.Recommended(card);
+        KeepFreeNote = refusal is not null ? $"{refusal} {(typed ? "The amount was not changed." : "The recommended amount is used instead.")}"
+            : gb is { } less && less * (1L << 30) < recommended * 0.95 ? "Less than recommended: models get more room, but the desktop can stutter and a model can fail to load when other programs need the card."
+            : gb is { } more && more * (1L << 30) > recommended * 1.05 ? "More than recommended: other programs get more room, but models remember less of a chat or answer more slowly."
+            : "Left for the desktop and other programs once a model is loaded.";
+    }
+
+    partial void OnKeepFreeRecommendedChanged(bool value)
+    {
+        if (_loading) return;
+        Change(s => s with { KeepFreeGb = value ? null : (double?)KeepFreeAmount });
+    }
+
+    partial void OnKeepFreeAmountChanged(decimal? value)
+    {
+        if (_loading || value is not { } gb) return;
+        DescribeKeepFree(CardBytes, (double)gb, typed: true);
+        // An amount the card cannot give is not kept; the note says why.
+        if (!KeepFreeRefused) Change(s => s with { KeepFreeGb = (double)gb });
+    }
 
     partial void OnCheckForUpdatesChanged(bool value) => Change(s => s with { CheckForUpdates = value });
 

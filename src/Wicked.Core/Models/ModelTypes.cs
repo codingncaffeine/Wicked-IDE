@@ -11,13 +11,15 @@ namespace Wicked.Core.Models;
 /// <param name="Backend">The engine build the user insists on, or null to let the machine decide.</param>
 /// <param name="DefaultUpdatePolicy">What a model without a policy of its own does when it has a newer upload.</param>
 /// <param name="CheckForUpdates">Whether the scheduler looks for updates at all (it still does when asked with "Check now").</param>
+/// <param name="KeepFreeGb">Video memory left free once a model is loaded, in GB; null for the recommended amount.</param>
 public sealed record ModelOptions(
     string? HuggingFaceToken = null,
     long? BandwidthBytesPerSecond = null,
     string? StoreLocation = null,
     EngineBackendKind? Backend = null,
     UpdatePolicy DefaultUpdatePolicy = UpdatePolicy.Notify,
-    bool CheckForUpdates = true);
+    bool CheckForUpdates = true,
+    double? KeepFreeGb = null);
 
 /// <summary>What happens when a model has a newer upload (D7). Kept per model in its <c>wicked.json</c>; <see cref="ModelOptions.DefaultUpdatePolicy"/> covers models that have none.</summary>
 public enum UpdatePolicy
@@ -64,7 +66,8 @@ public static class ModelOptionsFile
             _ => null,
         },
         UpdatePolicies.Parse(s.UpdatePolicy) ?? UpdatePolicy.Notify,
-        s.CheckForUpdates);
+        s.CheckForUpdates,
+        s.KeepFreeGb);
 }
 
 /// <summary>Why a model is flagged on the installed list.</summary>

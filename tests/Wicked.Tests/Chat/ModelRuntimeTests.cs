@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Wicked.Core.Chat;
+using Wicked.Core.Engines;
 using Wicked.Core.Models;
 
 namespace Wicked.Tests.Chat;
@@ -200,6 +201,28 @@ public sealed class ModelRuntimeTests
             await again.Runtime.InitializeAsync(Ct);
             Assert.Equal(settings, again.Runtime.GetSettings(RuntimeRig.ChatId));
         }
+    }
+
+    [Fact]
+    public async Task ChangingWhatStaysFreeWaitsForTheNextLoadAndLeavesALoadedModelAlone()
+    {
+        await using var rig = await RuntimeRig.StartAsync(CatalogTestData.Machine(16, 64), EngineBackendKind.Vulkan, RuntimeRig.Chat, RuntimeRig.Coder);
+        await rig.Runtime.LoadAsync(RuntimeRig.ChatId, Ct);
+        string Preset() => File.ReadAllText(rig.Runtime.PresetPath).Replace("\r", "", StringComparison.Ordinal);
+        Assert.Equal(2, Preset().Split("fit-target = 2730\n").Length - 1);
+
+        rig.Services.Configure(new ModelOptions(Backend: EngineBackendKind.Vulkan, KeepFreeGb: 4));
+        await RuntimeRig.WaitUntilAsync(() => Preset().Contains("fit-target = 4096\n", StringComparison.Ordinal));
+
+        // The model that waits has the new amount; the section of the one in use is as it was, so the router keeps it loaded.
+        Assert.Single(Preset().Split("fit-target = 2730\n")[1..]);
+        Assert.Contains("fit-target = 2730\n", Preset().Split($"[{RuntimeRig.ChatId}]")[1].Split('[')[0], StringComparison.Ordinal);
+        Assert.Equal(RunState.Loaded, rig.Model(RuntimeRig.ChatId).State);
+        Assert.Empty(rig.Logged("dropped"));
+
+        await rig.Runtime.UnloadAsync(RuntimeRig.ChatId, Ct);
+        await rig.Runtime.LoadAsync(RuntimeRig.ChatId, Ct);
+        Assert.DoesNotContain("fit-target = 2730", Preset(), StringComparison.Ordinal);
     }
 
     [Fact]

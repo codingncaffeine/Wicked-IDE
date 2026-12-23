@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json;
 using System.Threading.Channels;
 using Wicked.Core.Engines;
-using Wicked.Core.Hardware;
 using Wicked.Core.Models;
 
 namespace Wicked.Core.Chat;
@@ -31,7 +30,6 @@ public sealed class ModelRuntime : IModelRuntime, IAsyncDisposable
     private int? _modelsMax;
     private bool _settingsLoaded;
     private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private HardwareInfo? _hardware;
     private IReadOnlyList<Store.StoredModel>? _seenInstalled;
     private string? _seenEngine;
     private int _refreshing;
@@ -309,7 +307,7 @@ public sealed class ModelRuntime : IModelRuntime, IAsyncDisposable
     }
 
     /// <summary>Plans the installed models again and, when a router runs and the preset text changed, writes it and tells the router.</summary>
-    private async Task RefreshAsync(CancellationToken ct)
+    internal async Task RefreshAsync(CancellationToken ct)
     {
         await _lifecycle.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -327,7 +325,7 @@ public sealed class ModelRuntime : IModelRuntime, IAsyncDisposable
         await EnsureSettingsAsync(ct).ConfigureAwait(false);
         await ReloadSettingsIfChangedAsync(ct).ConfigureAwait(false);
         var state = _services.State;
-        var hardware = _hardware ??= await _services.HardwareAsync(ct).ConfigureAwait(false);
+        var hardware = await _services.HardwareAsync(ct).ConfigureAwait(false);
         var backend = BackendOf(state.Engine ?? _services.Engines.Current);
         Dictionary<string, ModelRunSettings> settings;
         int? max;
@@ -353,7 +351,12 @@ public sealed class ModelRuntime : IModelRuntime, IAsyncDisposable
         }
 
         Publish();
-        if (client is not null && await PresetWriter.WriteAsync(PresetPath, plan.Globals, plan.Models.Select(m => m.Section), ct).ConfigureAwait(false))
+        if (client is null) return;
+        HashSet<string> inUse;
+        lock (_gate) inUse = _live.Where(l => l.Value.Status is RouterModelStatus.Loaded or RouterModelStatus.Loading or RouterModelStatus.Sleeping).Select(l => l.Key).ToHashSet(StringComparer.Ordinal);
+        var sections = plan.Models.Select(m => m.Section);
+        if (inUse.Count > 0 && File.Exists(PresetPath)) sections = PresetWriter.KeepInUse(await File.ReadAllTextAsync(PresetPath, ct).ConfigureAwait(false), sections, inUse);
+        if (await PresetWriter.WriteAsync(PresetPath, plan.Globals, sections, ct).ConfigureAwait(false))
         {
             try
             {

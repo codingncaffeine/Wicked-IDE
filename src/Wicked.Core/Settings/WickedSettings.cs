@@ -204,6 +204,11 @@ public sealed record WickedSettings
     [JsonPropertyName("models.downloadLimitMBps")]
     public double DownloadLimit { get; init; }
 
+    /// <summary>Video memory left free once a model is loaded, in GB (the card's own GB, 1024 MB each); null is the recommended amount for the card.</summary>
+    [Setting("The video memory left free for the desktop and other programs once a model is loaded, in GB; empty uses the recommended amount for your card.", Minimum = 0)]
+    [JsonPropertyName("models.keepFreeGB")]
+    public double? KeepFreeGb { get; init; }
+
     /// <summary>The engine build to use: auto (what this machine calls for), cuda, vulkan, rocm or cpu.</summary>
     [Setting("The engine build: what this machine calls for, or CUDA, Vulkan, ROCm or the processor only.", Values = new[] { "auto", "cuda", "vulkan", "rocm", "cpu" })]
     [JsonPropertyName("runtime.backend")]

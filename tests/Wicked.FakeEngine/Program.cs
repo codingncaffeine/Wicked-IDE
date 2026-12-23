@@ -72,15 +72,32 @@ Dictionary<string, Dictionary<string, string>> ReadPreset()
 void Sync()
 {
     var sections = ReadPreset();
+    var dropped = new List<string>();
     lock (models)
     {
         foreach (var (name, values) in sections)
         {
-            if (models.TryGetValue(name, out var m)) m.Preset = values;
+            if (models.TryGetValue(name, out var m))
+            {
+                // As the real router does (b13656): a loaded model whose section changed is unloaded.
+                if (m.Status != "unloaded" && (m.Preset.Count != values.Count || m.Preset.Any(p => values.GetValueOrDefault(p.Key) != p.Value)))
+                {
+                    m.Status = "unloaded";
+                    dropped.Add(name);
+                }
+
+                m.Preset = values;
+            }
             else models[name] = new Model { Preset = values };
         }
 
         foreach (var gone in models.Keys.Where(k => !sections.ContainsKey(k)).ToList()) models.Remove(gone);
+    }
+
+    foreach (var name in dropped)
+    {
+        Log("dropped", e => e["model"] = name);
+        Publish(name, "model_status", new JsonObject { ["status"] = "unloaded" });
     }
 }
 

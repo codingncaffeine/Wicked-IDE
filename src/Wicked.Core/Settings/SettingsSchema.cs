@@ -102,7 +102,7 @@ public static class SettingsSchema
             var t = p.PropertyType;
             var kind = t == typeof(bool) ? SettingKind.Toggle
                 : t == typeof(int) ? SettingKind.Integer
-                : t == typeof(double) ? SettingKind.Number
+                : t == typeof(double) || t == typeof(double?) ? SettingKind.Number
                 : t == typeof(string) ? meta?.Values is { Length: > 0 } ? SettingKind.Choice : SettingKind.Text
                 : SettingKind.Json;
             list.Add(new SettingInfo(key, GroupOf(key), TitleOf(key), meta?.Description ?? "", kind, meta?.Values ?? [],
@@ -172,7 +172,7 @@ public static class SettingsSchema
             {
                 case SettingKind.Toggle: p["type"] = "boolean"; break;
                 case SettingKind.Integer: p["type"] = "integer"; break;
-                case SettingKind.Number: p["type"] = "number"; break;
+                case SettingKind.Number: p["type"] = s.Property.PropertyType == typeof(double?) ? new JsonArray("number", "null") : "number"; break;
                 case SettingKind.Text: p["type"] = "string"; break;
                 case SettingKind.Choice:
                     p["type"] = "string";

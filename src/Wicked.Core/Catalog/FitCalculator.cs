@@ -76,10 +76,15 @@ public enum FitLevel
 }
 
 /// <summary>The memory a run may use: video memory and, for layers that spill over, system memory.</summary>
-/// <param name="VramBytes">Video memory a model may use (the card's, less what the desktop and the engine keep).</param>
+/// <param name="VramBytes">Video memory a model may use (the card's, less the desktop's share and what stays free).</param>
 /// <param name="RamBytes">System memory for what spills over.</param>
 /// <param name="CardVramBytes">The card's own size, for the words on a card ("your 16 GB GPU"); 0 when unknown.</param>
-public sealed record FitBudget(long VramBytes, long RamBytes, long CardVramBytes = 0);
+/// <param name="SpareVramBytes">What stays free once a model is loaded (<see cref="SpareVideoMemory"/>), already taken off <paramref name="VramBytes"/>.</param>
+public sealed record FitBudget(long VramBytes, long RamBytes, long CardVramBytes = 0, long SpareVramBytes = 0)
+{
+    /// <summary>The card is large enough to run models on; otherwise the machine is judged by its RAM. What the user keeps free does not change which it is.</summary>
+    public bool UsesGpu => VramBytes + SpareVramBytes >= Recommender.GpuModeVram;
+}
 
 /// <summary>
 /// The verdict for one model file at one context. <c>GpuLayers</c> is the <c>-ngl</c> to use (all layers when it fits in VRAM,
