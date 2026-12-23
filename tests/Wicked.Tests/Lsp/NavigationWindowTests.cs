@@ -45,6 +45,9 @@ public sealed class NavigationWindowTests
         {
             var (window, shell, tab) = Open(profile);
             tab.Document.SetSelections([Selection.Caret(Source.IndexOf("twice", StringComparison.Ordinal) + 1)]);
+            // With a server on the file, the editor's menu offers what the server answers.
+            var menu = shell.EditorContextMenu().OfType<MenuCommand>().Select(c => c.CommandId).ToList();
+            Assert.Equal(["editor.action.revealDefinition", "editor.action.goToReferences", "editor.action.peekDefinition", "editor.action.rename"], menu.Take(4));
             Input.Chord(window, Key.F12, RawInputModifiers.Shift);
             Assert.True(Ui.PumpUntil(() => shell.BottomPanel.Active?.Id == PanelIds.References && shell.Language.References.Rows.OfType<ReferenceRow>().Count() == 3, 15), "no references");
             Assert.Equal("3 references to twice", shell.Language.References.Title);

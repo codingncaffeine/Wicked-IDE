@@ -30,10 +30,18 @@ public sealed class MenuTests
             Assert.True(Ui.PumpUntil(() => open.IsCompleted, 5));
             var tab = open.Result!;
             var entries = shell.MenuBar().SelectMany(m => Walk(m.Entries()))
-                .Concat(Walk(shell.EditorContextMenu()))
+                .Concat(Walk(shell.EditorContextMenu(_ => true)))
                 .Concat(Walk(shell.TabContextMenu(tab, shell.Workbench.ActiveGroup)));
             var gone = entries.OfType<MenuCommand>().Where(c => !shell.Commands.Any(x => x.Id == c.CommandId)).Select(c => c.CommandId).ToList();
             Assert.Equal(["_File", "_Edit", "_Selection", "_View", "_Go", "_Run", "_Terminal", "_Help"], shell.MenuBar().Select(m => m.Label));
+
+            // A plain text file has no language server, so its menu offers what works without one and nothing else.
+            var plain = shell.EditorContextMenu().OfType<MenuCommand>().Select(c => c.CommandId).ToList();
+            Assert.Equal(
+                ["editor.action.changeAll", "inlineChat.start", "wicked.assistant.explainSelection", "wicked.assistant.addSelectionToChat",
+                 "editor.action.clipboardCutAction", "editor.action.clipboardCopyAction", "editor.action.clipboardPasteAction", "workbench.action.showCommands"],
+                plain);
+            Assert.IsNotType<MenuSeparator>(shell.EditorContextMenu()[0]);
             window.Close();
             return gone;
         });
@@ -105,7 +113,9 @@ public sealed class MenuTests
             Ui.Pump(0.2);
             Assert.Equal(tab.Document.Text.LineStart(1) + 2, tab.Document.Primary.Active);
             var items = window.GetVisualDescendants().OfType<MenuItem>().Where(m => m.IsEffectivelyVisible).Select(m => m.Name).ToList();
-            Assert.Contains("Menu_editor.action.revealDefinition", items);
+            // A plain text file: nothing would answer Go to Definition, so it is not offered; the editor's own entries are.
+            Assert.DoesNotContain("Menu_editor.action.revealDefinition", items);
+            Assert.Contains("Menu_editor.action.changeAll", items);
             Assert.Contains("Menu_editor.action.clipboardCopyAction", items);
             Assert.Contains("Menu_wicked.assistant.addSelectionToChat", items);
             window.Close();

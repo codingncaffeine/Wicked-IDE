@@ -187,17 +187,40 @@ public sealed partial class ShellViewModel
         ];
     }
 
-    /// <summary>The code editor's right-click menu, as VS Code's: the language's navigation and edits, the clipboard, the assistant.</summary>
-    public IReadOnlyList<MenuEntry> EditorContextMenu() =>
-    [
-        C("editor.action.revealDefinition", "Go to Definition"), C("editor.action.goToReferences", "Go to References"),
-        C("editor.action.peekDefinition", "Peek Definition"), Line,
-        C("editor.action.rename", "Rename Symbol"), C("editor.action.changeAll", "Change All Occurrences"),
-        C("editor.action.formatDocument", "Format Document"), C("editor.action.formatSelection", "Format Selection"),
-        C("editor.action.refactor", "Refactor..."), C("editor.action.sourceAction", "Source Action..."), Line,
-        C("inlineChat.start", "Edit with the Assistant"), C("wicked.assistant.explainSelection", "Explain with the Assistant"),
-        C("wicked.assistant.addSelectionToChat", "Add to Chat"), Line,
-        C("editor.action.clipboardCutAction", "Cut"), C("editor.action.clipboardCopyAction", "Copy"), C("editor.action.clipboardPasteAction", "Paste"), Line,
-        C("workbench.action.showCommands", "Command Palette..."),
-    ];
+    /// <summary>
+    /// The code editor's right-click menu, as VS Code's: the language's navigation and edits, the clipboard, the assistant.
+    /// An entry a language server answers is offered only where the file's server can answer it, so a plain text file
+    /// has no Go to Definition to click and find nothing behind.
+    /// </summary>
+    /// <param name="offers">Whether a server capability ("definitionProvider") is there; null asks the active file's server.</param>
+    public IReadOnlyList<MenuEntry> EditorContextMenu(Func<string, bool>? offers = null)
+    {
+        var client = Workbench.ActiveTab is { } tab ? Language.DocumentFor(tab)?.Client : null;
+        offers ??= capability => client is { Initialized: not null } && client.Supports(capability);
+        var navigation = new List<MenuEntry>();
+        if (offers("definitionProvider")) navigation.Add(C("editor.action.revealDefinition", "Go to Definition"));
+        if (offers("referencesProvider")) navigation.Add(C("editor.action.goToReferences", "Go to References"));
+        if (offers("definitionProvider")) navigation.Add(C("editor.action.peekDefinition", "Peek Definition"));
+        if (navigation.Count > 0) navigation.Add(Line);
+        var edits = new List<MenuEntry>();
+        if (offers("renameProvider")) edits.Add(C("editor.action.rename", "Rename Symbol"));
+        edits.Add(C("editor.action.changeAll", "Change All Occurrences"));
+        if (offers("documentFormattingProvider")) edits.Add(C("editor.action.formatDocument", "Format Document"));
+        if (offers("documentRangeFormattingProvider")) edits.Add(C("editor.action.formatSelection", "Format Selection"));
+        if (offers("codeActionProvider"))
+        {
+            edits.Add(C("editor.action.refactor", "Refactor..."));
+            edits.Add(C("editor.action.sourceAction", "Source Action..."));
+        }
+
+        return
+        [
+            .. navigation,
+            .. edits, Line,
+            C("inlineChat.start", "Edit with the Assistant"), C("wicked.assistant.explainSelection", "Explain with the Assistant"),
+            C("wicked.assistant.addSelectionToChat", "Add to Chat"), Line,
+            C("editor.action.clipboardCutAction", "Cut"), C("editor.action.clipboardCopyAction", "Copy"), C("editor.action.clipboardPasteAction", "Paste"), Line,
+            C("workbench.action.showCommands", "Command Palette..."),
+        ];
+    }
 }
