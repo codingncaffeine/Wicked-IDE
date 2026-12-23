@@ -396,6 +396,87 @@ public sealed class DebugWindowTests
         });
     }
 
+    [Fact]
+    public void AFramesPlaceIsItsFilesOwnNameAndTheLine()
+    {
+        static DapStackFrame Frame(string? name, string? path, int line) => new DapStackFrame(1, "f", new DapSource(name, path), line, 1);
+        Assert.Equal("cart.py:15", DebugController.PlaceOf(Frame("cart.py", "/home/me/shop/cart.py", 15)));
+        // An adapter may name a source by a path of its own making, a runtime's files among them.
+        Assert.Equal("module_job:5", DebugController.PlaceOf(Frame("<node_internals>/internal/modules/esm/module_job", null, 5)));
+        Assert.Equal("index.js:6", DebugController.PlaceOf(Frame("shop/src/index.js", "/home/me/shop/src/index.js", 6)));
+        Assert.Equal("Program.cs:3", DebugController.PlaceOf(Frame(null, @"C:\work\app\Program.cs", 3)));
+        Assert.Equal("", DebugController.PlaceOf(new DapStackFrame(1, "f", null, 0, 0)));
+    }
+
+    /// <summary>Without a launch.json the Variables part holds a hint; folded, the part takes the hint with it.</summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheLaunchHintFoldsAwayWithTheVariablesPart()
+    {
+        using var profile = new TempProfile();
+        await Ui.Run(() =>
+        {
+            var root = Path.Combine(profile.Root, "plain");
+            Directory.CreateDirectory(root);
+            File.WriteAllLines(Path.Combine(root, "app.txt"), Lines);
+            var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, root);
+            shell.Navigate(Wicked.App.Shell.ShellRoutes.Debug);
+            T Named<T>(string name) where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name && c.IsEffectivelyVisible);
+            Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "CreateLaunchJson" && b.IsEffectivelyVisible && b.Bounds.Height > 0), 10), "the hint is not shown");
+            var hint = Named<Button>("CreateLaunchJson");
+            var at = hint.TranslatePoint(new Point(hint.Bounds.Width / 2, hint.Bounds.Height / 2), window)!.Value;
+            bool OverTheHint() => window.InputHitTest(at) is Visual hit && (hit == hint || hit.GetVisualAncestors().Contains(hint));
+            Assert.True(OverTheHint());
+
+            // Folded: where the hint's button was, the next part's header now stands, and nothing of the hint is drawn over it.
+            Input.Click(window, Named<Button>("VariablesHead"));
+            Ui.Pump(0.3);
+            Assert.False(OverTheHint(), "the hint is still drawn where the part below it now stands");
+            Assert.Equal(0, Named<Panel>("CreateLaunchPart").Bounds.Height);
+            Assert.True(Named<Panel>("CreateLaunchPart").ClipToBounds);
+
+            Input.Click(window, Named<Button>("VariablesHead"));
+            Ui.Pump(0.3);
+            Assert.True(OverTheHint(), "unfolded again, the hint did not come back");
+            window.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>A frame whose name and place are both longer than the panel is wide: the name ends before the place begins.</summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ALongFrameNameIsCutBesideItsPlaceNotDrawnOverIt()
+    {
+        using var profile = new TempProfile();
+        await Ui.Run(() =>
+        {
+            var (window, shell, _, editor, _) = Open(profile);
+            var debug = shell.Debugger;
+            shell.Navigate(Wicked.App.Shell.ShellRoutes.Debug);
+            ClickGlyph(window, editor, 2);
+            Input.Chord(window, Key.F5, RawInputModifiers.None);
+            Assert.True(Ui.PumpUntil(() => debug.IsStopped && debug.CallStack.Any(r => r.IsFrame), 15), "the program did not stop");
+            var session = debug.CallStack.First(r => r.IsFrame).Session;
+            const string longName = "ModuleJobSync.evaluateTheWholeGraphOfModulesOneAfterAnother";
+            debug.CallStack.Add(new StackRow(StackRowKind.Frame, session, longName) { Detail = "a_file_with_a_rather_long_name_of_its_own.js:1234", Depth = 1 });
+            Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Name == "StackTitle" && t.Text == longName && t.Bounds.Width > 0), 10), "the row was not drawn");
+            var title = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "StackTitle" && t.Text == longName);
+            var place = title.GetVisualParent()!.GetVisualChildren().OfType<TextBlock>().Single(t => t.Name == "StackDetail");
+            var list = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "StackList");
+            var titleRight = title.TranslatePoint(new Point(title.Bounds.Width, 0), list)!.Value.X;
+            var placeLeft = place.TranslatePoint(default, list)!.Value.X;
+            var placeRight = place.TranslatePoint(new Point(place.Bounds.Width, 0), list)!.Value.X;
+            Assert.True(titleRight <= placeLeft, $"the name runs to {titleRight:0}, its place begins at {placeLeft:0}");
+            Assert.True(placeRight <= list.Bounds.Width, $"the place runs to {placeRight:0} in a list {list.Bounds.Width:0} wide");
+            Assert.True(title.Bounds.Width >= 60, $"the name was left {title.Bounds.Width:0} wide");
+            Input.Chord(window, Key.F5, RawInputModifiers.Shift);
+            Assert.True(Ui.PumpUntil(() => !debug.HasSession, 15), "the session did not end");
+            window.Close();
+            return 0;
+        });
+    }
+
     [Trait("Tier", "Window")]
     [Fact]
     public async Task HoveringANameWhileStoppedShowsItsValue()

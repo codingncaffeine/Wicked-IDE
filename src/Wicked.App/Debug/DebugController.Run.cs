@@ -676,13 +676,13 @@ public sealed partial class DebugController
                 if (!stopped || !_stacks.TryGetValue((session, thread.Id), out var state)) continue;
                 foreach (var frame in state.Frames)
                 {
-                    var place = frame.Source?.Name ?? (frame.Source?.Path is { } p ? Path.GetFileName(p) : "");
                     CallStack.Add(new StackRow(StackRowKind.Frame, session, frame.Name)
                     {
                         ThreadId = thread.Id,
                         Frame = frame,
-                        Detail = place.Length > 0 ? $"{place}:{frame.Line}" : "",
-                        Subtle = frame.PresentationHint is "subtle" or "label",
+                        Detail = PlaceOf(frame),
+                        Tip = frame.Source is { } source ? $"{frame.Name}\n{source.Path ?? source.Name}:{frame.Line}" : frame.Name,
+                        Subtle = frame.PresentationHint is "subtle" or "label" || frame.Source?.PresentationHint == "deemphasize",
                         Depth = depth + 1,
                     });
                 }
@@ -692,5 +692,16 @@ public sealed partial class DebugController
         }
 
         MarkSelectedFrame();
+    }
+
+    /// <summary>
+    /// A frame's place beside its name: the file's own name and the line ("cart.py:15"). An adapter may name a source by
+    /// a whole path, a runtime's own files among them; the folders are left to the row's tooltip.
+    /// </summary>
+    internal static string PlaceOf(DapStackFrame frame)
+    {
+        var name = frame.Source?.Name ?? frame.Source?.Path ?? "";
+        var file = name[(name.LastIndexOfAny(['/', '\\']) + 1)..]; // not a path of this PC: an adapter writes either slash
+        return file.Length > 0 ? $"{file}:{frame.Line}" : "";
     }
 }

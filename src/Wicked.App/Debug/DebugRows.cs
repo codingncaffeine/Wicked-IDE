@@ -39,6 +39,9 @@ public sealed partial class StackRow : ObservableObject
     /// <summary>Frames of libraries and the runtime are drawn quieter.</summary>
     public bool Subtle { get; init; }
 
+    /// <summary>What the row says in full, for when the panel is too narrow to show it (a frame's name and the whole path of its file).</summary>
+    public string? Tip { get; init; }
+
     public int Depth { get; init; }
 
     [ObservableProperty]
