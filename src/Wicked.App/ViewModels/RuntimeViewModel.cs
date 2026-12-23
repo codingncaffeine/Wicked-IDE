@@ -139,6 +139,14 @@ public sealed partial class RuntimeViewModel : ObservableObject
         {
             var status = await Task.Run(() => _models.Services.GetRuntimeAsync());
             _shownEngine = status.Current?.Id;
+            if (!Busy && _pending is { } offered && offered.Id == _shownEngine)
+            {
+                // Installed from its notice: nothing is left to offer here.
+                _pending = null;
+                UpdateButtonText = null;
+                Status = $"Now running {offered.Id}";
+            }
+
             if (status.Current is not { } current)
             {
                 EngineText = "No engine yet. It installs itself with your first model, or from Check for engine updates below.";

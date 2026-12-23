@@ -102,6 +102,14 @@ public sealed class NotificationsWindowTests
             Assert.Equal("1 update available", Control<TextBlock>(window, "NotificationsStatus").Text);
             Assert.NotNull(ButtonLabeled(window, "Update"));
             Assert.NotNull(ButtonLabeled(window, "Don't tell me about this model"));
+            while (shell.Notice?.Key is { } key && key != "model-update:" + ModelWorld.Coder)
+            {
+                shell.Notices.Clear(key);
+                Ui.Pump(0.05);
+            }
+
+            Assert.Equal("Update", Control<Button>(window, "NoticeActionButton").Content); // beside the footer's words as well
+            Assert.StartsWith("The download is ", shell.Notice!.Detail, StringComparison.Ordinal);
             ModelsUi.Shot(window, "notifications-update");
 
             // "What's new in your models": the commit it is at, the one on offer, the size change, the commit's title.

@@ -49,6 +49,8 @@
                                    Fill="{Binding Kind, Converter={x:Static shell:NoticeBrush.Instance}}" />
                           <StackPanel Grid.Column="1" Spacing="6">
                             <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextWrapping="Wrap"
+                                       IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             <ProgressBar Height="3" MinHeight="3" Minimum="0" Maximum="1" Value="{Binding Progress}" IsIndeterminate="{Binding !ProgressKnown}" IsVisible="{Binding HasProgress}" />
                             <ItemsControl ItemsSource="{Binding Buttons}" IsVisible="{Binding HasButtons}">
                               <ItemsControl.ItemsPanel>

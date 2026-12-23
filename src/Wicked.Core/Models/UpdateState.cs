@@ -32,6 +32,9 @@ public sealed class UpdateStateFile
 
     /// <summary>The app release the user dismissed.</summary>
     public string? DismissedApp { get; set; }
+
+    /// <summary>The engine build whose notice was dismissed; a newer one is announced again.</summary>
+    public string? DismissedEngine { get; set; }
 }
 
 /// <summary>An update being applied, written before the files are swapped so a crash in the middle is finished or undone at the next start.</summary>

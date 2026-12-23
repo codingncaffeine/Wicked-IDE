@@ -251,6 +251,9 @@
                 IsVisible="{Binding MoreNotices, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="More notifications">
           <TextBlock Name="MoreNoticesText" Text="{Binding MoreNotices}" FontSize="{DynamicResource Font.Size.Small}" Foreground="{DynamicResource Brush.Text.Muted}" VerticalAlignment="Center" />
         </Button>
+        <Button Name="NoticeActionButton" DockPanel.Dock="Right" Classes="accent-soft" Padding="8,1" Margin="4,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Font.Size.Small}"
+                Content="{Binding NoticeActionText}" Command="{Binding RunNoticeActionCommand}" ToolTip.Tip="{Binding Notice.Detail}"
+                IsVisible="{Binding NoticeActionText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Button Name="NoticeButton" Classes="quiet" Padding="6,2" HorizontalAlignment="Left"
                 IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"
                 Command="{Binding OpenNoticeCommand}" ToolTip.Tip="{Binding NoticeTip}">

@@ -452,6 +452,8 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Puts the Settings page's model choices in force (token, speed cap, install folder, backend).</summary>
     public void Configure(WickedSettings s) => Services.Configure(ModelOptionsFile.From(s));
 
+    private string? _noticedEngine;
+
     private void Apply(ModelState state)
     {
         if (state.Hardware is { } hw)
@@ -463,6 +465,13 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
         }
 
         EngineText = state.Engine is { } engine ? $"llama.cpp {engine.Id}" : "Installs itself with your first model";
+        if (!state.Busy.Contains("engine")) _notices.Clear("install:engine"); // also after an install that failed
+        if (state.Engine?.Id != _noticedEngine)
+        {
+            // Updated from Settings: the footer must not go on offering it.
+            _noticedEngine = state.Engine?.Id;
+            if (_notices.All.Any(n => n is { Key: "engine-update", Kind: NoticeKind.Action })) _notices.Clear("engine-update");
+        }
 
         // Cards are kept while the same picks stand, so a card's progress survives a rescan.
         var chats = state.Picks.Where(p => p.Kind != PickKind.Completion).ToList();

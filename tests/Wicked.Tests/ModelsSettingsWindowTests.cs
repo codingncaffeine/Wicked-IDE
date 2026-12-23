@@ -1,9 +1,11 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Wicked.App.ViewModels;
+using Wicked.Core;
 using Wicked.Tests.Models;
 
 namespace Wicked.Tests;
@@ -104,9 +106,27 @@ public sealed class ModelsSettingsWindowTests
         });
     }
 
+    /// <summary>What a person can see and press: visible, and inside the window and every scrolled area around it.</summary>
+    private static bool OnScreen(Window window, Control control)
+    {
+        if (!control.IsEffectivelyVisible) return false;
+        foreach (var area in control.GetVisualAncestors().OfType<ScrollViewer>().Cast<Control>().Append(window))
+        {
+            if (control.TranslatePoint(default, area) is not { } at || !new Rect(area.Bounds.Size).Contains(new Rect(at, control.Bounds.Size))) return false;
+        }
+
+        return true;
+    }
+
+    private static Button? ListButton(Window window, string label) =>
+        window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Content as string == label && b.GetVisualAncestors().Contains(window.FindControl<Border>("NotificationsLayer")!));
+
     [Trait("Tier", "Window")]
-    [Fact]
-    public async Task TheEngineUpdateNoticeLeadsToAnUpdateButtonThatInstallsIt()
+    [Theory]
+    [InlineData("footer")]
+    [InlineData("list")]
+    [InlineData("settings")]
+    public async Task AnEngineUpdateIsInstalledFromWhereverItIsShown(string from)
     {
         Assert.SkipUnless(StandIns.CanRunEngine, "the stand-in engine is a shell script");
         using var profile = new TempProfile();
@@ -117,23 +137,80 @@ public sealed class ModelsSettingsWindowTests
             Start(shell);
             var ensure = Task.Run(() => shell.Models.Services.EnsureEngineAsync());
             Assert.True(Ui.PumpUntil(() => ensure.IsCompleted, 30), "the engine did not install");
-            Assert.Equal("b999-vulkan", shell.Models.Services.Engines.Current?.Id);
 
-            // The daily check finds a newer build and says so in the footer.
+            // The daily check finds a newer build: the footer says so, with the button that installs it.
             world.Builds = [999, 1000];
             var sweep = Task.Run(() => shell.Models.Services.Updates.CheckNowAsync());
             Assert.True(Ui.PumpUntil(() => sweep.IsCompleted && shell.Notices.All.Any(n => n.Key == "engine-update"), 30), "no engine notice");
             while (shell.Notice?.Key is { } key && key != "engine-update") shell.Notices.Clear(key);
-
-            // The user clicks it: Settings opens on Runtime, and the update is right there to install, no Check needed.
             Assert.True(Ui.PumpUntil(() => shell.Notice?.Key == "engine-update", 5), $"the footer shows '{shell.Notice?.Text}'");
-            Input.Click(window, Control<Button>(window, "NoticeButton"));
-            Assert.True(Ui.PumpUntil(() => shell.SettingsOpen, 5), "the notice did not open Settings");
-            Assert.True(Ui.PumpUntil(() => Control<Button>(window, "UpdateEngine").IsVisible, 10), $"no Update button: '{Control<TextBlock>(window, "RuntimeStatus").Text}'");
-            Assert.Equal("Update to b1000-vulkan", Control<Button>(window, "UpdateEngine").Content);
-            Press(window, Control<Button>(window, "UpdateEngine"));
-            Assert.True(Ui.PumpUntil(() => shell.Models.Services.Engines.Current?.Id == "b1000-vulkan", 30), Control<TextBlock>(window, "RuntimeStatus").Text);
-            Assert.True(Ui.PumpUntil(() => !Control<Button>(window, "UpdateEngine").IsVisible, 10), "the Update button stayed after the update");
+            Assert.Equal("An update is available for the engine that runs your models", Control<TextBlock>(window, "NoticeText").Text);
+            var button = Control<Button>(window, "NoticeActionButton");
+            Assert.True(Ui.PumpUntil(() => OnScreen(window, button), 5), "the footer has no button");
+            Assert.Equal("Update", button.Content);
+            ModelsUi.Shot(window, "engine-footer");
+
+            if (from != "footer")
+            {
+                // A click on the words opens the list, which says what the update is and has the same button.
+                Input.Click(window, Control<Button>(window, "NoticeButton"));
+                Assert.True(Ui.PumpUntil(() => shell.Notifications.IsOpen && ListButton(window, "Update") is { } b && OnScreen(window, b), 5), "no Update button in the list");
+                Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible), t => t.Text?.StartsWith("llama.cpp b1000 for Vulkan replaces b999-vulkan.", StringComparison.Ordinal) == true);
+                ModelsUi.Shot(window, "engine-list");
+                button = ListButton(window, "Update")!;
+            }
+
+            if (from == "settings")
+            {
+                shell.Notifications.IsOpen = false;
+                Assert.True(shell.Navigate("settings/runtime"));
+                Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "UpdateEngine"), 5), "Settings did not open");
+                button = Control<Button>(window, "UpdateEngine");
+                Assert.True(Ui.PumpUntil(() => OnScreen(window, button), 10), "Settings opened with its Update button out of sight");
+                Assert.Equal("Update to b1000-vulkan", button.Content);
+                ModelsUi.Shot(window, "engine-settings");
+            }
+
+            Input.Click(window, button);
+            Assert.True(Ui.PumpUntil(() => shell.Models.Services.Engines.Current?.Id == "b1000-vulkan", 30), "not installed");
+            Assert.True(Ui.PumpUntil(() => !shell.Notices.All.Any(n => n.Key is "install:engine" || n is { Key: "engine-update", Kind: not NoticeKind.Success }), 10), string.Join(" | ", shell.Notices.All));
+            Assert.True(Ui.PumpUntil(() => !shell.SettingsSheet.Runtime.HasUpdate, 10), "Settings still offers it");
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task AnEngineUpdateThatFailsSaysWhyAndCanBeTriedAgain()
+    {
+        Assert.SkipUnless(StandIns.CanRunEngine, "the stand-in engine is a shell script");
+        using var profile = new TempProfile();
+        await using var world = await ModelWorld.StartAsync();
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            Start(shell);
+            var ensure = Task.Run(() => shell.Models.Services.EnsureEngineAsync());
+            Assert.True(Ui.PumpUntil(() => ensure.IsCompleted, 30), "the engine did not install");
+            world.Builds = [999, 1000];
+            var sweep = Task.Run(() => shell.Models.Services.Updates.CheckNowAsync());
+            Assert.True(Ui.PumpUntil(() => sweep.IsCompleted && shell.Notices.All.Any(n => n.Key == "engine-update"), 30), "no engine notice");
+            while (shell.Notice?.Key is { } key && key != "engine-update") shell.Notices.Clear(key);
+            var engines = Path.Combine(profile.Paths.Data, "engines");
+            var downloads = Path.Combine(profile.Paths.Cache, "engine-downloads");
+            if (Directory.Exists(downloads)) Directory.Delete(downloads, recursive: true);
+            File.WriteAllText(downloads, "a file where the folder should be");
+
+            Input.Click(window, Control<Button>(window, "NoticeActionButton"));
+            Assert.True(Ui.PumpUntil(() => shell.Notice is { Key: "engine-update", Kind: NoticeKind.Error }, 30), string.Join(" | ", shell.Notices.All));
+            Assert.StartsWith("The update failed: ", shell.Notice!.Text, StringComparison.Ordinal);
+            Assert.Equal("b999-vulkan", shell.Models.Services.Engines.Current?.Id);
+
+            File.Delete(downloads);
+            Input.Click(window, Control<Button>(window, "NoticeActionButton"));
+            Assert.True(Ui.PumpUntil(() => shell.Models.Services.Engines.Current?.Id == "b1000-vulkan", 30), string.Join(" | ", shell.Notices.All));
+            Assert.True(Directory.Exists(engines));
             window.Close();
             return 0;
         });

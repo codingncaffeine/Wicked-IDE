@@ -32,6 +32,8 @@ public sealed partial class NoticeRow : ObservableObject
 
     public string Text => Notice.Text;
 
+    public string? Detail => Notice.Detail;
+
     public NoticeKind Kind => Notice.Kind;
 
     public bool HasProgress => Notice.Kind == NoticeKind.Progress;
@@ -71,6 +73,7 @@ public sealed partial class NotificationsViewModel : ObservableObject
 {
     private readonly ShellViewModel _shell;
     private bool _queued;
+    private readonly HashSet<string> _running = [];
 
     public NotificationsViewModel(ShellViewModel shell) => _shell = shell;
 
@@ -176,7 +179,8 @@ public sealed partial class NotificationsViewModel : ObservableObject
     /// <summary>A notice's button: the app's own (open the release notes) here, the rest to whoever posted the notice.</summary>
     internal async Task RunAsync(NoticeRow row, string actionId)
     {
-        if (row.Busy) return;
+        // By key, not by row: the footer's button and the list's are the same update.
+        if (!_running.Add(row.Notice.Key)) return;
         row.Busy = true;
         try
         {
@@ -187,15 +191,17 @@ public sealed partial class NotificationsViewModel : ObservableObject
             }
 
             var key = row.Notice.Key;
+            if (actionId == "update") _shell.Notices.Post(new Notice(key, "Starting the update...", NoticeKind.Progress, row.Notice.Route));
             await Task.Run(() => _shell.Models.Services.Updates.PerformAsync(key, actionId));
         }
         catch (Exception ex)
         {
             Log.Warn($"The {actionId} action of {row.Notice.Key} failed: {ex.Message}");
-            _shell.Notices.Post(new Notice(row.Notice.Key, $"{row.Notice.Text} ({ex.Message})", NoticeKind.Error, row.Notice.Route));
+            _shell.Notices.Post(new Notice(row.Notice.Key, actionId == "update" ? $"The update failed: {ex.Message}" : $"{row.Notice.Text} ({ex.Message})", NoticeKind.Error, row.Notice.Route, Actions: row.Notice.Actions, Detail: row.Notice.Detail));
         }
         finally
         {
+            _running.Remove(row.Notice.Key);
             row.Busy = false;
         }
     }

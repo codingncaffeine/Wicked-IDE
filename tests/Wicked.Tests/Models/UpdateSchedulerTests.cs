@@ -342,6 +342,14 @@ public sealed class UpdateSchedulerTests
         Assert.Null(rig.Notice("app-update"));
         Assert.NotNull(rig.Notice("engine-update"));
 
+        // A dismissed engine build stays quiet; the next one is announced.
+        await rig.Services.Updates.PerformAsync("engine-update", "dismiss", Ct);
+        await rig.Services.Updates.CheckNowAsync(Ct);
+        Assert.Null(rig.Notice("engine-update"));
+        rig.World.Builds = [999, 1000, 1001];
+        await rig.Services.Updates.CheckNowAsync(Ct);
+        Assert.Contains("b1001", rig.Notice("engine-update")!.Detail, StringComparison.Ordinal);
+
         rig.World.AppTag = "v0.0.0"; // the running build is newer than the latest release: no banner
         rig.World.Builds = [999];
         await rig.Services.Updates.CheckNowAsync(Ct);

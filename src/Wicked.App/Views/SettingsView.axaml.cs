@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -53,11 +54,16 @@ public partial class SettingsView : UserControl
         if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
     }
 
-    /// <summary>Scrolls a section's heading into view; the token box takes the keyboard when the section is Models (that is what sends people there).</summary>
+    /// <summary>Scrolls a section's heading to the top; the token box takes the keyboard when the section is Models (that is what sends people there).</summary>
     private void Show(string section) => Dispatcher.UIThread.Post(() =>
     {
         var name = "Section" + char.ToUpperInvariant(section[0]) + section[1..];
-        this.FindControl<Control>(name)?.BringIntoView();
+        // To the top: merely in view would leave a section's heading on the bottom edge with everything in it out of sight.
+        if (this.FindControl<Control>(name) is { } heading && this.FindControl<ScrollViewer>("SettingsSections") is { Content: Visual page } scroller && heading.TranslatePoint(default, page) is { } at)
+        {
+            scroller.Offset = new Vector(0, at.Y);
+        }
+
         if (section == "models") this.FindControl<TextBox>("TokenBox")?.Focus();
     }, DispatcherPriority.Loaded);
 

@@ -376,6 +376,18 @@ public sealed class UpdateScheduler : IAsyncDisposable
 
     private static readonly NoticeAction[] SupersededActions = [new("dismiss", "Dismiss"), new("mute", "Don't tell me about this model")];
 
+    private static string Describe(EngineUpdate update)
+    {
+        var bytes = (update.Choice.FindMain(update.Release)?.Size ?? 0) + (update.Choice.CudartSuffix is null ? 0 : update.Choice.FindCudart(update.Release)?.Size ?? 0);
+        var text = $"llama.cpp {update.Release.Tag} for {update.Choice.Backend.DisplayName}";
+        if (update.From is not { } from) return text + ".";
+        return $"{text} replaces {from.Id}.{(bytes > 0 ? $" The download is {Size(bytes)}." : "")} Your current engine is kept, and you can go back to it in Settings under Runtime.";
+    }
+
+    private static string Size(long bytes) => bytes >= 1L << 30
+        ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bytes / (double)(1L << 30):0.0} GB")
+        : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Math.Max(1, bytes >> 20)} MB");
+
     private void Post(UpdateCheck models, CatalogRefresh? catalog, EngineUpdate? engine, AppRelease? app, IReadOnlyList<UpdateOutcome> applied, UpdateStateFile saved)
     {
         if (Notices is not { } board) return;
@@ -417,12 +429,13 @@ public sealed class UpdateScheduler : IAsyncDisposable
             }
 
             var text = update.Kind == UpdateKind.Superseded ? $"{name}: {update.Detail.ToLowerInvariant()}" : $"{name}: {update.Detail.ToLowerInvariant()}";
-            board.Post(new Notice("model-update:" + update.ModelId, text, NoticeKind.Action, ShellRoutePanelModels, Actions: update.Kind == UpdateKind.Superseded || !update.CanApply ? SupersededActions : ModelActions));
+            board.Post(new Notice("model-update:" + update.ModelId, text, NoticeKind.Action, ShellRoutePanelModels, Actions: update.Kind == UpdateKind.Superseded || !update.CanApply ? SupersededActions : ModelActions,
+                Detail: update.CanApply && update.Files.Sum(f => f.Size) is var bytes and > 0 ? $"The download is {Size(bytes)}. The files you have now are kept until the new ones have been tried." : null));
         }
 
-        if (engine is not null)
+        if (engine is not null && saved.DismissedEngine != engine.Id)
         {
-            board.Post(new Notice("engine-update", $"A newer llama.cpp engine is available ({engine.Release.Tag})", NoticeKind.Action, ShellRouteRuntime, Actions: [new("update", "Update the engine"), new("dismiss", "Dismiss")]));
+            board.Post(new Notice("engine-update", "An update is available for the engine that runs your models", NoticeKind.Action, ShellRouteRuntime, Actions: [new("update", "Update"), new("dismiss", "Dismiss")], Detail: Describe(engine)));
         }
         else
         {
@@ -490,10 +503,11 @@ public sealed class UpdateScheduler : IAsyncDisposable
             if (actionId == "update" && await _services.CheckEngineUpdateAsync(ct).ConfigureAwait(false) is { } update)
             {
                 await _services.UpdateEngineAsync(update, ct).ConfigureAwait(false);
-                board?.Post(new Notice(noticeKey, $"The engine is now {update.Release.Tag}", NoticeKind.Success, ShellRouteRuntime));
+                board?.Post(new Notice(noticeKey, $"The engine is up to date ({update.Release.Tag})", NoticeKind.Success, ShellRouteRuntime));
                 return null;
             }
 
+            if (actionId == "dismiss" && Last?.Engine is { } shown) await _services.UpdateStateStore.ChangeAsync(s => s.DismissedEngine = shown.Id, ct).ConfigureAwait(false);
             board?.Clear(noticeKey);
         }
         else if (noticeKey == "app-update" && actionId == "dismiss")

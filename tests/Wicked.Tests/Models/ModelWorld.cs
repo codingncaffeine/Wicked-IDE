@@ -31,7 +31,7 @@ internal sealed class ModelWorld : IAsyncDisposable
 
     private readonly BuildList _builds;
 
-    /// <summary>The llama.cpp builds the stand-in GitHub lists right now (999 and 1000 exist; a test makes 1000 appear later).</summary>
+    /// <summary>The llama.cpp builds the stand-in GitHub lists right now (999 to 1001 exist; a test makes 1000 appear later).</summary>
     public int[] Builds
     {
         get => _builds.Current;
@@ -155,7 +155,7 @@ internal sealed class ModelWorld : IAsyncDisposable
                 return http.Request.Headers.IfNoneMatch.ToString() == tag ? Results.StatusCode(304) : Results.Bytes(builds.Catalog.Json, "application/json");
             });
             app.MapGet("/" + CatalogService.FileName + ".sig", () => Results.Text(builds.Catalog.Signature + "\n"));
-            StandIns.MapGitHub(app, [999, 1000], () => builds.Current, () => builds.AppTag is { } t ? (t, $"https://example.test/releases/{t}") : null);
+            StandIns.MapGitHub(app, [999, 1000, 1001], () => builds.Current, () => builds.AppTag is { } t ? (t, $"https://example.test/releases/{t}") : null);
         }, [.. repos]);
         var world = self = new ModelWorld(hub, catalog, builds) { _signer = key };
         world.PublishCatalog(catalog);

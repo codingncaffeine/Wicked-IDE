@@ -30,8 +30,12 @@ public enum NoticeKind
 /// <param name="Route">Where a click goes (see <c>ShellRoutes</c>), or null when there is nowhere to go.</param>
 /// <param name="Progress">0–1 for a <see cref="NoticeKind.Progress"/> notice; null when the amount is unknown.</param>
 /// <param name="Actions">What the Notifications list offers beside it ("Update", "Dismiss"); null for none.</param>
-public sealed record Notice(string Key, string Text, NoticeKind Kind, string? Route = null, double? Progress = null, IReadOnlyList<NoticeAction>? Actions = null)
+/// <param name="Detail">A sentence or two more for the Notifications list and the footer's tooltip, or null.</param>
+public sealed record Notice(string Key, string Text, NoticeKind Kind, string? Route = null, double? Progress = null, IReadOnlyList<NoticeAction>? Actions = null, string? Detail = null)
 {
+    /// <summary>The button that installs what this notice is about, when it has one: the footer shows it beside the text.</summary>
+    public NoticeAction? UpdateAction => Kind is NoticeKind.Action or NoticeKind.Error ? Actions?.FirstOrDefault(a => a.Id == "update") : null;
+
     /// <summary>Info and Success clear themselves after this long; every other kind stays until it is dealt with.</summary>
     public static readonly TimeSpan Dwell = TimeSpan.FromSeconds(4);
 
