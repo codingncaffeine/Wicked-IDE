@@ -362,6 +362,40 @@ public sealed class DebugWindowTests
         });
     }
 
+    /// <summary>
+    /// A stop in a file that is not open (a step into another file, a breakpoint somewhere else): the file is opened by
+    /// the stop, after the values were asked for, and they are drawn in it all the same. A name that is a part of
+    /// something else (after a dot or an arrow) is not taken for the variable of that name.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task AStopInAFileThatWasNotOpenDrawsItsValuesOnceTheFileIsThere()
+    {
+        using var profile = new TempProfile();
+        await Ui.Run(() =>
+        {
+            var root = MakeFolder(profile);
+            var program = Path.Combine(root, "app.txt");
+            File.WriteAllLines(program, ["shop.pc = 1", "counter = 2", "self->counter", "pc + counter", "done"]);
+            File.WriteAllText(Path.Combine(root, "notes.txt"), "pc and counter are only words here\n");
+            var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, root);
+            var debug = shell.Debugger;
+            debug.Adapters = new FakeAdapterProvider();
+            WorkbenchWindowTests.OpenByClicks(window, shell, "notes.txt");
+            debug.Breakpoints.Add(program, 4);
+            Input.Chord(window, Key.F5, RawInputModifiers.None);
+            Assert.True(Ui.PumpUntil(() => debug.IsStopped && shell.Workbench.ActiveTab is { Title: "app.txt", Editor: not null }, 15), "the stop did not open the program's file");
+            var editor = shell.Workbench.ActiveTab!.Editor!;
+            List<(int Line, string Text)> Drawn() => [.. editor.Decorations[DebugController.InlineLayer].Inline.Select(i => (editor.Document.Text.LineOf(i.Offset), i.Text))];
+            Assert.True(Ui.PumpUntil(() => Drawn().Any(i => i.Line == 3), 10), "no values were drawn in the file the stop opened");
+            Assert.Contains(Drawn(), i => i.Line == 3 && i.Text.Contains("pc = 4", StringComparison.Ordinal) && i.Text.Contains("counter = ", StringComparison.Ordinal));
+            Assert.Contains(Drawn(), i => i.Line == 1 && i.Text.Contains("counter = ", StringComparison.Ordinal));
+            Assert.Equal([1, 3], Drawn().Select(i => i.Line).Order());
+            window.Close();
+            return 0;
+        });
+    }
+
     [Trait("Tier", "Window")]
     [Fact]
     public async Task HoveringANameWhileStoppedShowsItsValue()

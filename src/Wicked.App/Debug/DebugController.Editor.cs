@@ -80,6 +80,8 @@ public sealed partial class DebugController
             _binders.Remove(binder);
         };
         binder.Redecorate();
+        // A stop in a file that was not open: its editor is made after the values were asked for, so they are worked out now.
+        if (_inline is { } wanted && SamePath(tab.Path, wanted.Frame.Source?.Path)) ShowInlineValues(wanted.Session, wanted.Frame, wanted.Scope);
     }
 
     /// <summary>
@@ -163,8 +165,12 @@ public sealed partial class DebugController
     /// <summary>How many lines above the stopped one get values.</summary>
     private const int InlineReach = 60;
 
+    /// <summary>The frame whose values are drawn, for an editor of its file that is made later.</summary>
+    private (DebugSession Session, DapStackFrame Frame, DebugNode? Scope)? _inline;
+
     private void ClearInline()
     {
+        _inline = null;
         foreach (var binder in _binders) binder.Editor.SetDecorations(InlineLayer, DecorationSet.Empty, binder.Tab.Document.Version);
     }
 
@@ -176,6 +182,7 @@ public sealed partial class DebugController
     {
         ClearInline();
         if (!_shell.Settings.DebugInlineValues || scope is null || frame.Source?.Path is not { } path) return;
+        _inline = (session, frame, scope);
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var variable in scope.Children.Where(c => c.Kind == DebugNodeKind.Variable && c.Value.Length > 0)) values[variable.Name] = Short(variable.Value);
         if (values.Count == 0) return;
@@ -197,6 +204,8 @@ public sealed partial class DebugController
                 var shown = new List<string>();
                 foreach (Match m in Identifier.Matches(content))
                 {
+                    // A name after a dot or an arrow is a part of something else (shop.cart, self->cart), not the variable.
+                    if (m.Index > 0 && (content[m.Index - 1] == '.' || m.Index > 1 && content[m.Index - 1] == '>' && content[m.Index - 2] == '-')) continue;
                     if (values.TryGetValue(m.Value, out var value) && !shown.Any(s => s.StartsWith(m.Value + " =", StringComparison.Ordinal))) shown.Add($"{m.Value} = {value}");
                 }
 
