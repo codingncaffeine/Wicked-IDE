@@ -4,8 +4,15 @@ namespace Wicked.App.Assistant;
 /// An agent's edit whose lines are the file's but for their indentation (small models miscount spaces, and then send the same
 /// guess again): the lines are found by their text, and the new ones are moved by the same amount.
 /// </summary>
-internal static class IndentMatch
+internal static partial class IndentMatch
 {
+    /// <summary>The two texts without the "12: " that <c>read_file</c> puts before a line; null when the old one has none.</summary>
+    public static (string Old, string New)? WithoutLineNumbers(string oldText, string newText) =>
+        LineNumber().IsMatch(oldText) ? (LineNumber().Replace(oldText, ""), LineNumber().Replace(newText, "")) : null;
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[0-9]+: ?", System.Text.RegularExpressions.RegexOptions.Multiline)]
+    private static partial System.Text.RegularExpressions.Regex LineNumber();
+
     /// <summary>
     /// The file's own text for <paramref name="oldText"/> and <paramref name="newText"/> moved to match it. Null when no place, or
     /// more than one, has those lines, or when they are not all off by the same amount.

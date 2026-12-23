@@ -79,7 +79,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         if (!shell.IsRemote)
         {
             // A model goes by the versions it was trained on: a new project for a .NET that is not here does not run.
-            sb.Append("Commands run on ").Append(OperatingSystem.IsWindows() ? "Windows, in cmd.exe" : OperatingSystem.IsMacOS() ? "macOS, in /bin/sh" : "Linux, in /bin/sh").Append(".\n");
+            sb.Append("Commands run on ").Append(OperatingSystem.IsWindows() ? "Windows (cmd)" : OperatingSystem.IsMacOS() ? "macOS (sh)" : "Linux (sh)").Append(".\n");
             if (await Task.Run(() => Wicked.Core.Run.InstalledSdks.Dotnet(Environment.GetEnvironmentVariable("PATH")), ct) is { } sdk)
                 sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"The .NET SDK here is {sdk}: a new project targets net{sdk.Major}.{sdk.Minor}.\n");
         }
@@ -307,6 +307,8 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         var whole = oldText is null || blank && string.IsNullOrWhiteSpace(oldText);
         oldText = whole ? text : oldText!.Replace("\r\n", "\n", StringComparison.Ordinal);
         newText = newText.Replace("\r\n", "\n", StringComparison.Ordinal);
+        // read_file numbers its lines, and a model copies the numbers along: without them the text is there.
+        if (!whole && !text.Contains(oldText, StringComparison.Ordinal) && IndentMatch.WithoutLineNumbers(oldText, newText) is { } plain) (oldText, newText) = plain;
         if (!whole && oldText.Length > 0 && !text.Contains(oldText, StringComparison.Ordinal) && IndentMatch.Find(text, oldText, newText) is { } near) (oldText, newText) = near;
         var at = text.IndexOf(oldText, StringComparison.Ordinal);
         // Meant as "add this", with no word on where: "not found" would only get the same call again.

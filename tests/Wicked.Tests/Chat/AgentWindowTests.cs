@@ -126,6 +126,14 @@ public sealed class AgentWindowTests
         Assert.Equal(foundOld is null ? null : (foundOld, foundNew!), IndentMatch.Find(text, oldText, newText));
 
     [Fact]
+    public void LineNumbersCopiedFromAReadAreTakenOffAnEdit()
+    {
+        // The first line without its number is how a model that starts mid-line sends it.
+        Assert.Equal(("a();\n\n    b();", "a();\n    c();"), IndentMatch.WithoutLineNumbers("a();\n11: \n12:     b();", "a();\n12:     c();"));
+        Assert.Null(IndentMatch.WithoutLineNumbers("a();\n    b(1);", "1: x"));
+    }
+
+    [Fact]
     public void AnEditsPreviewShowsOnlyTheLinesThatDiffer()
     {
         var (removed, added, text) = WorkspaceAgentTools.Preview("for (a)\n{\n    x;\n}", "for (b)\n{\n    x;\n}");
