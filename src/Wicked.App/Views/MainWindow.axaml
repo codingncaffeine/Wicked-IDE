@@ -146,7 +146,7 @@
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.Debug}">
               <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.Bug}" Size="19" /><TextBlock Classes="railname" Text="Debug" /></StackPanel>
             </Button>
-            <Button Name="RailModels" Classes="rail" Classes.active="{Binding IsModels}" ToolTip.Tip="Models (Ctrl+Shift+M)"
+            <Button Name="RailModels" Classes="rail" Classes.active="{Binding IsModels}" ToolTip.Tip="Models (Ctrl+Alt+M)"
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.Models}">
               <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.Boxes}" Size="19" /><TextBlock Classes="railname" Text="Models" /></StackPanel>
             </Button>

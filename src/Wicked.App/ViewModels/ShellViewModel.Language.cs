@@ -20,7 +20,11 @@ public sealed partial class ShellViewModel
             new("editor.action.goToImplementation", "Go", "Go to Implementations", "Ctrl+F12", () => Language.GoToAsync(Workbench.ActiveTab, "implementation")),
             new("editor.action.goToReferences", "Go", "Go to References", "Shift+F12", () => Language.ReferencesAsync(Workbench.ActiveTab)),
             new("editor.action.rename", "Edit", "Rename Symbol", "F2", () => Ui(ui => ui.StartRenameAsync())),
-            new("editor.action.formatDocument", "Edit", "Format Document", "Shift+Alt+F", () => Workbench.ActiveTab is { } t ? Language.FormatAsync(t) : Task.CompletedTask),
+            new("editor.action.formatDocument", "Edit", "Format Document", "Shift+Alt+F", () => Workbench.ActiveTab is { } t ? Language.FormatAsync(t) : Task.CompletedTask)
+            {
+                // The key the same command has had on Linux in the editors people come from.
+                AlsoKeys = OperatingSystem.IsLinux() ? ["Ctrl+Shift+I"] : [],
+            },
             new("editor.action.formatSelection", "Edit", "Format Selection", "Ctrl+K Ctrl+F", () => Workbench.ActiveTab is { } t ? Language.FormatAsync(t, selection: true) : Task.CompletedTask),
             new("editor.action.quickFix", "Edit", "Quick Fix...", "Ctrl+OemPeriod", () => Ui(ui => ui.ShowActionsAsync())),
             new("editor.action.refactor", "Edit", "Refactor...", "Ctrl+Shift+R", () => Ui(ui => ui.ShowActionsAsync("refactor"))),

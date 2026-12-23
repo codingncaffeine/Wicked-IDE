@@ -75,6 +75,38 @@ public sealed class ViewTogglesTests
 
     [Trait("Tier", "Window")]
     [Fact]
+    public async Task ProblemsModelsAndFormatHaveTheKeysPeopleKnow()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "a.txt"), "a\n");
+        await Ui.Run(() =>
+        {
+            var (window, shell) = OpenWorkbench(profile, root);
+            OpenByClicks(window, shell, "a.txt");
+
+            // Ctrl+Shift+M is Problems, as everywhere; Models has a key of its own.
+            Assert.False(shell.BottomPanel.IsVisible);
+            Input.Chord(window, Avalonia.Input.Key.M, Avalonia.Input.RawInputModifiers.Control | Avalonia.Input.RawInputModifiers.Shift);
+            Assert.True(Ui.PumpUntil(() => shell.BottomPanel.IsVisible && shell.BottomPanel.Active?.Id == Wicked.App.Shell.PanelIds.Problems, 5), "Ctrl+Shift+M did not open Problems");
+            Assert.False(shell.IsModels);
+            Input.Chord(window, Avalonia.Input.Key.M, Avalonia.Input.RawInputModifiers.Control | Avalonia.Input.RawInputModifiers.Alt);
+            Assert.True(Ui.PumpUntil(() => shell.IsModels, 5), "Ctrl+Alt+M did not open Models");
+            Assert.Equal("Ctrl+Shift+M", shell.Keys.DisplayKeysFor("workbench.actions.view.problems"));
+            Assert.Equal("Ctrl+Alt+M", shell.Keys.DisplayKeysFor("wicked.showModels"));
+
+            // Format Document shows Shift+Alt+F, and on Linux the key it has there as well.
+            Assert.Equal("Shift+Alt+F", shell.Keys.DisplayKeysFor("editor.action.formatDocument"));
+            var format = shell.Keys.Bindings.Where(b => b.Command.Id == "editor.action.formatDocument").Select(b => Wicked.App.Shell.KeyNames.Readable(b.Keys)).ToList();
+            Assert.Equal(OperatingSystem.IsLinux() ? ["Shift+Alt+F", "Ctrl+Shift+I"] : ["Shift+Alt+F"], format);
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
     public async Task NextAndPreviousChangeGoToEachBlockOfChangedLinesAndWrap()
     {
         using var profile = new TempProfile();

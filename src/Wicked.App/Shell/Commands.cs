@@ -26,6 +26,12 @@ public sealed record WorkbenchCommand(string Id, string Category, string Title, 
 
     /// <summary>The keys as gestures: one for a plain shortcut, two for a chord.</summary>
     public KeyGesture[] Gestures { get; } = Keys is null ? [] : [.. Keys.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(KeyGesture.Parse)];
+
+    /// <summary>
+    /// More default keys for the same command, where people come to it with two habits (Format Document is Shift+Alt+F on
+    /// Windows and Ctrl+Shift+I on Linux). <see cref="Keys"/> is the one menus and the palette show.
+    /// </summary>
+    public IReadOnlyList<string> AlsoKeys { get; init; } = [];
 }
 
 /// <summary>
@@ -61,6 +67,12 @@ public sealed class KeyDispatcher
         // The defaults with a "when" come before those without, so a key shared by two commands (F11: Step Into while
         // debugging, full screen otherwise) reaches the specific one first; keybindings.json's go before them all.
         var list = commands.Where(c => c.Gestures.Length > 0).OrderBy(c => c.When is null ? 1 : 0).Select(c => (c.Gestures, Command: c, Source: "Default", When: (Wicked.Core.Settings.WhenClause?)null)).ToList();
+        // A command's other default keys come after every first choice, so they never take a key another command shows as its own.
+        foreach (var command in commands)
+        {
+            foreach (var keys in command.AlsoKeys) list.Add(([.. keys.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(KeyGesture.Parse)], command, "Default", null));
+        }
+
         foreach (var (o, source) in layers)
         {
             if (!byId.TryGetValue(o.Command, out var command)) continue;

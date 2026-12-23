@@ -289,7 +289,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 OpenNewWindow();
                 return Task.CompletedTask;
             }),
-            new("workbench.actions.view.problems", "View", "Show Problems", null, () => Sync(() => BottomPanel.Toggle(PanelIds.Problems))),
+            new("workbench.actions.view.problems", "View", "Show Problems", "Ctrl+Shift+M", () => Sync(() => BottomPanel.Toggle(PanelIds.Problems))),
             new("workbench.action.output.toggleOutput", "View", "Show Output", "Ctrl+Shift+U", () => Sync(() => BottomPanel.Toggle(PanelIds.Output))),
             new("workbench.action.toggleMaximizedPanel", "View", "Maximize Panel", null, () => Sync(() => BottomPanel.IsMaximized = !BottomPanel.IsMaximized)),
             new("wicked.toggleAssistant", "View", "Toggle Assistant", "Ctrl+L", () => Sync(ToggleAssistant)),
@@ -301,7 +301,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 ShowSearch();
             })),
             new("workbench.view.scm", "View", "Show Source Control", "Ctrl+Shift+G", () => Sync(() => Navigate(ShellRoutes.SourceControl))),
-            new("wicked.showModels", "View", "Show Models", "Ctrl+Shift+M", () => Sync(() => Navigate(ShellRoutes.Models))),
+            new("wicked.showModels", "View", "Show Models", "Ctrl+Alt+M", () => Sync(() => Navigate(ShellRoutes.Models))),
             new("outline.focus", "View", "Show Outline", null, () => Sync(() => Navigate(ShellRoutes.Outline))),
             new("workbench.action.showCommands", "View", "Show All Commands", "Ctrl+Shift+P", () => Sync(() => OpenPalette(">"))),
             new("workbench.action.quickOpen", "Go", "Go to File...", "Ctrl+P", () => Sync(() => OpenPalette(""))),
