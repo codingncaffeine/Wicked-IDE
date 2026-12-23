@@ -171,7 +171,36 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         _lastActive = now;
         OnPropertyChanged(nameof(ActiveTab));
         ActiveEditorChanged?.Invoke();
-        if (ActiveTab?.Path is { } path) _ = RevealAsync(path);
+        if (ActiveTab?.Path is { } path && RevealsByItself(path)) _ = RevealAsync(path);
+    }
+
+    private (Dictionary<string, bool> Patterns, IgnoreRules Rules)? _revealExclude;
+
+    /// <summary>
+    /// Whether the Explorer follows a file that comes to the front (explorer.autoReveal): not when the setting is off, and
+    /// not for a file in a folder explorer.autoRevealExclude names (node_modules), whose tree nobody asked to see unfolded.
+    /// </summary>
+    internal bool RevealsByItself(string path)
+    {
+        if (!Settings.ExplorerAutoReveal) return false;
+        if (Root is not { } root || !path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return true;
+        var patterns = Settings.ExplorerAutoRevealExclude;
+        if (_revealExclude is not { } known || !ReferenceEquals(known.Patterns, patterns))
+        {
+            // The patterns are read as a .gitignore reads its own: "**/node_modules" is that folder at any depth.
+            var rules = new IgnoreRules();
+            rules.AddGitignore("", patterns.Where(p => p.Value).Select(p => p.Key));
+            _revealExclude = known = (patterns, rules);
+        }
+
+        // A file is left alone when it, or any folder on the way to it, matches.
+        var parts = Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar);
+        for (var i = 1; i <= parts.Length; i++)
+        {
+            if (known.Rules.IsIgnored(string.Join('/', parts[..i]), isDirectory: i < parts.Length)) return false;
+        }
+
+        return true;
     }
 
     // ── Back and Forward, and the last edit ──────────────────────────────────────────────────────

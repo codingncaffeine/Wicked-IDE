@@ -130,6 +130,22 @@ public sealed record WickedSettings
     [JsonPropertyName("workbench.editor.enablePreview")]
     public bool EnablePreview { get; init; } = true;
 
+    /// <summary>The Explorer follows the file in front: the folders on the way to it open and it is selected.</summary>
+    [Setting("The Explorer opens the folders on the way to the file in front and selects it.")]
+    [JsonPropertyName("explorer.autoReveal")]
+    public bool ExplorerAutoReveal { get; init; } = true;
+
+    /// <summary>
+    /// Files the Explorer does not unfold its tree for (VS Code's shape: a glob pattern, and true to apply it). A library
+    /// file reached with Go to Definition opens in its tab and the tree stays as it was.
+    /// </summary>
+    [Setting("Files the Explorer does not unfold its tree for when they open, as glob patterns set to true. A library file reached with Go to Definition leaves the tree as it was.")]
+    [JsonPropertyName("explorer.autoRevealExclude")]
+    public Dictionary<string, bool> ExplorerAutoRevealExclude { get; init; } = DefaultAutoRevealExclude;
+
+    /// <summary>One instance, so that two sets of default settings stay equal.</summary>
+    private static readonly Dictionary<string, bool> DefaultAutoRevealExclude = new() { ["**/node_modules"] = true, ["**/bower_components"] = true };
+
     [Setting("Spaces and tabs at the ends of lines are removed when a file is saved.")]
     [JsonPropertyName("files.trimTrailingWhitespace")]
     public bool TrimTrailingWhitespace { get; init; }

@@ -70,6 +70,7 @@ public static class SettingsSchema
         ["workbench"] = "Workbench",
         ["window"] = "Window",
         ["files"] = "Files",
+        ["explorer"] = "Files",
         ["terminal"] = "Terminal",
         ["debug"] = "Debug",
         ["lsp"] = "Language Servers",
