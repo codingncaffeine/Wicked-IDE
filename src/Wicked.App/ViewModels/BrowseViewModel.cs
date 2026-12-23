@@ -27,7 +27,9 @@ public interface IInstallable
 /// <summary>A quant in a model's chooser: the file set and the size it costs on disk.</summary>
 public sealed record TierChoice(QuantTier Tier)
 {
-    public string Label => $"{Tier.Quant} · {ModelsViewModel.Size(Tier.Size)}";
+    public string Label => QuantWords.Of(Tier.Quant) is { Length: > 0 } words
+        ? $"{words} · {ModelsViewModel.Size(Tier.Size)} · {Tier.Quant}"
+        : $"{ModelsViewModel.Size(Tier.Size)} · {Tier.Quant}";
 
     public override string ToString() => Label;
 }
@@ -39,9 +41,9 @@ public sealed record FitBadge(string Text, bool Ok, bool Offload, bool No, strin
         ? new FitBadge("Fit unknown", false, false, false, unknownTip)
         : fit.Level switch
         {
-            FitLevel.FitsInVram => new FitBadge("Fits in VRAM", true, false, false, $"About {ModelsViewModel.Size(fit.RequiredBytes)} with {fit.Context / 1024}k of context"),
-            FitLevel.FitsWithOffload => new FitBadge("CPU offload", false, true, false, $"About {ModelsViewModel.Size(fit.RequiredBytes)}; {fit.GpuLayers} layers on the GPU, the rest on the CPU"),
-            _ => new FitBadge("Won't fit", false, false, true, $"Needs about {ModelsViewModel.Size(fit.RequiredBytes)}, more than this PC has"),
+            FitLevel.FitsInVram => new FitBadge("Runs well here", true, false, false, $"Fits in the graphics card's memory. About {ModelsViewModel.Size(fit.RequiredBytes)} with {fit.Context / 1024}k of context"),
+            FitLevel.FitsWithOffload => new FitBadge("Runs slower here", false, true, false, $"About {ModelsViewModel.Size(fit.RequiredBytes)}; {fit.GpuLayers} layers on the GPU, the rest on the CPU"),
+            _ => new FitBadge("Too big for this PC", false, false, true, $"Needs about {ModelsViewModel.Size(fit.RequiredBytes)}, more than this PC has"),
         };
 }
 
@@ -234,6 +236,8 @@ public sealed partial class HubVariantRow : ObservableObject, IInstallable
     public InstallItem Item { get; }
 
     public string Quant => Variant.Quant + (Variant.Dynamic ? " · UD" : "");
+
+    public string Quality => QuantWords.Of(Variant.Quant);
 
     public string Size => ModelsViewModel.Size(Variant.TotalSize) + (Variant.IsSharded ? $" · {Variant.Files.Count} files" : "");
 

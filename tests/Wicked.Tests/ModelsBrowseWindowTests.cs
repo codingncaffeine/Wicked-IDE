@@ -70,7 +70,7 @@ public sealed class ModelsBrowseWindowTests
             // Fit badges: tiny models fit (in VRAM with a GPU, with offload without one).
             var badge = ((CatalogRow)chat.DataContext!).Fit;
             Assert.True(badge.Ok || badge.Offload, badge.Text);
-            Assert.True(badge.Text is "Fits in VRAM" or "CPU offload");
+            Assert.True(badge.Text is "Runs well here" or "Runs slower here");
             ModelsUi.Shot(window, "browse-catalog");
 
             // The quant chooser defaults to the recommender's quant (the same one the card offers), and changing it changes the size and the install.
@@ -78,6 +78,10 @@ public sealed class ModelsBrowseWindowTests
             Assert.Equal(shell.Models.Picks.Single(p => p.Name == "Tiny Chat").Pick.Tier.Quant, chatRow.SelectedTier!.Tier.Quant);
             Assert.Equal(["Q8_0", "Q4_K_M"], chatRow.Tiers.Select(t => t.Tier.Quant));
             Assert.Contains("MB", chatRow.Tiers[0].Label, StringComparison.Ordinal);
+            // In words first, with the quant's own name kept for those who look for it.
+            Assert.StartsWith("Best quality · ", chatRow.Tiers[0].Label, StringComparison.Ordinal);
+            Assert.EndsWith(" · Q8_0", chatRow.Tiers[0].Label, StringComparison.Ordinal);
+            Assert.StartsWith("Good balance · ", chatRow.Tiers[1].Label, StringComparison.Ordinal);
             var combo = chat.GetVisualDescendants().OfType<ComboBox>().Single();
             combo.SelectedItem = chatRow.Tiers[1];
             Assert.Equal("Q4_K_M", chatRow.SelectedTier.Tier.Quant);
@@ -292,4 +296,14 @@ public sealed class ModelsBrowseWindowTests
             return 0;
         });
     }
+
+    [Theory]
+    [InlineData("BF16", "Full quality")]
+    [InlineData("Q8_0", "Best quality")]
+    [InlineData("UD-Q6_K_XL", "High quality")]
+    [InlineData("IQ4_XS", "Good balance")]
+    [InlineData("Q3_K_M", "Lower quality")]
+    [InlineData("UD-IQ1_S", "Lowest quality")]
+    [InlineData("MXFP4", "")]
+    public void AQuantIsSaidInWords(string quant, string words) => Assert.Equal(words, QuantWords.Of(quant));
 }

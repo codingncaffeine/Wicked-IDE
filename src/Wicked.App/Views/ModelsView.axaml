@@ -74,7 +74,7 @@
             <Border Classes="role" HorizontalAlignment="Left">
               <TextBlock Text="{Binding Role}" />
             </Border>
-            <TextBlock Grid.Column="1" Text="{Binding Quant}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding Quant}" ToolTip.Tip="{Binding QuantTip}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" VerticalAlignment="Center" />
           </Grid>
           <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" />
           <TextBlock Text="{Binding Reason}" Classes="secondary" TextWrapping="Wrap" FontSize="{DynamicResource Font.Size.Small}" />

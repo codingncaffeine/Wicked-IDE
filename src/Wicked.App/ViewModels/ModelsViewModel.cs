@@ -47,6 +47,8 @@ public sealed partial class PickCard : ObservableObject
 
     public string Quant => Pick.Tier.Quant;
 
+    public string QuantTip => QuantWords.Of(Quant) is { Length: > 0 } words ? $"{words}. {QuantWords.Explanation}" : QuantWords.Explanation;
+
     public string Reason => Pick.Reason;
 
     public string Details => $"{ModelsViewModel.Size(Pick.Tier.Size)} · {Pick.Model.LicenseId}";

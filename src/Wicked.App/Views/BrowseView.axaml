@@ -87,7 +87,7 @@
                                 <TextBlock Text="{Binding Facts}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" />
                                 <TextBlock Name="UseNote" Text="{Binding UseNote}" IsVisible="{Binding HasUseNote}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" FontStyle="Italic" />
                               </StackPanel>
-                              <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center" Width="190">
+                              <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center" Width="270">
                                 <Border Classes="fit" Classes.ok="{Binding Fit.Ok}" Classes.offload="{Binding Fit.Offload}" Classes.no="{Binding Fit.No}"
                                         HorizontalAlignment="Left" ToolTip.Tip="{Binding Fit.Tip}">
                                   <StackPanel Orientation="Horizontal" Spacing="6">
@@ -95,7 +95,7 @@
                                     <TextBlock Text="{Binding Fit.Text}" />
                                   </StackPanel>
                                 </Border>
-                                <ComboBox Classes="quant" ItemsSource="{Binding Tiers}" SelectedItem="{Binding SelectedTier}" HorizontalAlignment="Stretch" />
+                                <ComboBox Classes="quant" ItemsSource="{Binding Tiers}" SelectedItem="{Binding SelectedTier}" HorizontalAlignment="Stretch" ToolTip.Tip="{x:Static vm:QuantWords.Explanation}" />
                               </StackPanel>
                               <views:InstallControls Grid.Column="2" />
                             </Grid>
@@ -133,7 +133,7 @@
 
           <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Disabled">
             <Panel>
-              <TextBlock Classes="muted" Text="Pick a repo to see its quantizations and how they fit this PC." TextWrapping="Wrap" Margin="0,40,0,0" HorizontalAlignment="Center"
+              <TextBlock Classes="muted" Text="Pick a model to see the sizes it comes in and how each one runs on this PC." TextWrapping="Wrap" Margin="0,40,0,0" HorizontalAlignment="Center"
                          IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNull}}" />
               <StackPanel Name="HubDetail" DataContext="{Binding Detail}" x:DataType="vm:HubDetailView" Spacing="8" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <TextBlock Name="HubDetailTitle" Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -153,8 +153,11 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="vm:HubVariantRow">
                       <Border Classes="modelrow">
-                        <Grid ColumnDefinitions="100,*,Auto,Auto" ColumnSpacing="14">
-                          <TextBlock Text="{Binding Quant}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Grid ColumnDefinitions="120,*,Auto,Auto" ColumnSpacing="14">
+                          <StackPanel VerticalAlignment="Center" ToolTip.Tip="{x:Static vm:QuantWords.Explanation}">
+                            <TextBlock Text="{Binding Quality}" FontWeight="SemiBold" IsVisible="{Binding Quality.Length}" />
+                            <TextBlock Name="VariantQuant" Text="{Binding Quant}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" />
+                          </StackPanel>
                           <TextBlock Grid.Column="1" Text="{Binding Size}" Classes="secondary" VerticalAlignment="Center" />
                           <Border Grid.Column="2" Classes="fit" Classes.ok="{Binding Fit.Ok}" Classes.offload="{Binding Fit.Offload}" Classes.no="{Binding Fit.No}"
                                   VerticalAlignment="Center" ToolTip.Tip="{Binding Fit.Tip}">
