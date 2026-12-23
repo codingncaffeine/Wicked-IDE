@@ -25,6 +25,42 @@ public sealed partial class ChatViewModel
         contents: read them.
         """;
 
+    /// <summary>
+    /// Plan mode: the same agent with its hands tied. It may look and may not touch, and it answers with a plan the user
+    /// reads before anything changes.
+    /// </summary>
+    private const string PlanInstructions = """
+        You are the coding agent of Wicked, an IDE, working in Plan mode in the user's project on their own computer. In
+        this mode you may only look: list and search the files and read the parts that matter. You cannot edit, create
+        or run anything yet. Work out how to do what the user asks, then answer with a short numbered plan: which files
+        change and what changes in each, which commands will check the work, and what you are unsure of. Do not write
+        out the full code of the changes. The user reads the plan, and then lets you carry it out.
+        """;
+
+    /// <summary>The tools that only look, which are all a plan may use.</summary>
+    public static readonly IReadOnlySet<string> PlanTools = new HashSet<string>(StringComparer.Ordinal) { "read_file", "list_files", "search_text", "get_problems" };
+
+    /// <summary>What the Run button under a plan sends.</summary>
+    public const string RunPlanText = "Carry out the plan above.";
+
+    /// <summary>Plan first: the agent reads and proposes, and changes nothing until its plan is run. Only with Agent on.</summary>
+    [ObservableProperty]
+    private bool _planMode;
+
+    /// <summary>The Plan chip shows beside Agent while Agent is on.</summary>
+    public bool CanPlan => CanUseAgent && AgentMode;
+
+    /// <summary>"Run this plan" under a plan: Plan goes off and the agent is told to carry the plan out, with every tool.</summary>
+    internal async Task RunPlanAsync(ChatMessageViewModel plan)
+    {
+        if (IsStreaming || !CanUseAgent) return;
+        plan.IsPlan = false;
+        PlanMode = false;
+        AgentMode = true;
+        Draft = RunPlanText;
+        await SendCommand.ExecuteAsync(null);
+    }
+
     /// <summary>Told to the model in Ask mode while a project is open, so a request to write files sends the user to Agent.</summary>
     private const string AskInstructions = """
         This chat is in Ask mode: you cannot read, create or change the project's files. When asked to create or change
@@ -42,6 +78,7 @@ public sealed partial class ChatViewModel
     partial void OnAgentModeChanged(bool value)
     {
         if (CanUseAgent) _agentWanted = value;
+        OnPropertyChanged(nameof(CanPlan));
     }
 
     /// <summary>A project came or went: Agent follows it, in the mode the user last chose.</summary>
@@ -100,8 +137,10 @@ public sealed partial class ChatViewModel
     /// One agent turn. <paramref name="contextSize"/> is the context the model is loaded with when that is known already (the
     /// engine's own count replaces it after the first round): the conversation is kept inside it by dropping old tool output.
     /// </summary>
-    private Task<TurnResult> AgentPumpAsync(ChatRequest request, ChatMessageViewModel target, IAgentTools tools, int? contextSize, CancellationToken ct) => Task.Run(async () =>
+    private Task<TurnResult> AgentPumpAsync(ChatRequest request, ChatMessageViewModel target, IAgentTools tools, int? contextSize, CancellationToken ct, bool plan = false) => Task.Run(async () =>
     {
+        // A plan is made with the tools that only look; the model is not shown the others.
+        IReadOnlyList<ChatTool> offered = plan ? [.. tools.Definitions.Where(t => PlanTools.Contains(t.Name))] : tools.Definitions;
         var renderer = new StreamRenderer(target.PostFrame);
         renderer.Start();
         var content = new StringBuilder();
@@ -117,12 +156,12 @@ public sealed partial class ChatViewModel
             if (tools is WorkspaceAgentTools workspaceTools) await workspaceTools.AskForProjectServersAsync(steps, ct).ConfigureAwait(false);
             var messages = new List<ChatMessage>();
             var system = request.Messages.FirstOrDefault(m => m.Role == ChatRole.System)?.Content;
-            messages.Add(new ChatMessage(ChatRole.System, AgentInstructions + "\n" + workspace + (system is { Length: > 0 } ? "\n" + system : "")));
+            messages.Add(new ChatMessage(ChatRole.System, (plan ? PlanInstructions : AgentInstructions) + "\n" + workspace + (system is { Length: > 0 } ? "\n" + system : "")));
             messages.AddRange(request.Messages.Where(m => m.Role != ChatRole.System));
             // Earlier turns ride along with their tool calls: make room before the first request, by estimate.
             if (contextSize is > 0)
             {
-                var start = AgentContext.Estimate(messages) + tools.Definitions.Sum(t => AgentContext.Estimate(t.Description) + AgentContext.Estimate(t.Parameters.GetRawText()));
+                var start = AgentContext.Estimate(messages) + offered.Sum(t => AgentContext.Estimate(t.Description) + AgentContext.Estimate(t.Parameters.GetRawText()));
                 if (start > contextSize.Value * AgentContext.Full) AgentContext.Trim(messages, start - (int)(contextSize.Value * AgentContext.Target), keepLast: 1);
             }
 
@@ -130,7 +169,7 @@ public sealed partial class ChatViewModel
             {
                 var calls = new SortedDictionary<int, (string? Id, string? Name, StringBuilder Arguments)>();
                 var said = new StringBuilder();
-                await foreach (var chunk in _services.Chat.StreamAsync(request with { Messages = messages, Tools = tools.Definitions }, ct).WithCancellation(ct).ConfigureAwait(false))
+                await foreach (var chunk in _services.Chat.StreamAsync(request with { Messages = messages, Tools = offered }, ct).WithCancellation(ct).ConfigureAwait(false))
                 {
                     switch (chunk)
                     {
@@ -189,6 +228,13 @@ public sealed partial class ChatViewModel
                         var step = await steps.AddAsync("Icon.CircleAlert", $"{call.Name}: the call was not complete").ConfigureAwait(false);
                         await steps.UpdateAsync(() => step.State = StepState.Failed).ConfigureAwait(false);
                         answer = $"The arguments of this {call.Name} call were not a complete JSON object, so nothing was done. Send the call again, whole.";
+                    }
+                    else if (plan && !PlanTools.Contains(call.Name))
+                    {
+                        // A model may call a tool it was not offered (it saw it in an earlier turn): in a plan, nothing but looking runs.
+                        var step = await steps.AddAsync("Icon.CircleAlert", $"{call.Name}: not in Plan mode").ConfigureAwait(false);
+                        await steps.UpdateAsync(() => step.State = StepState.Denied).ConfigureAwait(false);
+                        answer = "This is Plan mode: nothing may be edited, created or run. Finish the plan; the user will let you carry it out afterwards.";
                     }
                     else
                     {

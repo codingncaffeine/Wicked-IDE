@@ -406,7 +406,8 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         var request = BuildRequest(model, assistant);
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
-        var turn = AgentMode && _host.Agent is { } tools ? AgentPumpAsync(request, assistant, tools, model.ContextSize ?? _contextSize, ct) : PumpAsync(request, assistant, ct);
+        var planning = AgentMode && PlanMode;
+        var turn = AgentMode && _host.Agent is { } tools ? AgentPumpAsync(request, assistant, tools, model.ContextSize ?? _contextSize, ct, planning) : PumpAsync(request, assistant, ct);
         _turn = turn;
         TurnResult result;
         try
@@ -421,6 +422,9 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         var footer = FooterFor(result);
         assistant.Complete(result.Content, result.Reasoning, result.Frame, footer, result.Error);
         assistant.Status = "";
+        // A plan that came out whole gets its Run button; the plans before it lose theirs.
+        foreach (var m in Messages) m.IsPlan = false;
+        assistant.IsPlan = planning && _host.Agent is not null && result.Error is null && result.Reason != "canceled" && result.Content.Length > 0;
         IsStreaming = false;
         if (result.Usage is { } usage)
         {

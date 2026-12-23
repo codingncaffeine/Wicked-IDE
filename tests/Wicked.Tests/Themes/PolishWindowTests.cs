@@ -165,7 +165,12 @@ public sealed class PolishWindowTests
                 var file = window.GetVisualDescendants().OfType<ToggleButton>().First(b => b.Name == "FileChip");
                 Assert.True(Ui.PumpUntil(() => agent.IsEffectivelyVisible && file.IsEffectivelyVisible, 5), "the agent toggle and the file chip did not show");
                 Ui.Pump(0.3);
-                var row = (Grid)agent.GetVisualParent()!;
+                // Agent and its Plan chip share one cell of the row; with every chip showing, Plan is showing too.
+                var plan = window.GetVisualDescendants().OfType<ToggleButton>().First(b => b.Name == "PlanToggle");
+                Assert.True(plan.IsEffectivelyVisible, "the Plan chip did not show beside Agent");
+                var pair = (StackPanel)agent.GetVisualParent()!;
+                Assert.True(plan.Bounds.Width >= plan.DesiredSize.Width - 0.5 && plan.Bounds.Right <= pair.Bounds.Width + 0.5, "the Plan chip is squeezed");
+                var row = (Grid)pair.GetVisualParent()!;
                 foreach (var chip in row.Children.Where(c => c.IsVisible && c.Name != "PromptChip"))
                 {
                     Assert.True(chip.Bounds.Width >= chip.DesiredSize.Width - 0.5, $"{chip.Name} is squeezed: {chip.Bounds.Width:0.#} of {chip.DesiredSize.Width:0.#}");

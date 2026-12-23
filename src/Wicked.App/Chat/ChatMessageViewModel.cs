@@ -74,6 +74,13 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     [RelayCommand]
     private Task UndoChanges() => _owner.UndoChangesAsync(this);
 
+    /// <summary>This reply is a plan made in Plan mode and not yet run: it shows "Run this plan".</summary>
+    [ObservableProperty]
+    private bool _isPlan;
+
+    [RelayCommand]
+    private Task RunPlan() => _owner.RunPlanAsync(this);
+
     /// <summary>The turn's tool calls and their answers, sent back to the model with the later turns (never shown as text).</summary>
     public List<ChatMessage> Transcript { get; } = [];
 

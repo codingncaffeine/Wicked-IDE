@@ -234,6 +234,97 @@ public sealed class AgentWindowTests
         });
     }
 
+    /// <summary>A model asked for a plan: it tries to edit at once, is refused, reads, and plans; told to carry the plan out, it edits.</summary>
+    private static IAsyncEnumerable<ChatChunk> Planner(ChatRequest request, CancellationToken ct)
+    {
+        var asked = request.Messages.Last(m => m.Role == ChatRole.User).Content;
+        var answers = request.Messages.Reverse().TakeWhile(m => m.Role != ChatRole.User).Count(m => m.Role == ChatRole.Tool);
+        const string Edit = """{"path":"notes.txt","old_text":"hello world","new_text":"hello agent"}""";
+        if (!asked.Contains(Wicked.App.Chat.ChatViewModel.RunPlanText, StringComparison.Ordinal))
+        {
+            return answers switch
+            {
+                0 => Call("p1", "edit_file", Edit, ct),
+                1 => Call("p2", "read_file", """{"path":"notes.txt"}""", ct),
+                _ => FakeEngine.Reply("1. In notes.txt, change the greeting to say agent.", 2, TimeSpan.FromMilliseconds(5), ct),
+            };
+        }
+
+        return answers == 0 ? Call("r1", "edit_file", Edit, ct) : FakeEngine.Reply("Done as planned.", 2, TimeSpan.FromMilliseconds(5), ct);
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task PlanModeOnlyLooksAndRunThisPlanLetsTheAgentCarryItOut()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "hello world\n");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = Planner;
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel && chat.AgentMode, 5), "no agent");
+            // One on screen: a button in a reply's template exists once for every reply.
+            T Named<T>(string name)
+                where T : Control => window.GetVisualDescendants().OfType<T>().Where(c => c.Name == name).OrderByDescending(c => c.IsEffectivelyVisible).First();
+
+            // The Plan chip sits beside Agent while Agent is on, and goes with it.
+            Assert.True(Named<ToggleButton>("PlanToggle").IsEffectivelyVisible);
+            chat.AgentMode = false;
+            Ui.Pump(0.1);
+            Assert.False(Named<ToggleButton>("PlanToggle").IsEffectivelyVisible);
+            chat.AgentMode = true;
+            Ui.Pump(0.1);
+            Input.Click(window, Named<ToggleButton>("PlanToggle"));
+            Assert.True(chat.PlanMode);
+
+            chat.Draft = "Change the greeting in notes.txt to say agent";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming && chat.Messages.Count == 2 && chat.Messages[1].Text.Length > 0, 15), "the plan did not come");
+            var plan = chat.Messages[1];
+
+            // The model was shown only the tools that look, and told it is planning.
+            var planning = world.Engine.Requests.Last();
+            Assert.Equal(["get_problems", "list_files", "read_file", "search_text"], planning.Tools!.Select(t => t.Name).Order());
+            Assert.Contains("Plan mode", planning.Messages[0].Content, StringComparison.Ordinal);
+            // Its edit was not run and not asked about; its read was. Nothing in the project changed.
+            Assert.Equal(2, plan.Steps.Count);
+            Assert.Equal(("edit_file: not in Plan mode", StepState.Denied), (plan.Steps[0].Text, plan.Steps[0].State));
+            Assert.StartsWith("Read notes.txt", plan.Steps[1].Text, StringComparison.Ordinal);
+            Assert.DoesNotContain(plan.Steps, step => step.IsAsking);
+            Assert.False(plan.HasChanges);
+            Assert.Equal("hello world\n", File.ReadAllText(Path.Combine(root, "notes.txt")));
+            Assert.DoesNotContain(shell.Workbench.AllTabs, t => t.IsDirty);
+            Assert.StartsWith("1. In notes.txt", plan.Text, StringComparison.Ordinal);
+
+            // Under the plan: Run this plan. It leaves Plan mode and the agent works with every tool, asking as always.
+            Assert.True(plan.IsPlan);
+            var run = Named<Button>("RunPlan");
+            Assert.True(run.IsEffectivelyVisible);
+            Input.Click(window, run);
+            Assert.True(Ui.PumpUntil(() => chat.Messages.Count == 4 && chat.Messages[3].Steps.Any(step => step.IsAsking), 15), "the agent did not start on the plan");
+            Assert.False(chat.PlanMode);
+            Assert.False(plan.IsPlan);
+            Assert.Equal(Wicked.App.Chat.ChatViewModel.RunPlanText, chat.Messages[2].Text);
+            Input.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "StepAllow" && b.IsEffectivelyVisible));
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 10), "the turn did not finish");
+            Assert.Equal("Done as planned.", chat.Messages[3].Text);
+            Assert.Equal("hello agent\n", shell.Workbench.AllTabs.Single(t => t.Title == "notes.txt").Document.Text.ToString());
+            Assert.Contains(world.Engine.Requests.Last().Tools!, t => t.Name == "edit_file");
+            Assert.DoesNotContain("Plan mode", world.Engine.Requests.Last().Messages[0].Content, StringComparison.Ordinal);
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), b => b.Name == "RunPlan" && b.IsEffectivelyVisible);
+            window.Close();
+            return 0;
+        });
+    }
+
     [Trait("Tier", "Window")]
     [Fact]
     public async Task TheOpenFileGoesToTheModelOnceAndAgainOnlyAfterItChanges()

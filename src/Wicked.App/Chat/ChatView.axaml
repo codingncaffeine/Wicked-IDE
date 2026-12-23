@@ -136,13 +136,20 @@
             </Button.Flyout>
           </Button>
 
-          <ToggleButton Grid.Column="2" Name="AgentToggle" Classes="chipbutton" IsChecked="{Binding AgentMode}" IsVisible="{Binding CanUseAgent}"
-                        ToolTip.Tip="Agent: the model may read, search, edit and run commands in the project, asking before it changes anything" AutomationProperties.Name="Agent mode">
-            <StackPanel Orientation="Horizontal" Spacing="5">
-              <shell:Icon Data="{StaticResource Icon.Wrench}" Size="12" />
-              <TextBlock Text="Agent" FontSize="{DynamicResource Font.Size.Small}" />
-            </StackPanel>
-          </ToggleButton>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+            <ToggleButton Name="AgentToggle" Classes="chipbutton" IsChecked="{Binding AgentMode}" IsVisible="{Binding CanUseAgent}"
+                          ToolTip.Tip="Agent: the model may read, search, edit and run commands in the project, asking before it changes anything" AutomationProperties.Name="Agent mode">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <shell:Icon Data="{StaticResource Icon.Wrench}" Size="12" />
+                <TextBlock Text="Agent" FontSize="{DynamicResource Font.Size.Small}" />
+              </StackPanel>
+            </ToggleButton>
+            <!-- Plan first: an icon alone, so the row keeps its width. -->
+            <ToggleButton Name="PlanToggle" Classes="chipbutton" IsChecked="{Binding PlanMode}" IsVisible="{Binding CanPlan}"
+                          ToolTip.Tip="Plan first: the agent only reads and answers with a plan; nothing changes until you run the plan" AutomationProperties.Name="Plan mode">
+              <shell:Icon Data="{StaticResource Icon.ListChecks}" Size="12" />
+            </ToggleButton>
+          </StackPanel>
           <!-- Pictures: only for a model that can see. -->
           <Button Grid.Column="3" Name="AttachButton" Classes="quiet" Click="OnAttach" IsVisible="{Binding AcceptsImages}"
                   ToolTip.Tip="Attach a picture (or paste or drop one)" AutomationProperties.Name="Attach picture">
@@ -295,6 +302,13 @@
                   </Border>
                   <TextBlock Name="WaitingText" Text="{Binding Status}" Classes="muted" IsVisible="{Binding IsWaiting}" />
                   <chat:MarkdownView Name="AnswerView" Blocks="{Binding Blocks}" />
+                  <Button Name="RunPlan" Classes="primary small" HorizontalAlignment="Left" Command="{Binding RunPlanCommand}" IsVisible="{Binding IsPlan}"
+                          ToolTip.Tip="Leave Plan mode and let the agent carry this plan out, asking before it changes anything">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <shell:Icon Data="{StaticResource Icon.Play}" Size="12" />
+                      <TextBlock Text="Run this plan" FontSize="{DynamicResource Font.Size.Small}" />
+                    </StackPanel>
+                  </Button>
                   <Border Classes="replyerror" IsVisible="{Binding HasError}">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                       <shell:Icon Data="{StaticResource Icon.CircleAlert}" Size="15" Foreground="{DynamicResource Brush.Danger}" VerticalAlignment="Top" Margin="0,1,0,0" />
