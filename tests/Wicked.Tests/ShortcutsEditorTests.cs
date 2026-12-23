@@ -67,6 +67,77 @@ public sealed class KeybindingsEditTests
         Assert.Equal([("ctrl+e", "-a", null), ("ctrl+b", "b", null)], Lines(KeybindingsEdit.Remove(json, "a", "Ctrl+R", isDefault: false)));
         Assert.Equal([("ctrl+b", "b", null)], Lines(KeybindingsEdit.Reset(json, "a")));
     }
+
+    private const string Mine = """
+        // My keys, kept in the order I think of them.
+        [
+          // Word wrap on a key I can reach.
+          { "key": "ctrl+q", "command": "editor.action.toggleWordWrap" }, // tried alt+w first
+          /* The terminal: */
+          {
+            "key": "ctrl+t", // was ctrl+`
+            "command": "workbench.action.terminal.toggleTerminal",
+            "when": "!terminalFocus"
+          },
+          { "key": "ctrl+e", "command": "a" } // last, no comma after it
+          // Nothing below here yet.
+        ]
+
+        """;
+
+    [Fact]
+    public void AChangeLeavesTheUsersCommentsOrderAndLayoutAsTheyWere()
+    {
+        // A new key for a line of the user's: only the key's text changes.
+        var changed = KeybindingsEdit.Change(Mine, "workbench.action.terminal.toggleTerminal", "Ctrl+Shift+T", "Ctrl+T", oldIsDefault: false);
+        Assert.Equal(Mine.Replace("\"ctrl+t\"", "\"ctrl+shift+t\"", StringComparison.Ordinal), changed);
+
+        // A new line goes after the last entry and the comment under it, and the entry before it gains its comma.
+        var added = KeybindingsEdit.Change(Mine, "b", "Ctrl+B", null, oldIsDefault: false);
+        var expected = Mine.Replace("\"command\": \"a\" } // last", "\"command\": \"a\" }, // last", StringComparison.Ordinal)
+            .Replace("  // Nothing below here yet.\n", "  // Nothing below here yet.\n  {\n    \"key\": \"ctrl+b\",\n    \"command\": \"b\"\n  }\n", StringComparison.Ordinal);
+        Assert.Equal(expected, added);
+        Assert.Equal(4, Lines(added).Count);
+
+        // A removed line takes its own comment and its comma with it; every other comment stays.
+        var removed = KeybindingsEdit.Remove(Mine, "editor.action.toggleWordWrap", "Ctrl+Q", isDefault: false);
+        Assert.Equal(Mine.Replace("  { \"key\": \"ctrl+q\", \"command\": \"editor.action.toggleWordWrap\" }, // tried alt+w first\n", "", StringComparison.Ordinal), removed);
+
+        // The last line removed: the line before it must not be left with a comma the file did not end with.
+        var last = KeybindingsEdit.Remove(Mine, "a", "Ctrl+E", isDefault: false);
+        Assert.Equal(Mine.Replace("  },\n  { \"key\": \"ctrl+e\", \"command\": \"a\" } // last, no comma after it\n", "  }\n", StringComparison.Ordinal), last);
+        Assert.Equal(2, Lines(last).Count);
+
+        // Reset reaches every line of the command and nothing else.
+        var reset = KeybindingsEdit.Reset(KeybindingsEdit.Remove(Mine, "a", "Ctrl+Y", isDefault: true), "a");
+        Assert.Equal(last, reset);
+    }
+
+    [Fact]
+    public void EveryLineRemovedLeavesAnEmptyArrayUnderTheUsersComments()
+    {
+        var json = KeybindingsEdit.Reset("// mine\n[\n  { \"key\": \"ctrl+e\", \"command\": \"a\" }\n]\n", "a");
+        Assert.Equal("// mine\n[]\n", json);
+        // And a line goes back in as a new file would hold it.
+        Assert.Equal("// mine\n[\n  {\n    \"key\": \"ctrl+r\",\n    \"command\": \"a\"\n  }\n]\n", KeybindingsEdit.Change(json, "a", "Ctrl+R", null, oldIsDefault: false));
+    }
+
+    [Fact]
+    public void AFileWrittenOnOneLineAndOneWithWindowsLineEndsTakeNewLines()
+    {
+        var one = KeybindingsEdit.Change("[ { \"key\": \"ctrl+q\", \"command\": \"other\" } ]", "a", "Ctrl+R", null, oldIsDefault: false);
+        Assert.Equal([("ctrl+q", "other", null), ("ctrl+r", "a", null)], Lines(one));
+        var windows = KeybindingsEdit.Change("[\r\n    { \"key\": \"ctrl+q\", \"command\": \"other\" }\r\n]\r\n", "a", "Ctrl+R", null, oldIsDefault: false);
+        Assert.Equal("[\r\n    { \"key\": \"ctrl+q\", \"command\": \"other\" },\r\n    {\r\n      \"key\": \"ctrl+r\",\r\n      \"command\": \"a\"\r\n    }\r\n]\r\n", windows);
+    }
+
+    [Fact]
+    public void ABracketOrACommentMarkInsideATextIsNotTakenForOne()
+    {
+        var json = "[\n  { \"key\": \"ctrl+]\", \"command\": \"x\", \"args\": { \"text\": \"// not a comment ] } \\\" [\" } },\n  { \"key\": \"ctrl+e\", \"command\": \"a\" }\n]\n";
+        var removed = KeybindingsEdit.Remove(json, "a", "Ctrl+E", isDefault: false);
+        Assert.Equal("[\n  { \"key\": \"ctrl+]\", \"command\": \"x\", \"args\": { \"text\": \"// not a comment ] } \\\" [\" } }\n]\n", removed);
+    }
 }
 
 /// <summary>The Keyboard Shortcuts editor the way a user meets it.</summary>
