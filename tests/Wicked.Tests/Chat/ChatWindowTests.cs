@@ -219,8 +219,9 @@ public sealed class ChatWindowTests
         await Ui.Run(() =>
         {
             var (window, shell) = world.Start(profile.Paths);
-            _ = shell.StartAsync();
-            Assert.True(Ui.PumpUntil(() => !shell.Chat.Think, 5), "Think came back on");
+            var started = shell.StartAsync();
+            Assert.True(Ui.PumpUntil(() => started.IsCompleted, 30), "the app did not start");
+            Assert.False(shell.Chat.Think, "Think came back on");
             window.Close();
             return 0;
         });

@@ -1213,10 +1213,22 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
+    private bool _disposed;
+
+    /// <summary>
+    /// Stops everything this window started: its watchers and timers, its language servers, terminals and debug sessions,
+    /// the indexing of its folder. Safe to call more than once.
+    /// </summary>
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _sessionTimer?.Stop();
+        _settingsSettle?.Stop();
         _settingsWatcher?.Dispose();
+        _themes?.Dispose();
+        StylePacks?.Dispose();
+        Chat.Dispose();
         Debugger.Dispose();
         Snippets.Dispose();
         SourceControl.Dispose();
@@ -1229,7 +1241,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _ = OutsideAgents.DisposeAsync().AsTask();
         _ = Models.DisposeAsync().AsTask();
         _ = Extensions.DisposeAsync().AsTask();
+        // Canceled, not disposed: work still on its way out reads the token, and it holds nothing to free.
         _stop.Cancel();
-        _stop.Dispose();
     }
 }

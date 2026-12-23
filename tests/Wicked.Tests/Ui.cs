@@ -43,6 +43,9 @@ internal static class Ui
     /// <summary>The windows open now in the session (the opened and closed class events keep it).</summary>
     private static readonly HashSet<Avalonia.Controls.Window> OpenWindows = [];
 
+    /// <summary>The app states the running test has started; each is shut down when the test's body ends.</summary>
+    private static readonly List<ShellViewModel> Shells = [];
+
     public static Task EnsureStartedAsync() => Session.Value.Dispatch(() =>
     {
         Avalonia.Controls.Window.WindowOpenedEvent.AddClassHandler<Avalonia.Controls.Window>((w, _) => OpenWindows.Add(w));
@@ -63,6 +66,12 @@ internal static class Ui
         finally
         {
             foreach (var window in OpenWindows.ToList()) window.Close();
+            // A window writes its session before it closes: it gets the moment that takes.
+            PumpUntil(() => OpenWindows.Count == 0, 3);
+            // What a window started ends with its test, as it ends with the app: left running, each test's watchers, timers
+            // and folder indexing went on beside every later test of the process, and a slow machine fell behind them.
+            foreach (var shell in Shells) shell.Dispose();
+            Shells.Clear();
         }
     }, TestContext.Current.CancellationToken);
 
@@ -71,6 +80,7 @@ internal static class Ui
     {
         App.App.Paths = paths;
         var shell = new ShellViewModel(paths, notices, daemonPoll: TimeSpan.FromMilliseconds(200));
+        Shells.Add(shell);
         var window = new MainWindow { DataContext = shell, Width = 1440, Height = 900 };
         window.Show();
         window.Activate();
