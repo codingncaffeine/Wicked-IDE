@@ -230,16 +230,16 @@
     <Setter Property="FontSize" Value="{DynamicResource Font.Size.Body}" />
   </Style>
   <Style Selector="TreeView.explorer TreeViewItem:selected /template/ Border#PART_LayoutRoot">
-    <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.List.Selected}" />
   </Style>
   <Style Selector="TreeView.explorer TreeViewItem:selected:focus /template/ Border#PART_LayoutRoot">
-    <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.List.Selected}" />
   </Style>
   <Style Selector="TreeView.explorer TreeViewItem:pointerover /template/ Border#PART_LayoutRoot">
-    <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.List.Hover}" />
   </Style>
   <Style Selector="TreeView.explorer TreeViewItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.List.Selected.Text}" />
   </Style>
 
   <!-- The palette: a floating card under the title bar. -->
@@ -252,7 +252,7 @@
     <Setter Property="BoxShadow" Value="0 12 40 0 #99000000" />
   </Style>
   <Style Selector="TextBox.quickinput">
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Input}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Margin" Value="0,0,0,6" />
@@ -266,7 +266,7 @@
     <Setter Property="MinHeight" Value="28" />
   </Style>
   <Style Selector="ListBox.quickinput ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.List.Selected}" />
   </Style>
 
   <!-- The save prompt -->
@@ -279,14 +279,14 @@
     <Setter Property="BoxShadow" Value="0 16 48 0 #A6000000" />
   </Style>
   <Style Selector="Button.primary">
-    <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Button}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Button.Text}" />
     <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
     <Setter Property="Padding" Value="14,7" />
   </Style>
   <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Brush.Accent.Hover}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Button.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Button.Text}" />
   </Style>
   <Style Selector="Button.secondary">
     <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
@@ -336,7 +336,9 @@
     <Setter Property="Height" Value="26" />
     <Setter Property="Padding" Value="6,3,80,3" />
     <Setter Property="FontSize" Value="{DynamicResource Font.Size.Body}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Input}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Input.Text}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Input.Border}" />
     <Setter Property="CornerRadius" Value="5" />
   </Style>
   <Style Selector="TextBox.find.error">
@@ -481,7 +483,7 @@
     <Setter Property="CornerRadius" Value="6" />
   </Style>
   <Style Selector="ListBox.results ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.List.Selected}" />
   </Style>
 
   <Style Selector="Border.alert">
@@ -698,14 +700,14 @@
   </Style>
   <!-- A count beside a tab's title. -->
   <Style Selector="Border.badge">
-    <Setter Property="Background" Value="{DynamicResource Brush.Raised}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Badge}" />
     <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Padding" Value="6,0" />
     <Setter Property="MinWidth" Value="18" />
   </Style>
   <Style Selector="Border.badge > TextBlock">
     <Setter Property="FontSize" Value="{DynamicResource Font.Size.Small}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Badge.Text}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="LetterSpacing" Value="0" />
   </Style>
@@ -731,7 +733,7 @@
     <Setter Property="CornerRadius" Value="4" />
   </Style>
   <Style Selector="ListBox.suggest ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.List.Selected}" />
   </Style>
   <Style Selector="ListBox.problems ListBoxItem">
     <Setter Property="Padding" Value="10,2" />

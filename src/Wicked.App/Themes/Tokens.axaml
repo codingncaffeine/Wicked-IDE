@@ -78,6 +78,19 @@
   <SolidColorBrush x:Key="Brush.Tab.Text" Color="#8E99B0" />
   <SolidColorBrush x:Key="Brush.Tab.Active" Color="#2E3440" />
   <SolidColorBrush x:Key="Brush.Tab.Active.Text" Color="#ECEFF4" />
+  <SolidColorBrush x:Key="Brush.Input" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.Input.Text" Color="#ECEFF4" />
+  <SolidColorBrush x:Key="Brush.Input.Border" Color="#434C5E" />
+  <SolidColorBrush x:Key="Brush.Button" Color="#88C0D0" />
+  <SolidColorBrush x:Key="Brush.Button.Text" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.Button.Hover" Color="#9FCFDC" />
+  <SolidColorBrush x:Key="Brush.List.Selected" Color="#2E88C0D0" />
+  <SolidColorBrush x:Key="Brush.List.Selected.Text" Color="#ECEFF4" />
+  <SolidColorBrush x:Key="Brush.List.Hover" Color="#434C5E" />
+  <SolidColorBrush x:Key="Brush.Menu" Color="#3B4252" />
+  <SolidColorBrush x:Key="Brush.Menu.Text" Color="#ECEFF4" />
+  <SolidColorBrush x:Key="Brush.Badge" Color="#3B4252" />
+  <SolidColorBrush x:Key="Brush.Badge.Text" Color="#C5CCDA" />
 
   <!-- Caption -->
   <SolidColorBrush x:Key="Brush.Caption.Close" Color="#BF616A" />

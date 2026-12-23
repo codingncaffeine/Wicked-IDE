@@ -117,6 +117,29 @@ public sealed class ThemeService : IDisposable
         return theme.Tokens(floor);
     }
 
+    /// <summary>The toolkit's palette from the window's tokens, role for role as the first theme's palette was written by hand.</summary>
+    private static void FillPalette(Avalonia.Themes.Fluent.ColorPaletteResources palette, IReadOnlyDictionary<string, uint> t)
+    {
+        static Color C(uint argb) => Color.FromUInt32(argb | 0xFF000000);
+        var (ground, surface, raised, hover, pressed, text, border) = (t["Brush.Ground"], t["Brush.Surface"], t["Brush.Raised"], t["Brush.Hover"], t["Brush.Pressed"], t["Brush.Text"], t["Brush.Border"]);
+        palette.Accent = C(t["Brush.Accent"]);
+        palette.AltHigh = C(ground);
+        palette.RegionColor = C(surface);
+        palette.BaseHigh = C(text);
+        palette.BaseMediumHigh = C(WickedTheme.Mix(text, surface, 0.22));
+        palette.BaseMedium = C(WickedTheme.Mix(text, surface, 0.45));
+        palette.BaseMediumLow = C(WickedTheme.Mix(text, surface, 0.68));
+        palette.BaseLow = C(border);
+        palette.ChromeAltLow = C(text);
+        palette.ChromeHigh = C(WickedTheme.Mix(pressed, text, 0.1));
+        palette.ChromeMedium = C(raised);
+        palette.ChromeMediumLow = C(WickedTheme.Mix(surface, raised, 0.5));
+        palette.ChromeLow = C(surface);
+        palette.ListLow = C(raised);
+        palette.ListMedium = C(hover);
+        palette.ErrorText = C(t["Brush.Danger"]);
+    }
+
     /// <summary>Puts a theme in force (UI thread): the token brushes, the controls' look, the editor's colors, the code colors.</summary>
     public void Apply(WickedTheme theme, EditorServices? editor)
     {
@@ -124,12 +147,19 @@ public sealed class ThemeService : IDisposable
         var tokens = TokensOf(theme);
         foreach (var (key, color) in tokens) app.Resources[key] = new SolidColorBrush(Color.FromUInt32(color));
         app.RequestedThemeVariant = theme.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
-        // The controls that draw with the toolkit's own accent (a checked toggle, a chip) take the theme's, not a fixed purple.
-        if (app.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().FirstOrDefault() is { } fluent
-            && fluent.Palettes.TryGetValue(app.RequestedThemeVariant, out var palette) && tokens.TryGetValue("Brush.Accent", out var accent))
+        // The controls the toolkit draws by itself (menus, drop-downs, check boxes, scroll bars, a text box with no class)
+        // take their colors from the toolkit's palette: it is filled from the theme, or they would keep one theme's colors
+        // under every other.
+        if (app.Styles.OfType<Avalonia.Themes.Fluent.FluentTheme>().FirstOrDefault() is { } fluent)
         {
-            palette.Accent = Color.FromUInt32(accent | 0xFF000000);
+            if (!fluent.Palettes.TryGetValue(app.RequestedThemeVariant, out var palette)) fluent.Palettes[app.RequestedThemeVariant] = palette = new Avalonia.Themes.Fluent.ColorPaletteResources();
+            FillPalette(palette, tokens);
         }
+
+        // Menus are the toolkit's too, and have a color of their own in a theme.
+        app.Resources["MenuFlyoutPresenterBackground"] = new SolidColorBrush(Color.FromUInt32(tokens["Brush.Menu"] | 0xFF000000));
+        app.Resources["MenuFlyoutPresenterBorderBrush"] = new SolidColorBrush(Color.FromUInt32(tokens["Brush.Border"] | 0xFF000000));
+        app.Resources["MenuFlyoutItemForeground"] = new SolidColorBrush(Color.FromUInt32(tokens["Brush.Menu.Text"] | 0xFF000000));
 
         if (editor is not null)
         {

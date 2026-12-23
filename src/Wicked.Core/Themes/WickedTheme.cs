@@ -145,6 +145,19 @@ public sealed class WickedTheme
         ("Brush.Tab.Text", ["tab.inactiveForeground"], "Brush.Text.Muted"),
         ("Brush.Tab.Active", ["tab.activeBackground"], "Brush.Editor"),
         ("Brush.Tab.Active.Text", ["tab.activeForeground"], "Brush.Text"),
+        ("Brush.Input", ["input.background"], "Brush.Surface"),
+        ("Brush.Input.Text", ["input.foreground"], "Brush.Text"),
+        ("Brush.Input.Border", ["input.border"], "Brush.Border"),
+        ("Brush.Button", ["button.background"], "Brush.Accent"),
+        ("Brush.Button.Text", ["button.foreground"], "Brush.Text.OnAccent"),
+        ("Brush.Button.Hover", ["button.hoverBackground"], "Brush.Accent.Hover"),
+        ("Brush.List.Selected", ["list.activeSelectionBackground", "list.inactiveSelectionBackground"], "Brush.Accent.Subtle"),
+        ("Brush.List.Selected.Text", ["list.activeSelectionForeground"], "Brush.Text"),
+        ("Brush.List.Hover", ["list.hoverBackground"], "Brush.Hover"),
+        ("Brush.Menu", ["menu.background", "dropdown.background"], "Brush.Raised"),
+        ("Brush.Menu.Text", ["menu.foreground", "dropdown.foreground"], "Brush.Text"),
+        ("Brush.Badge", ["badge.background"], "Brush.Raised"),
+        ("Brush.Badge.Text", ["badge.foreground"], "Brush.Text.Secondary"),
     ];
 
     /// <summary>The names of the per-part tokens, for whoever lists them (the docs, a test).</summary>
@@ -197,6 +210,8 @@ public sealed class WickedTheme
         {
             if (Colors.TryGetValue("wicked." + token, out var own)) result[token] = own;
             else if (keys.Where(Colors.ContainsKey).Select(k => (uint?)Colors[k]).FirstOrDefault() is { } named) result[token] = Opaque(named, result.GetValueOrDefault("Brush.Surface", 0xFF000000));
+            // A button whose theme names its background but not its text gets ink that reads on it.
+            else if (token == "Brush.Button.Text" && Colors.ContainsKey("button.background") && !Colors.ContainsKey("wicked.Brush.Text.OnAccent")) result[token] = Luminance(result["Brush.Button"]) > 0.45 ? 0xFF0D0E11 : 0xFFFFFFFF;
             else if (result.TryGetValue(from, out var derived)) result[token] = derived;
         }
 

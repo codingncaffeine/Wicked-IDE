@@ -135,7 +135,12 @@ public sealed class ThemeTests
             "sideBar.background": "#202000", "sideBar.foreground": "#FFFF99",
             "panel.background": "#200020",
             "editorGroupHeader.tabsBackground": "#002020", "tab.inactiveForeground": "#559999",
-            "tab.activeBackground": "#303030", "tab.activeForeground": "#FFFFFF"
+            "tab.activeBackground": "#303030", "tab.activeForeground": "#FFFFFF",
+            "input.background": "#402000", "input.foreground": "#FFCC99", "input.border": "#804000",
+            "button.background": "#004080", "button.foreground": "#CCE6FF", "button.hoverBackground": "#0055AA",
+            "list.activeSelectionBackground": "#400040", "list.activeSelectionForeground": "#FFCCFF", "list.hoverBackground": "#2A002A",
+            "menu.background": "#003030", "menu.foreground": "#CCFFFF",
+            "badge.background": "#404000", "badge.foreground": "#FFFFCC"
           }
         }
         """;
@@ -145,6 +150,7 @@ public sealed class ThemeTests
     {
         // The floor a theme is laid over: another theme's parts, which must never show through.
         var floor = WickedTheme.PartTokens.ToDictionary(t => t, _ => 0xFFABCDEFu);
+        foreach (var basic in new[] { "Brush.Accent", "Brush.Accent.Hover", "Brush.Accent.Subtle", "Brush.Text.OnAccent", "Brush.Border", "Brush.Hover", "Brush.Raised", "Brush.Text.Secondary", "Brush.Text.Muted" }) floor[basic] = 0xFF123456;
         var tokens = WickedTheme.Parse(Patchwork).Tokens(floor);
 
         Assert.Equal(0xFF200000u, tokens["Brush.TitleBar"]);
@@ -162,6 +168,11 @@ public sealed class ThemeTests
         Assert.Equal(0xFF559999u, tokens["Brush.Tab.Text"]);
         Assert.Equal(0xFF303030u, tokens["Brush.Tab.Active"]);
         Assert.Equal(0xFFFFFFFFu, tokens["Brush.Tab.Active.Text"]);
+        Assert.Equal((0xFF402000u, 0xFFFFCC99u, 0xFF804000u), (tokens["Brush.Input"], tokens["Brush.Input.Text"], tokens["Brush.Input.Border"]));
+        Assert.Equal((0xFF004080u, 0xFFCCE6FFu, 0xFF0055AAu), (tokens["Brush.Button"], tokens["Brush.Button.Text"], tokens["Brush.Button.Hover"]));
+        Assert.Equal((0xFF400040u, 0xFFFFCCFFu, 0xFF2A002Au), (tokens["Brush.List.Selected"], tokens["Brush.List.Selected.Text"], tokens["Brush.List.Hover"]));
+        Assert.Equal((0xFF003030u, 0xFFCCFFFFu), (tokens["Brush.Menu"], tokens["Brush.Menu.Text"]));
+        Assert.Equal((0xFF404000u, 0xFFFFFFCCu), (tokens["Brush.Badge"], tokens["Brush.Badge.Text"]));
 
         // A theme that names no part: each part is the theme's own ground, surface, editor or ink, never the floor's.
         var plain = WickedTheme.Parse("""{ "name": "Plain", "type": "dark", "colors": { "editor.background": "#101010", "foreground": "#EEEEEE", "wicked.Brush.Ground": "#050505", "wicked.Brush.Surface": "#181818" } }""").Tokens(floor);
@@ -215,7 +226,56 @@ public sealed class ThemeTests
                 Assert.Equal(0xFF303030u, ((ISolidColorBrush)tab.Background!).Color.ToUInt32());
                 var rail = window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "RailSearch");
                 Assert.Equal(0xFF559955u, ((ISolidColorBrush)rail.Foreground!).Color.ToUInt32());
+                // The selected file in the Explorer, and a main button.
+                Assert.Equal(0xFF400040u, ((ISolidColorBrush)Application.Current!.FindResource("Brush.List.Selected")!).Color.ToUInt32());
+                var primary = window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("primary") && b.IsEffectivelyVisible);
+                if (primary is not null) Assert.Equal(0xFF004080u, ((ISolidColorBrush)primary.Background!).Color.ToUInt32());
+                // The toolkit's own controls draw from its palette, which now holds this theme's colors, and its menus from theirs.
+                var app = Application.Current!;
+                Assert.True(app.TryGetResource("SystemBaseHighColor", app.ActualThemeVariant, out var ink));
+                Assert.Equal(0xFFEEEEEEu, ((Color)ink!).ToUInt32());
+                Assert.Equal(0xFF003030u, ((ISolidColorBrush)app.FindResource("MenuFlyoutPresenterBackground")!).Color.ToUInt32());
                 Wicked.Tests.Models.ModelsUi.Shot(window, "theme-patchwork");
+            }
+            finally
+            {
+                var services = Wicked.App.Editor.EditorServices.Ready.Result;
+                shell.Themes.Apply(shell.Themes.Find("Wicked Dark"), services); // what a window no test has themed draws with
+                services.Apply(new Wicked.Core.Settings.WickedSettings());
+                window.Close();
+            }
+
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheToolkitsOwnControlsFollowALightThemeAndADarkOne()
+    {
+        // A check box, a drop-down, a scroll bar: drawn from the toolkit's palette, which had one dark theme's colors
+        // written into it and no light ones at all.
+        using var profile = new TempProfile();
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Ui.Start(profile.Paths);
+            try
+            {
+                var start = shell.StartAsync();
+                Assert.True(Ui.PumpUntil(() => start.IsCompleted, 10));
+                var app = Application.Current!;
+                uint Palette(string key) => app.TryGetResource(key, app.ActualThemeVariant, out var value) && value is Color c ? c.ToUInt32() : 0;
+                foreach (var name in new[] { "Nordic Light", "Nordic", "Paper" })
+                {
+                    var theme = shell.Themes.Find(name);
+                    shell.Themes.Apply(theme, Wicked.App.Editor.EditorServices.Ready.Result);
+                    Ui.Pump(0.2);
+                    var tokens = shell.Themes.TokensOf(theme);
+                    Assert.Equal(theme.IsDark ? ThemeVariant.Dark : ThemeVariant.Light, app.ActualThemeVariant);
+                    Assert.Equal(tokens["Brush.Text"] | 0xFF000000, Palette("SystemBaseHighColor"));
+                    Assert.Equal(tokens["Brush.Surface"] | 0xFF000000, Palette("SystemRegionColor"));
+                    Assert.Equal(tokens["Brush.Accent"] | 0xFF000000, Palette("SystemAccentColor"));
+                }
             }
             finally
             {

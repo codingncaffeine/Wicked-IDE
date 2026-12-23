@@ -69,7 +69,7 @@
               <TextBlock Text="Theme" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                 <ComboBox Name="WindowThemeBox" ItemsSource="{Binding WindowThemes}" SelectedItem="{Binding WindowTheme}" Width="280" />
-                <Button Name="ImportThemeButton" Classes="secondary" Content="Import VS Code theme…" Command="{Binding ImportThemeCommand}" />
+                <Button Name="ImportThemeButton" Classes="secondary" Content="Import a theme…" ToolTip.Tip="A VS Code theme (.json), or a Firefox or Chrome theme (.xpi, .crx, .zip, manifest.json)" Command="{Binding ImportThemeCommand}" />
               </StackPanel>
               <TextBlock Grid.Row="1" Text="Code colors" />
               <ComboBox Grid.Row="1" Grid.Column="1" Name="CodeThemeBox" ItemsSource="{Binding CodeThemes}" SelectedItem="{Binding CodeTheme}" Width="280" />
