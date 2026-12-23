@@ -32,8 +32,9 @@ public static class WickedHttp
     /// <summary>
     /// A new client. <paramref name="inner"/> replaces the socket layer (tests supply a fake); <paramref name="offline"/>
     /// replaces the environment check. Disposing the client disposes <paramref name="inner"/>.
+    /// With <paramref name="redirects"/> off a redirect is the answer, and the caller decides about it.
     /// </summary>
-    public static HttpClient CreateClient(HttpMessageHandler? inner = null, Func<bool>? offline = null)
+    public static HttpClient CreateClient(HttpMessageHandler? inner = null, Func<bool>? offline = null, bool redirects = true)
     {
         inner ??= new SocketsHttpHandler
         {
@@ -45,7 +46,7 @@ public static class WickedHttp
             PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
             MaxConnectionsPerServer = 16,
         };
-        var client = new HttpClient(new OfflineHandler(offline ?? (() => IsOffline), new RouterKeyHandler(new RedirectHandler(inner))))
+        var client = new HttpClient(new OfflineHandler(offline ?? (() => IsOffline), new RouterKeyHandler(redirects ? new RedirectHandler(inner) : inner)))
         {
             Timeout = Timeout.InfiniteTimeSpan,
         };

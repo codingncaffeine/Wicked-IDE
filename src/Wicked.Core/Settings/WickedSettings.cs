@@ -300,6 +300,16 @@ public sealed record WickedSettings
     [JsonPropertyName("wicked.assistantModel")]
     public string AssistantModel { get; init; } = "";
 
+    /// <summary>Whether the agent is offered the tool that reads web pages. Off: nothing it does leaves this PC by itself.</summary>
+    [Setting("The agent may read public web pages, such as documentation. It asks first, and Always allows that one site until you close Wicked.")]
+    [JsonPropertyName("wicked.agent.webAccess")]
+    public bool AgentWebAccess { get; init; }
+
+    /// <summary>The SearXNG server the agent searches the web with; empty leaves the search tool out.</summary>
+    [Setting("The address of a SearXNG server the agent may search the web with, when web access is on; empty leaves searching out.")]
+    [JsonPropertyName("wicked.agent.webSearchServer")]
+    public string AgentWebSearchServer { get; init; } = "";
+
     // ── Updates and serving (Phases 5 and 6) ──
 
     /// <summary>Whether Wicked looks for newer models, engines and releases by itself (on start and every day). "Check now" works either way.</summary>

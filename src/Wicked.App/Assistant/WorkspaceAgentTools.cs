@@ -26,7 +26,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
 
     private static JsonElement Schema(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
-    public IReadOnlyList<ChatTool> Definitions => [.. BuiltIn, .. _skills.Count > 0 ? [ReadSkill] : Array.Empty<ChatTool>(), .. McpDefinitions];
+    public IReadOnlyList<ChatTool> Definitions => [.. BuiltIn, .. _skills.Count > 0 ? [ReadSkill] : Array.Empty<ChatTool>(), .. WebDefinitions, .. McpDefinitions];
 
     /// <summary>The skills found when the turn began (the config folder's and the project's); the tool for them is offered while there are any.</summary>
     private IReadOnlyList<Skill> _skills = [];
@@ -131,6 +131,12 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
                 case "read_skill":
                     step = await steps.AddAsync("Icon.FileText", $"Read the skill {Str("name")}");
                     return await Done(steps, step, await SkillAsync(Str("name"), ct));
+                case "read_web_page" when shell.Settings.AgentWebAccess:
+                    step = await steps.AddAsync("Icon.Globe", $"Read {Str("url")}");
+                    return await ReadPageAsync(steps, step, Str("url"), Int("start") ?? 0, ct);
+                case "search_web" when CanSearchWeb:
+                    step = await steps.AddAsync("Icon.Globe", $"Search the web for {Str("query")}");
+                    return await SearchWebAsync(steps, step, Str("query"), ct);
                 case "edit_file":
                     step = await steps.AddAsync("Icon.Pencil", $"Edit {Str("path")}");
                     return await EditAsync(steps, step, Str("path"), Str("old_text"), Str("new_text"), ct);
@@ -150,7 +156,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             if (step is not null) await Failed(steps, step, ex.Message);
             return ex.Message;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Wicked.Core.Web.WebReadException)
         {
             if (step is not null) await Failed(steps, step, ex.Message);
             return $"{call.Name} failed: {ex.Message}";

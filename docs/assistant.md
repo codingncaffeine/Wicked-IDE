@@ -84,3 +84,28 @@ Wicked. Two settings in `settings.json` make standing rules, each a list of the 
 - These rules live only in your own settings. A project can't bring rules that let its commands run.
 
 They are a guard against slips, not a sandbox: a command you allow can still do anything that command can do.
+
+## Looking things up on the web
+
+This is off until you turn it on. With `wicked.agent.webAccess` set to `true`, the agent can read public web pages, such
+as a library's documentation. It shows you the whole address and asks before it opens a page. **Always allow** covers
+that one site until you close Wicked. Plan mode can read pages too.
+
+To let it search as well, give it the address of a [SearXNG](https://docs.searxng.org/) server, either your own or one
+whose owner allows it. The server needs `json` in the search formats of its `settings.yml`.
+
+```jsonc
+{
+  "wicked.agent.webAccess": true,
+  "wicked.agent.webSearchServer": "http://localhost:8888"
+}
+```
+
+Wicked sends the site nothing but the address. It won't open pages on your PC or your local network, and when a page
+redirects to a different site, the agent has to ask again.
+
+## Fixing a command that failed
+
+When a command fails in the terminal, right-click there and choose **Fix the Last Failed Command**. It's also in the
+Terminal menu and the command palette. The assistant gets the command, its exit code and the end of its output. This
+needs `terminal.integrated.shellIntegration.enabled`, which is on by default.
