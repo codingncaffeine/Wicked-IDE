@@ -38,7 +38,7 @@ public static partial class EngineCli
         foreach (var a in arguments) info.ArgumentList.Add(a);
         AddLibraryPath(info, Path.GetDirectoryName(executable));
 
-        using var process = Process.Start(info) ?? throw new IOException($"Could not start {executable}");
+        using var process = await StartAsync(info, ct).ConfigureAwait(false);
         process.StandardInput.Close();
         var stdout = process.StandardOutput.ReadToEndAsync(ct);
         var stderr = process.StandardError.ReadToEndAsync(ct);
@@ -59,6 +59,26 @@ public static partial class EngineCli
         {
             process.Kill(entireProcessTree: true);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Starts a program that may have been written a moment ago. While another thread starts a process, that process holds
+    /// every open file for an instant, the program's among them, and Linux answers "Text file busy": it is tried again.
+    /// </summary>
+    internal static async Task<Process> StartAsync(ProcessStartInfo info, CancellationToken ct)
+    {
+        const int TextFileBusy = 26;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return Process.Start(info) ?? throw new IOException($"Could not start {info.FileName}");
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (OperatingSystem.IsLinux() && ex.NativeErrorCode == TextFileBusy && attempt < 20)
+            {
+                await Task.Delay(50, ct).ConfigureAwait(false);
+            }
         }
     }
 

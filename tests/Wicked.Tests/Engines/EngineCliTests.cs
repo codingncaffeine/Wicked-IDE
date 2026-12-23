@@ -4,6 +4,21 @@ namespace Wicked.Tests;
 
 public sealed class EngineCliTests
 {
+    [Fact]
+    public async Task AProgramStillHeldOpenForWritingIsTriedAgain()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "only Linux refuses to start a file that is open for writing");
+        using var profile = new TempProfile();
+        var program = Path.Combine(profile.Root, "true");
+        File.Copy(File.Exists("/bin/true") ? "/bin/true" : "/usr/bin/true", program);
+        var held = new FileStream(program, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+        var run = EngineCli.RunAsync(program, [], TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.False(run.IsCompleted);
+        await held.DisposeAsync();
+        Assert.Equal(0, (await run).ExitCode);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
