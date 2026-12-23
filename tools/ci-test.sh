@@ -24,6 +24,8 @@ else
     shards=${SHARDS:-$(( cpus < 6 ? cpus : 6 ))}
     [ "$shards" -ge 1 ] || shards=1
     windows=$(tools/test-tiers.sh --window)
+    # An empty list would hand every window test to one process, by a filter that matches them all.
+    [ -n "$windows" ] || { echo "tools/test-tiers.sh --window listed no window tests: not run."; exit 1; }
     # The files, most window tests first, each to the shard with the fewest so far.
     declare -a load filters
     for ((i = 0; i < shards; i++)); do load[i]=0; filters[i]=""; done

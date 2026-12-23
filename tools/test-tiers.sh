@@ -15,11 +15,11 @@ list() {
     grep -rlE "Ui\.Run\(" tests --include=*.cs | sort | while read -r f; do
         awk -v f="$f" '
             function flush() { if (name != "" && window) print (tier == "" ? "-" : tier) "\t" f ": " name }
-            /^\s*\[Trait\("Tier", "[A-Za-z]+"\)\]/ { match($0, /"Tier", "[A-Za-z]+"/); pending = substr($0, RSTART + 9, RLENGTH - 10); next }
-            /^\s*\[(Fact|Theory)/ { flush(); name = "?"; window = 0; tier = pending; pending = ""; inattr = 1; next }
+            /^[ \t]*\[Trait\("Tier", "[A-Za-z]+"\)\]/ { match($0, /"Tier", "[A-Za-z]+"/); pending = substr($0, RSTART + 9, RLENGTH - 10); next }
+            /^[ \t]*\[(Fact|Theory)/ { flush(); name = "?"; window = 0; tier = pending; pending = ""; inattr = 1; next }
             inattr && /(void|Task) [A-Za-z_0-9]+\(/ { match($0, /(void|Task) [A-Za-z_0-9]+\(/); name = substr($0, RSTART, RLENGTH); sub(/^(void|Task) /, "", name); sub(/\($/, "", name); inattr = 0 }
-            /^\s*\[/ { next }
-            !/^\s*$/ && !inattr { pending = "" }
+            /^[ \t]*\[/ { next }
+            !/^[ \t]*$/ && !inattr { pending = "" }
             /Ui\.Run\(/ { window = 1 }
             END { flush() }' "$f"
     done
