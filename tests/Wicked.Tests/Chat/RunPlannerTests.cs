@@ -26,11 +26,12 @@ public sealed class RunPlannerTests
         RunPlanner.Plan(models, null, hardware, backend, settings ?? (_ => new ModelRunSettings()), max).Render();
 
     [Fact]
-    public void AutomaticDefaultsOnACudaCardLeaveTheContextAndTheLayersToTheEngine()
+    public void AutomaticDefaultsOnACudaCardLeaveTheLayersToTheEngineAndAskForTheComfortableContext()
     {
-        // The engine's --fit sets both from the memory free when the model loads: Wicked setting either turns that off, and its
-        // arithmetic from the card's total memory set them too large (a 99k context and every layer on a card that had 13.6 of
-        // its 16 GB free failed to load).
+        // The engine's --fit places the layers from the memory free when the model loads; Wicked setting them turns that off,
+        // and its arithmetic from the card's total memory set them too large (a 99k context and every layer on a card that had
+        // 13.6 of its 16 GB free failed to load). A model with memory to spare (5 GiB on a 16 GiB card, trained with 40k) is
+        // asked for the comfortable 32k instead of everything it was trained with; that leaves the fit on.
         var text = Render([Model("a/chat", "Q4_K_M", 5 * Gib, Gguf())], Machine(16 * Gib), EngineBackendKind.Cuda);
 
         Assert.Equal("""
@@ -41,7 +42,7 @@ public sealed class RunPlannerTests
             reasoning-format = deepseek
 
             [a/chat:Q4_K_M]
-            fit-ctx = 16384
+            c = 32768
             flash-attn = on
             model = /m/a/chat/Q4_K_M.gguf
             """.Replace("\r", "", StringComparison.Ordinal) + "\n", text.Replace("\r", "", StringComparison.Ordinal));
@@ -89,7 +90,29 @@ public sealed class RunPlannerTests
 
         Assert.Contains("n-gpu-layers = 0\n", text, StringComparison.Ordinal);
         Assert.DoesNotContain("flash-attn", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("c =", text, StringComparison.Ordinal);
+        // On the CPU the fit would take all 40k the model was trained with: RAM holds the comfortable context, so that is asked for.
+        Assert.Contains("\nc = 32768\n", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheComfortableContextIsAskedForOnlyWhereItFitsWithRoomOverAndOnlyOfAChatModelTrainedWithMore()
+    {
+        string One(long size, int trained, long vram = 16 * Gib, string repo = "a/chat") =>
+            Render([Model(repo, "Q4_K_M", size, Gguf(context: trained))], Machine(vram), EngineBackendKind.Cuda);
+
+        // 8 GiB with a 4 GiB cache at 32k is 13.2 GiB with headroom: it fits the 13.4 a 16 GiB card has after the desktop's share and the engine's margin.
+        Assert.Contains("\nc = 32768\n", One(8 * Gib, 131_072), StringComparison.Ordinal);
+        // 9 GiB does not: the engine fits the context itself, above the floor, as before.
+        var tight = One(9 * Gib, 131_072);
+        Assert.DoesNotContain("\nc =", tight, StringComparison.Ordinal);
+        Assert.Contains("fit-ctx = 16384\n", tight, StringComparison.Ordinal);
+        // The same 8 GiB model on a 12 GiB card: left to the fit.
+        Assert.DoesNotContain("\nc =", One(8 * Gib, 131_072, vram: 12 * Gib), StringComparison.Ordinal);
+        // Trained with no more than the comfortable size: nothing to cap.
+        Assert.DoesNotContain("\nc =", One(5 * Gib, 32_768), StringComparison.Ordinal);
+        Assert.DoesNotContain("\nc =", One(5 * Gib, 8192), StringComparison.Ordinal);
+        // The layers are never written, whatever the context.
+        Assert.DoesNotContain("n-gpu-layers", One(8 * Gib, 131_072) + tight, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -103,11 +126,12 @@ public sealed class RunPlannerTests
     }
 
     [Fact]
-    public void AHugeTrainedContextIsNotWrittenEitherTheEngineFitsItDown()
+    public void AHugeTrainedContextIsNeverWrittenTheComfortableOneIs()
     {
         var text = Render([Model("a/chat", "Q4_K_M", 2 * Gib, Gguf(context: 1_048_576))], Machine(24 * Gib), EngineBackendKind.Cuda);
 
-        Assert.DoesNotContain("c =", text, StringComparison.Ordinal);
+        Assert.Contains("\nc = 32768\n", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("1048576", text, StringComparison.Ordinal);
         Assert.DoesNotContain("n-gpu-layers", text, StringComparison.Ordinal);
     }
 
@@ -213,7 +237,6 @@ public sealed class RunPlannerTests
         foreach (var max in new int?[] { 1, 3 })
         {
             var text = Render([model], Machine(16 * Gib), EngineBackendKind.Cuda, max: max);
-            Assert.DoesNotContain("c =", text, StringComparison.Ordinal);
             Assert.DoesNotContain("n-gpu-layers", text, StringComparison.Ordinal);
         }
     }

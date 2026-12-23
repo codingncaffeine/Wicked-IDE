@@ -71,7 +71,7 @@ internal static class RunPlanner
         {
             var settings = settingsFor(variant.Id);
             var catalogModel = catalog?.Models.FirstOrDefault(m => string.Equals(m.Repo, model.Id, StringComparison.OrdinalIgnoreCase));
-            planned.Add(PlanOne(model, variant, catalogModel, settings, byId, backend, catalog));
+            planned.Add(PlanOne(model, variant, catalogModel, settings, byId, backend, catalog, budget));
         }
 
         return new RunPlan(modelsMax, globals, planned);
@@ -79,15 +79,17 @@ internal static class RunPlanner
 
     private static PlannedModel PlanOne(
         StoredModel model, StoredVariant variant, CatalogModel? catalogModel, ModelRunSettings settings,
-        Dictionary<string, StoredVariant> byId, EngineBackendKind? backend, ModelCatalog? catalog)
+        Dictionary<string, StoredVariant> byId, EngineBackendKind? backend, ModelCatalog? catalog, FitBudget? budget)
     {
         var extra = new Dictionary<string, string>(StringComparer.Ordinal);
-        // The context and the GPU layers the user did not choose are left unset: the engine's --fit sets them at load time from
-        // the memory really free then (the desktop's share, other programs, its own compute buffers), keeping 1 GiB spare.
-        // Wicked's own arithmetic from the card's total memory set both too large (2026-10-21, a 16 GB card with 13.6 GB free:
-        // a 99k context with every layer on the GPU failed to load; a 27B model with 47 layers forced on crashed on its first
-        // reply), and setting either one turns the engine's fitting off. The real context is read from the engine once loaded.
+        // The GPU layers the user did not choose are left unset, always: the engine's --fit places them at load time from the
+        // memory really free then (the desktop's share, other programs, its own compute buffers), keeping 1 GiB spare, and
+        // setting them turns that fitting off. Wicked's own arithmetic from the card's total memory set both the context and the
+        // layers too large (2026-10-21, a 16 GB card with 13.6 GB free: a 99k context with every layer on the GPU failed to
+        // load; a 27B model with 47 layers forced on crashed on its first reply). The context is left to the fit too, between
+        // the floor and the cap below. The real context is read from the engine once loaded.
         int? context = settings.ContextSize;
+        var chosen = context is not null;
         string? layers = settings.GpuLayers;
         if (layers is null && backend == EngineBackendKind.Cpu) layers = "0";
 
@@ -96,7 +98,15 @@ internal static class RunPlanner
         // 16 GB card: 4096 tokens, and a reply cut off in the middle of a tool call). The floor is the context the fit badges
         // are judged at, so a model runs with at least what its card said; it is not "c", so the fit stays on.
         var use = ModelUse.Of(model, variant, catalog);
-        if (context is null && ContextFloor(use, catalogModel?.ContextLength ?? variant.Gguf?.ContextLength) is { } floor)
+        var trained = catalogModel?.ContextLength ?? variant.Gguf?.ContextLength;
+        // The other way round, a model with memory to spare is given its whole trained context by the fit (131k for a 4B
+        // model, 210k for a 9B one, measured 2026-12-22): gigabytes of cache and a slower load for a context few chats reach.
+        // When the arithmetic says the comfortable context fits with room over, that context is asked for. Asking for a
+        // context leaves the fit on (measured on b11803 and b13638: with "-c 16384" alone the fit still moves layers by the
+        // memory free; only n-gpu-layers turns it off), and it asks for less than the fit would have taken, never more.
+        var shape = catalogModel?.Shape ?? (variant.Gguf is { } gguf ? ModelShape.From(gguf) : null);
+        if (!chosen && AutoContext(use, trained, variant.Size + FileLength(variant.MmprojPath), shape, budget, backend) is { } cap) context = cap;
+        if (context is null && ContextFloor(use, trained) is { } floor)
         {
             extra["fit-ctx"] = floor.ToString(CultureInfo.InvariantCulture);
         }
@@ -156,6 +166,24 @@ internal static class RunPlanner
         var trained = (int)Math.Min(int.MaxValue, trainedContext.Value);
         if (use.Chats) return ModelFit.BadgeContext(trained);
         return use.Completes ? Math.Min(new RecommenderOptions().CompanionContext, trained) : null;
+    }
+
+    /// <summary>The context a chat model starts with when the user chose none and memory would allow far more: the recommender's comfortable size.</summary>
+    public static int AutoContextCap => new RecommenderOptions().ComfortableContext;
+
+    /// <summary>
+    /// <see cref="AutoContextCap"/> for a chat model trained with more than that, when the model and a cache of that size fit
+    /// the way this machine runs models (wholly in video memory with the engine's 1 GiB margin to spare, or in RAM on a CPU
+    /// machine); null otherwise, which leaves the context to the engine's fit above its floor.
+    /// </summary>
+    internal static int? AutoContext(ModelUse use, long? trainedContext, long weightsBytes, ModelShape? shape, FitBudget? budget, EngineBackendKind? backend)
+    {
+        var cap = AutoContextCap;
+        if (!use.Chats || trainedContext is not { } trained || trained <= cap || shape is null || budget is null) return null;
+        var onCpu = !HasGpu(budget, backend) || budget.VramBytes < Recommender.GpuModeVram;
+        var room = onCpu ? budget with { VramBytes = 0 } : budget with { VramBytes = Math.Max(0, budget.VramBytes - VramMargin) };
+        var fit = FitCalculator.Evaluate(weightsBytes, shape, cap, room, (int)Math.Min(int.MaxValue, trained));
+        return fit.Level == (onCpu ? FitLevel.FitsWithOffload : FitLevel.FitsInVram) ? cap : null;
     }
 
     /// <summary>One model at a time unless video memory clearly holds the largest few together (each with a modest context).</summary>
