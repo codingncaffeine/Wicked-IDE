@@ -192,11 +192,11 @@ public sealed class ServerSettingsWindowTests
             Assert.True(Ui.PumpUntil(() => log.Status == "Following the server's requests", 10), log.Status);
             Assert.True(Control<TextBlock>(window, "ApiLogEmpty").IsVisible);
 
-            _ = Task.Run(async () =>
-            {
-                await rig.PostAsync("/v1/chat/completions", new { model = GatewayRig.CoderCatalog, messages = new[] { new { role = "user", content = "hi" } } });
-                await rig.PostAsync("/v1/chat/completions", new { model = "nope", messages = Array.Empty<object>() });
-            });
+            // A request is logged as the server finishes with it, which can be after its caller has the reply: the second
+            // request waits for the first one's line, or the two could be logged in either order.
+            _ = Task.Run(() => rig.PostAsync("/v1/chat/completions", new { model = GatewayRig.CoderCatalog, messages = new[] { new { role = "user", content = "hi" } } }));
+            Assert.True(Ui.PumpUntil(() => log.Rows.Count(r => r.Request == "POST /v1/chat/completions") == 1, 20), $"{log.Rows.Count} rows after the first request");
+            _ = Task.Run(() => rig.PostAsync("/v1/chat/completions", new { model = "nope", messages = Array.Empty<object>() }));
             Assert.True(Ui.PumpUntil(() => log.Rows.Count(r => r.Request == "POST /v1/chat/completions") == 2, 20), $"{log.Rows.Count} rows");
 
             // Newest first: the refusal, then the answer, with what the person looks for in each.
