@@ -196,4 +196,54 @@ public sealed class SearchWindowTests
             return 0;
         });
     }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheSearchBoxesTakeTheKeysTheirTipsPromise()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "a.txt"), "old one\n");
+        await Ui.Run(() =>
+        {
+            var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, root);
+            Assert.True(Ui.PumpUntil(() => shell.Workbench.Index?.Files.Length == 1, 10));
+            Input.Chord(window, Key.H, RawInputModifiers.Control | RawInputModifiers.Shift);
+            var search = shell.Search;
+            var query = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "SearchQuery");
+            var replace = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "SearchReplace");
+            Assert.True(Ui.PumpUntil(() => query.IsFocused && replace.IsEffectivelyVisible, 5), "the query box did not take the keyboard");
+            search.Query = "old";
+            search.Replace = "new";
+            Assert.True(Ui.PumpUntil(() => search.MatchCount == 1 && !search.IsSearching, 10), search.Summary);
+
+            // Alt+C, Alt+W and Alt+R switch the options without leaving the box.
+            Input.Chord(window, Key.C, RawInputModifiers.Alt);
+            Assert.True(search.MatchCase);
+            Input.Chord(window, Key.C, RawInputModifiers.Alt);
+            Assert.False(search.MatchCase);
+            Input.Chord(window, Key.W, RawInputModifiers.Alt);
+            Input.Chord(window, Key.R, RawInputModifiers.Alt);
+            Assert.True(search.WholeWord && search.UseRegex);
+            Input.Chord(window, Key.W, RawInputModifiers.Alt);
+            Input.Chord(window, Key.R, RawInputModifiers.Alt);
+            Assert.True(query.IsFocused);
+            Assert.True(Ui.PumpUntil(() => search.MatchCount == 1 && !search.IsSearching, 10), search.Summary);
+
+            // Tab goes from the query to the replacement, not to the option buttons.
+            Input.Chord(window, Key.Tab, RawInputModifiers.None);
+            Assert.True(Ui.PumpUntil(() => replace.IsFocused, 5), $"Tab went to {window.FocusManager?.GetFocusedElement()}");
+
+            // Ctrl+Alt+Enter there is Replace All: it asks, as the button does.
+            Input.Chord(window, Key.Enter, RawInputModifiers.Control | RawInputModifiers.Alt);
+            var confirm = window.FindControl<Button>("DialogSave")!;
+            Assert.True(Ui.PumpUntil(() => confirm.IsEffectivelyVisible, 5), "Ctrl+Alt+Enter did not start Replace All");
+            Assert.Equal("Replace", confirm.Content);
+            Input.Click(window, confirm);
+            Assert.True(Ui.PumpUntil(() => File.ReadAllText(Path.Combine(root, "a.txt")) == "new one\n", 10), "nothing was replaced");
+            window.Close();
+            return 0;
+        });
+    }
 }

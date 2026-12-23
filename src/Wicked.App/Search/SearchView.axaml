@@ -15,13 +15,13 @@
       <Panel Grid.Column="1">
         <TextBox Name="SearchQuery" Classes="find" Text="{Binding Query}" PlaceholderText="Search" Padding="6,4,80,4" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,4,0" Spacing="1">
-          <ToggleButton Classes="findopt" IsChecked="{Binding MatchCase}" ToolTip.Tip="Match Case (Alt+C)">
+          <ToggleButton Classes="findopt" IsTabStop="False" IsChecked="{Binding MatchCase}" ToolTip.Tip="Match Case (Alt+C)">
             <shell:Icon Data="{StaticResource Icon.CaseSensitive}" Size="14" />
           </ToggleButton>
-          <ToggleButton Classes="findopt" IsChecked="{Binding WholeWord}" ToolTip.Tip="Match Whole Word (Alt+W)">
+          <ToggleButton Classes="findopt" IsTabStop="False" IsChecked="{Binding WholeWord}" ToolTip.Tip="Match Whole Word (Alt+W)">
             <shell:Icon Data="{StaticResource Icon.WholeWord}" Size="14" />
           </ToggleButton>
-          <ToggleButton Classes="findopt" Name="SearchRegex" IsChecked="{Binding UseRegex}" ToolTip.Tip="Use Regular Expression (Alt+R)">
+          <ToggleButton Classes="findopt" Name="SearchRegex" IsTabStop="False" IsChecked="{Binding UseRegex}" ToolTip.Tip="Use Regular Expression (Alt+R)">
             <shell:Icon Data="{StaticResource Icon.Regex}" Size="14" />
           </ToggleButton>
         </StackPanel>
