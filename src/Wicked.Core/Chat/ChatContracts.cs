@@ -111,9 +111,19 @@ public sealed record ConversationSummary(Guid Id, string Title, string? Model, D
 
 public sealed record Conversation(Guid Id, string Title, string? Model, string? SystemPrompt, IReadOnlyList<ChatMessage> Messages, DateTimeOffset Created, DateTimeOffset Updated);
 
+/// <summary>A saved conversation that has what was searched for: in its title, or in something said in it (then <c>Snippet</c> shows where).</summary>
+public sealed record ConversationMatch(ConversationSummary Summary, string? Snippet);
+
 /// <summary>Saved conversations (SQLite in the profile's data folder). Newest first.</summary>
 public interface IConversationStore
 {
+    /// <summary>
+    /// The conversations whose title, or whose questions and answers, hold <paramref name="query"/> (letter case aside),
+    /// newest first. What tools answered is not searched: it is the agent's working, not the conversation.
+    /// </summary>
+    Task<IReadOnlyList<ConversationMatch>> SearchAsync(string query, int limit = 50, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<ConversationMatch>>([]);
+
     Task<IReadOnlyList<ConversationSummary>> ListAsync(CancellationToken ct = default);
 
     Task<Conversation?> GetAsync(Guid id, CancellationToken ct = default);

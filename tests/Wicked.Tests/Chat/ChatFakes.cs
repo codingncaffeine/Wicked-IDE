@@ -169,6 +169,21 @@ internal sealed class MemoryStore : IConversationStore
         lock (_gate) return Task.FromResult(_all.GetValueOrDefault(id));
     }
 
+    /// <summary>As the real store searches: titles, and what the user and the model said.</summary>
+    public Task<IReadOnlyList<ConversationMatch>> SearchAsync(string query, int limit = 50, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            bool Has(string text) => text.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase);
+            return Task.FromResult<IReadOnlyList<ConversationMatch>>([.. _all.Values.OrderByDescending(c => c.Updated)
+                .Select(c => (Conversation: c, Said: c.Messages.FirstOrDefault(m => m.Role is ChatRole.User or ChatRole.Assistant && Has(m.Content))))
+                .Where(x => Has(x.Conversation.Title) || x.Said is not null)
+                .Select(x => new ConversationMatch(new ConversationSummary(x.Conversation.Id, x.Conversation.Title, x.Conversation.Model, x.Conversation.Updated),
+                    x.Said is null ? null : ConversationStore.Snippet(x.Said.Content, query.Trim())))
+                .Take(limit)]);
+        }
+    }
+
     public Task SaveAsync(Conversation conversation, CancellationToken ct = default)
     {
         lock (_gate)

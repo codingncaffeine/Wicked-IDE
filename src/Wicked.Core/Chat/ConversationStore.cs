@@ -39,6 +39,55 @@ public sealed class ConversationStore : IConversationStore, IDisposable
             return list;
         }, ct);
 
+    public Task<IReadOnlyList<ConversationMatch>> SearchAsync(string query, int limit = 50, CancellationToken ct = default) =>
+        OnWorkerAsync<IReadOnlyList<ConversationMatch>>(connection =>
+        {
+            query = query.Trim();
+            if (query.Length == 0) return [];
+            // The query is text to find, not a pattern: its own %, _ and \ are escaped.
+            var like = "%" + query.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                "SELECT c.id, c.title, c.model, c.updated, "
+                + "(SELECT m.content FROM messages m WHERE m.conversation_id = c.id AND m.role IN (1, 2) AND m.content LIKE $like ESCAPE '\\' ORDER BY m.position LIMIT 1) "
+                + "FROM conversations c "
+                + "WHERE c.title LIKE $like ESCAPE '\\' OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.role IN (1, 2) AND m.content LIKE $like ESCAPE '\\') "
+                + "ORDER BY c.updated DESC, c.created DESC, c.id LIMIT $limit";
+            command.Parameters.AddWithValue("$like", like);
+            command.Parameters.AddWithValue("$limit", limit);
+            using var reader = command.ExecuteReader();
+            var list = new List<ConversationMatch>();
+            while (reader.Read())
+            {
+                var summary = new ConversationSummary(Guid.Parse(reader.GetString(0)), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2), FromMillis(reader.GetInt64(3)));
+                list.Add(new ConversationMatch(summary, reader.IsDBNull(4) ? null : Snippet(reader.GetString(4), query)));
+            }
+
+            return list;
+        }, ct);
+
+    /// <summary>The words around the first place <paramref name="query"/> stands in <paramref name="content"/>, on one line, cut with "…" where there was more.</summary>
+    public static string Snippet(string content, string query, int around = 40)
+    {
+        var at = content.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+        if (at < 0) at = 0;
+        var start = Math.Max(0, at - around);
+        var end = Math.Min(content.Length, at + query.Length + around);
+        // A cut does not fall inside a word: the piece starts at the next whole word and ends with the last one.
+        if (start > 0)
+        {
+            while (start < at && !char.IsWhiteSpace(content[start - 1])) start++;
+        }
+
+        if (end < content.Length)
+        {
+            while (end > at + query.Length && !char.IsWhiteSpace(content[end])) end--;
+        }
+
+        var text = string.Join(' ', content[start..end].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return (start > 0 ? "…" : "") + text + (end < content.Length ? "…" : "");
+    }
+
     public Task<Conversation?> GetAsync(Guid id, CancellationToken ct = default) =>
         OnWorkerAsync<Conversation?>(connection =>
         {

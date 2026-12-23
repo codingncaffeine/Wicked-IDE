@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Wicked.Core.Chat;
@@ -156,6 +157,50 @@ public sealed class ChatConversationsWindowTests
             Assert.Equal("Monads, briefly", world.Store.All[0].Title); // the renamed chat moved to the top, so the last row was the other
             Assert.Equal(["Monads, briefly"], shell.Chat.History.Select(h => h.Title));
             Assert.Equal("Monads, briefly", shell.Chat.CurrentTitle); // the open chat was not the one deleted
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task PastChatsAreSearchedFromTheirListByTitleAndByWhatWasSaid()
+    {
+        using var profile = new TempProfile();
+        var world = World();
+        var day = DateTimeOffset.UtcNow;
+        foreach (var (title, said, age) in new[] { ("Fixing the parser", "It fails on nested braces.", 3), ("Deploy notes", "Tag it, and the parser change goes out.", 1), ("Lunch", "Soup today.", 2) })
+        {
+            await world.Store.SaveAsync(new Conversation(Guid.NewGuid(), title, "test/alpha", null,
+                [new ChatMessage(ChatRole.User, "A question"), new ChatMessage(ChatRole.Assistant, said)], day.AddDays(-age), day.AddDays(-age)), TestContext.Current.CancellationToken);
+        }
+
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            Ui.PumpUntil(() => shell.Chat.SelectedModel is not null, 5);
+            _ = shell.Chat.StartAsync();
+            Assert.True(Ui.PumpUntil(() => shell.Chat.History.Count == 3, 10), "the past chats were not listed");
+            Input.Click(window, ChatUi.Control<Button>(window, "HistoryButton"));
+            Assert.True(Ui.PumpUntil(() => ChatUi.Control<TextBox>(window, "HistorySearch").IsEffectivelyVisible, 5), "no search box over the past chats");
+            bool NothingShown() => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Name == "HistoryNothing" && t.IsEffectivelyVisible);
+            IEnumerable<string> Rows() => window.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "OpenChat" && b.IsEffectivelyVisible)
+                .Select(b => Avalonia.Automation.AutomationProperties.GetName(b)!);
+            Assert.Equal(["Deploy notes", "Lunch", "Fixing the parser"], Rows());
+
+            // Typed in the box: the chats that have the words, in a title or in what was said, with the place shown.
+            ChatUi.Control<TextBox>(window, "HistorySearch").Focus();
+            window.KeyTextInput("PARSER");
+            Assert.True(Ui.PumpUntil(() => Rows().SequenceEqual(["Deploy notes", "Fixing the parser"]), 5), string.Join(", ", Rows()));
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "ChatSnippet" && t.IsEffectivelyVisible && t.Text == "Tag it, and the parser change goes out.");
+            Assert.False(NothingShown());
+
+            // Words no chat has: the list is empty and says so. An emptied box brings every chat back.
+            shell.Chat.HistoryQuery = "kubernetes";
+            Assert.True(Ui.PumpUntil(() => !Rows().Any() && NothingShown(), 5), "the empty search did not say so");
+            shell.Chat.HistoryQuery = "";
+            Assert.True(Ui.PumpUntil(() => Rows().Count() == 3 && !NothingShown(), 5), "the list did not come back");
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "ChatSnippet" && t.IsEffectivelyVisible);
             window.Close();
             return 0;
         });

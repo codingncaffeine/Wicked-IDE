@@ -356,16 +356,21 @@
       <Border Name="HistoryPanel" Background="{DynamicResource Brush.Surface}" IsVisible="{Binding HistoryOpen}">
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Classes="heading" Text="PAST CHATS" Margin="14,6,14,6" />
+          <TextBox DockPanel.Dock="Top" Name="HistorySearch" Classes="find" Text="{Binding HistoryQuery}" PlaceholderText="Search your chats" Margin="12,0,12,6"
+                   Padding="6,3" IsVisible="{Binding History.Count}" AutomationProperties.Name="Search past chats" />
+          <TextBlock DockPanel.Dock="Top" Name="HistoryNothing" Classes="muted" Text="No chat has that." Margin="14,4" IsVisible="{Binding HistoryNothingFound}" />
           <TextBlock DockPanel.Dock="Top" Classes="muted" Text="Nothing yet. A chat is kept here once it has a reply." Margin="14,4" TextWrapping="Wrap"
                      IsVisible="{Binding !History.Count}" />
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <ItemsControl Name="HistoryList" ItemsSource="{Binding History}" Margin="6,0">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="chat:ConversationItem">
-                  <Grid ColumnDefinitions="*,Auto,Auto" Classes="historyrow" Classes.current="{Binding IsCurrent}">
+                  <Grid ColumnDefinitions="*,Auto,Auto" Classes="historyrow" Classes.current="{Binding IsCurrent}" IsVisible="{Binding IsShown}">
                     <Button Name="OpenChat" Classes="historyopen" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Title}">
                       <StackPanel>
                         <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="ChatSnippet" Text="{Binding Snippet}" Classes="secondary" FontSize="{DynamicResource Font.Size.Small}" TextWrapping="Wrap" MaxLines="2"
+                                   TextTrimming="CharacterEllipsis" IsVisible="{Binding HasSnippet}" />
                         <TextBlock Text="{Binding When}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" />
                       </StackPanel>
                     </Button>

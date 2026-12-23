@@ -77,6 +77,17 @@ public sealed partial class ConversationItem(Guid id, ChatViewModel owner) : Obs
     [ObservableProperty]
     private bool _isCurrent;
 
+    /// <summary>While the list is searched: this chat has what was searched for (every chat, when nothing is).</summary>
+    [ObservableProperty]
+    private bool _isShown = true;
+
+    /// <summary>Where in the chat the words searched for stand; empty when they are in its title, or nothing is searched.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSnippet))]
+    private string _snippet = "";
+
+    public bool HasSnippet => Snippet.Length > 0;
+
     public string When => ChatViewModel.Ago(Updated);
 
     partial void OnUpdatedChanged(DateTimeOffset value) => OnPropertyChanged(nameof(When));
@@ -710,6 +721,48 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
     /// open file goes along once, and again only after it changes, not with every message.
     /// </summary>
     private readonly Dictionary<string, int> _sentFiles = new(StringComparer.Ordinal);
+
+    // ── Searching the past chats ──
+
+    /// <summary>What is looked for in the past chats: in their titles and in what was said in them.</summary>
+    [ObservableProperty]
+    private string _historyQuery = "";
+
+    /// <summary>The search found no chat (the line that says so shows).</summary>
+    [ObservableProperty]
+    private bool _historyNothingFound;
+
+    private int _historyLookups;
+
+    partial void OnHistoryQueryChanged(string value) => _ = SearchHistoryAsync(value);
+
+    private async Task SearchHistoryAsync(string query)
+    {
+        var lookup = ++_historyLookups;
+        IReadOnlyDictionary<Guid, string?>? found = null;
+        if (query.Trim().Length > 0)
+        {
+            try
+            {
+                var matches = await Task.Run(() => _services.Conversations.SearchAsync(query));
+                found = matches.ToDictionary(m => m.Summary.Id, m => m.Snippet);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException)
+            {
+                Log.Error("The past chats could not be searched", ex);
+                return;
+            }
+        }
+
+        if (lookup != _historyLookups) return;
+        foreach (var item in History)
+        {
+            item.IsShown = found is null || found.ContainsKey(item.Id);
+            item.Snippet = found?.GetValueOrDefault(item.Id) ?? "";
+        }
+
+        HistoryNothingFound = found is not null && !History.Any(h => h.IsShown);
+    }
 
     // ── Slash commands: the chat's own, and the user's saved prompts ──
 

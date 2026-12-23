@@ -155,6 +155,37 @@ public sealed class ConversationStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task PastChatsAreSearchedByTitleAndByWhatWasSaidNewestFirst()
+    {
+        var day = DateTimeOffset.FromUnixTimeMilliseconds(1_800_000_000_000);
+        Conversation Chat(string title, int age, params ChatMessage[] messages) => new(Guid.NewGuid(), title, "m", null, messages, day.AddDays(-age), day.AddDays(-age));
+        var parser = Chat("Fixing the Parser", 3, new ChatMessage(ChatRole.User, "It fails on nested braces."), new ChatMessage(ChatRole.Assistant, "Count the depth."));
+        var deploy = Chat("Deploy notes", 1, new ChatMessage(ChatRole.User, "How do I ship?"),
+            new ChatMessage(ChatRole.Assistant, "First run the tests.\nThen tag it, and the PARSER change goes out with everything else that was merged this week."));
+        var tools = Chat("Agent run", 2, new ChatMessage(ChatRole.User, "Look around."),
+            new ChatMessage(ChatRole.Assistant, "", ToolCalls: [new ChatToolCall("c1", "read_file", "{}")]), new ChatMessage(ChatRole.Tool, "the parser module, line 1", ToolCallId: "c1"),
+            new ChatMessage(ChatRole.Assistant, "Looked: 100% done, no_change needed."));
+        foreach (var chat in new[] { parser, deploy, tools }) await _store.SaveAsync(chat, Ct);
+
+        // In a title or in something said, whatever the letter case; newest first. What a tool answered is not searched.
+        var found = await _store.SearchAsync("parser", ct: Ct);
+        Assert.Equal(["Deploy notes", "Fixing the Parser"], found.Select(m => m.Summary.Title));
+        // Forty characters either side of the words, on one line, cut at whole words.
+        Assert.Equal("…run the tests. Then tag it, and the PARSER change goes out with everything else…", found[0].Snippet);
+        Assert.Equal("Count the depth.", ConversationStore.Snippet("Count the depth.", "depth"));
+        Assert.Null(found[1].Snippet); // in the title only
+
+        // The words are text to find, not a pattern.
+        Assert.Equal(["Agent run"], (await _store.SearchAsync("100%", ct: Ct)).Select(m => m.Summary.Title));
+        Assert.Equal(["Agent run"], (await _store.SearchAsync("no_change", ct: Ct)).Select(m => m.Summary.Title));
+        Assert.Empty(await _store.SearchAsync("noXchange", ct: Ct));
+        Assert.Empty(await _store.SearchAsync("%", ct: Ct).ContinueWith(t => t.Result.Where(m => m.Summary.Title != "Agent run"), Ct, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default));
+        Assert.Empty(await _store.SearchAsync("   ", ct: Ct));
+        Assert.Empty(await _store.SearchAsync("kubernetes", ct: Ct));
+        Assert.Single(await _store.SearchAsync("e", limit: 1, ct: Ct));
+    }
+
+    [Fact]
     public async Task AFileFromANewerBuildIsRefusedRatherThanDamaged()
     {
         var path = Path.Combine(_profile.Root, "future.db");
