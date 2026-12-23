@@ -665,6 +665,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private bool _restoringFiles;
 
+    private readonly SemaphoreSlim _savingSession = new(1, 1);
+
     /// <summary>Remembers the open folder and files (on a worker).</summary>
     public async Task SaveSessionAsync()
     {
@@ -676,6 +678,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _session = _session with { PanelVisible = BottomPanel.IsVisible, PanelTab = BottomPanel.Active?.Id, PanelHeight = BottomPanel.Height, ChatConversation = Chat.OpenConversation };
+        // One write at a time, each with the newest state: of two at once, the older could be the one that stays.
+        await _savingSession.WaitAsync();
         var session = _session;
         try
         {
@@ -684,6 +688,10 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Warn($"The session could not be saved: {ex.Message}");
+        }
+        finally
+        {
+            _savingSession.Release();
         }
     }
 
