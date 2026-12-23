@@ -50,6 +50,15 @@ public sealed class NextEditTests
     [InlineData("ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF", false)]
     public void TheModelsWithThisPromptAreKnownByName(string id, bool expected) => Assert.Equal(expected, ModelUse.PredictsEdits(id));
 
+    /// <summary>A picture of the window for a look, when WICKED_SHOTS names a folder.</summary>
+    private static void Shot(Avalonia.Controls.Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("WICKED_SHOTS") is not { Length: > 0 } folder) return;
+        Ui.Pump(0.3);
+        using var frame = window.CaptureRenderedFrame();
+        frame?.Save(Path.Combine(folder, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+    }
+
     [Trait("Tier", "Window")]
     [Fact]
     public async Task ARenameIsFollowedThroughTheFileWithTabAndUndoneOneStepAtATime()
@@ -85,10 +94,13 @@ public sealed class NextEditTests
             Assert.Contains(drawn.Inline, i => i.Text == "Tab: go to line 2");
             Assert.Equal("items", doc.Text.Substring(drawn.Ranges[0].Start, drawn.Ranges[0].End - drawn.Ranges[0].Start));
 
+            Shot(window, "next-edit-1-suggested");
+
             // The first Tab goes to the line and changes nothing, the second takes the edit.
             Input.Chord(window, Key.Tab, RawInputModifiers.None);
             Assert.Equal(1, doc.Text.LineOf(doc.Primary.Active));
             Assert.Contains("use(items);", doc.Text.ToString(), StringComparison.Ordinal);
+            Shot(window, "next-edit-2-on-the-line");
             Input.Chord(window, Key.Tab, RawInputModifiers.None);
             Assert.Contains("use(lines);", doc.Text.ToString(), StringComparison.Ordinal);
 

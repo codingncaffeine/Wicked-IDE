@@ -342,6 +342,21 @@
       ]
     },
     {
+      "id": "sweep-next-edit", "name": "Sweep Next-Edit", "publisher": "Sweep AI",
+      "description": "Small models that suggest your next change after you make one. They work beside a chat model and cannot chat.",
+      "models": [
+        {
+          "id": "sweep-next-edit-1.5b", "name": "Sweep Next-Edit 1.5B", "repo": "sweepai/sweep-next-edit-1.5B",
+          "quants": ["Q8_0"],
+          "capabilities": ["nextEdit"],
+          "parameters": { "total": 1.5 }, "released": "2026-01-20",
+          "scores": {},
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "basis": "The publisher's own GGUF; checked on the real engine: it followed a rename and a new parameter through the code around them."
+        }
+      ]
+    },
+    {
       "id": "embeddinggemma", "name": "EmbeddingGemma", "publisher": "Google",
       "description": "A compact text embedding model for searching code and documents; Apache 2.0.",
       "models": [

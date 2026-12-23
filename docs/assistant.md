@@ -91,8 +91,8 @@ With a next-edit model installed, Wicked suggests the change that follows from t
 name you changed, or the body of a method that got a new parameter. The suggestion is drawn in the text. Press Tab to go
 to it, and Tab again to accept it. Escape dismisses it.
 
-The model is [Sweep Next-Edit](https://huggingface.co/sweepai/sweep-next-edit-1.5B) 1.5B or 0.5B, which you can install
-from the Hugging Face tab in the Models panel. It only makes these suggestions and never shows up in the chat. Set
+The model is [Sweep Next-Edit](https://huggingface.co/sweepai/sweep-next-edit-1.5B) 1.5B. Install it from the
+Code completion tab under Browse in the Models panel. The smaller 0.5B version, from the Hugging Face tab, works too. It only makes these suggestions and never shows up in the chat. Set
 `wicked.nextEditSuggestions.enabled` to `false` to turn them off.
 
 ## Looking things up on the web

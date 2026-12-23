@@ -75,7 +75,7 @@ public sealed partial class InstalledRow(string id, ModelsViewModel owner) : Obs
 
     public string Directory { get; private set; } = "";
 
-    /// <summary>A base model that fills in code as you type and cannot chat: listed under Code completion, apart from the chat models.</summary>
+    /// <summary>A model that only fills in code as you type or suggests the next edit, and cannot chat: listed under Code completion, apart from the chat models.</summary>
     public bool CompletionOnly { get; private set; }
 
     [ObservableProperty]
@@ -193,7 +193,8 @@ public sealed partial class InstalledRow(string id, ModelsViewModel owner) : Obs
         _updatable = update?.CanApply == true;
         OnPropertyChanged(nameof(CanUpdate));
         Policy = owner.Services.PolicyOf(model);
-        CompletionOnly = ModelUse.Of(model, null, owner.Services.State.Catalog?.Catalog).CompletionOnly;
+        var use = ModelUse.Of(model, null, owner.Services.State.Catalog?.Catalog);
+        CompletionOnly = use.CompletionOnly || use.NextEdits;
         OnPropertyChanged(nameof(CompletionOnly));
     }
 

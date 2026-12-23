@@ -35,6 +35,18 @@ public sealed partial class CatalogContentTests
     }
 
     [Fact]
+    public void TheNextEditModelIsOneWhosePromptIsKnownAndIsNeverPickedForAChat()
+    {
+        var models = Shipped().Models.Where(m => m.Has(Capability.NextEdit)).ToList();
+        Assert.NotEmpty(models);
+        Assert.All(models, m =>
+        {
+            Assert.True(ModelUse.PredictsEdits(m.Repo), m.Repo);
+            Assert.Equal(new ModelUse(false, false, true), ModelUse.Of(m));
+        });
+    }
+
+    [Fact]
     public void IdsAreUniqueAndSupersedesPointAtRealModels()
     {
         var catalog = Shipped();

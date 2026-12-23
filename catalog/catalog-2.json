@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "generated": "2026-12-23T01:08:54+00:00",
+  "generated": "2026-12-23T04:29:22+00:00",
   "families": [
     {
       "id": "muse-glimmer",
@@ -2526,6 +2526,57 @@
       ]
     },
     {
+      "id": "sweep-next-edit",
+      "name": "Sweep Next-Edit",
+      "publisher": "Sweep AI",
+      "description": "Small models that suggest your next change after you make one. They work beside a chat model and cannot chat.",
+      "models": [
+        {
+          "id": "sweep-next-edit-1.5b",
+          "name": "Sweep Next-Edit 1.5B",
+          "repo": "sweepai/sweep-next-edit-1.5B",
+          "revision": "409016591c6c1a94f545f22328a85a3516118f34",
+          "licenseId": "apache-2.0",
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "gated": false,
+          "capabilities": [
+            "nextEdit"
+          ],
+          "contextLength": 32768,
+          "parameters": {
+            "total": 1.5
+          },
+          "released": "2026-01-20",
+          "scores": {},
+          "supersedes": [],
+          "shape": {
+            "layers": 28,
+            "fullLayers": 28,
+            "windowLayers": 0,
+            "window": 0,
+            "kvHeads": 2,
+            "keyLength": 128,
+            "valueLength": 128,
+            "windowKeyLength": 128,
+            "windowValueLength": 128
+          },
+          "tiers": [
+            {
+              "quant": "Q8_0",
+              "files": [
+                {
+                  "path": "sweep-next-edit-1.5b.q8_0.v2.gguf",
+                  "size": 1537269856,
+                  "sha256": "1321ea5e5d7529e60f9770c6a0b3a965f89542d16cf4ae51bab267f6a88150da"
+                }
+              ],
+              "quality": 99
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "embeddinggemma",
       "name": "EmbeddingGemma",
       "publisher": "Google",
@@ -4975,6 +5026,49 @@
               "path": "qwen2.5-coder-1.5b-q8_0.gguf",
               "size": 1646573056,
               "sha256": "29871c94d15727a6e243f79a37113d4ae625a6215b5e800bf41a23af2da32832"
+            }
+          ],
+          "quality": 99
+        }
+      ]
+    },
+    {
+      "id": "sweep-next-edit-1.5b",
+      "name": "Sweep Next-Edit 1.5B",
+      "repo": "sweepai/sweep-next-edit-1.5B",
+      "revision": "409016591c6c1a94f545f22328a85a3516118f34",
+      "licenseId": "apache-2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "gated": false,
+      "capabilities": [
+        "nextEdit"
+      ],
+      "contextLength": 32768,
+      "parameters": {
+        "total": 1.5
+      },
+      "released": "2026-01-20",
+      "scores": {},
+      "supersedes": [],
+      "shape": {
+        "layers": 28,
+        "fullLayers": 28,
+        "windowLayers": 0,
+        "window": 0,
+        "kvHeads": 2,
+        "keyLength": 128,
+        "valueLength": 128,
+        "windowKeyLength": 128,
+        "windowValueLength": 128
+      },
+      "tiers": [
+        {
+          "quant": "Q8_0",
+          "files": [
+            {
+              "path": "sweep-next-edit-1.5b.q8_0.v2.gguf",
+              "size": 1537269856,
+              "sha256": "1321ea5e5d7529e60f9770c6a0b3a965f89542d16cf4ae51bab267f6a88150da"
             }
           ],
           "quality": 99
