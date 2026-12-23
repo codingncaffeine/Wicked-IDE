@@ -19,6 +19,7 @@ VER=$(grep -oPm1 '(?<=<VersionPrefix>)[^<]+' Directory.Build.props)
 TAG="v$VER"
 TARBALL="packaging/out/WickedIDE-$VER-linux-x64.tar.gz"
 DEB="packaging/out/wicked-ide_${VER}_amd64.deb"
+APPIMAGE="packaging/out/WickedIDE-$VER-x86_64.AppImage"
 ZIP="packaging/out/WickedIDE-$VER-win-x64.zip"
 NOTES="packaging/RELEASE-NOTES-$VER.md"
 AUR=scratch/aur-wicked-ide-bin
@@ -54,11 +55,12 @@ grep -E '^(fast|shard[0-9]+): ' "scratch/release-tests-$VER.log"
 
 say "artifacts"
 packaging/build-release.sh
+packaging/build-appimage.sh
 packaging/build-windows.sh
 
 # One at a time: two Xvfb servers started together (or one in a host-network container) can race for a display.
-say "smoke: the tarball and the .deb, on a private screen and bus"
-"${SMOKE[@]}" "$TARBALL" "$DEB"
+say "smoke: the tarball, the .deb and the AppImage, on a private screen and bus"
+"${SMOKE[@]}" "$TARBALL" "$DEB" "$APPIMAGE"
 
 say "smoke: the AUR package, built from the local tarball"
 rm -rf scratch/aur-build && mkdir -p scratch/aur-build
@@ -70,12 +72,15 @@ cp packaging/aur/PKGBUILD "$TARBALL" scratch/aur-build/
 say "the .deb installed in clean Debian and Ubuntu containers"
 packaging/deb-install-test.sh "$DEB"
 
+say "the AppImage run in clean containers of each named distro"
+packaging/appimage-test.sh "$APPIMAGE"
+
 say "tag $TAG"
 git tag -a "$TAG" -m "Wicked IDE $VER"
 git push -q origin "$TAG"
 
 say "GitHub release"
-gh release create "$TAG" --title "Wicked IDE $VER" --notes-file "$NOTES" "$TARBALL" "$DEB" "$ZIP"
+gh release create "$TAG" --title "Wicked IDE $VER" --notes-file "$NOTES" "$TARBALL" "$DEB" "$APPIMAGE" "$ZIP"
 gh release view "$TAG" --json url -q .url
 
 say "AUR: wicked-ide-bin $VER-1"
@@ -99,4 +104,4 @@ git commit -q -m "AUR: the $VER tarball's checksum" || true
 tools/push.sh
 
 say "released $TAG"
-sha256sum "$TARBALL" "$DEB" "$ZIP"
+sha256sum "$TARBALL" "$DEB" "$APPIMAGE" "$ZIP"

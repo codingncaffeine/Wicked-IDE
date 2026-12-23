@@ -4,7 +4,7 @@
 # SIGTERM; nothing in the logs is an error. A packaging slip (a narrowed copy, uncompiled XAML, a missing native library
 # or the missing ASP.NET Core the daemon needs) installs cleanly and only shows when the app runs.
 #
-# Usage: packaging/smoke-test.sh <artifact> [...]     a release .tar.gz, a .deb, or an Arch .pkg.tar.zst
+# Usage: packaging/smoke-test.sh <artifact> [...]     a release .tar.gz, a .deb, an .AppImage, or an Arch .pkg.tar.zst
 # On a desktop machine run it as:
 #   xvfb-run -a dbus-run-session --config-file=packaging/isolated-bus.conf -- packaging/smoke-test.sh <artifact>
 # (a private screen, then a private bus that starts no services, so nothing reaches the desktop); it refuses a real display.
@@ -33,6 +33,8 @@ smoke_one() {
     case $artifact in
         *.tar.gz|*.pkg.tar.zst|*.pkg.tar.xz) bsdtar -xf "$artifact" -C "$tmp" 2>/dev/null || tar -xf "$artifact" -C "$tmp" ;;
         *.deb) dpkg-deb -x "$artifact" "$tmp" ;;
+        # Unpacked by its own runtime, so the check needs no FUSE (a container has none).
+        *.AppImage) [[ -x $artifact ]] || fail "the image is not executable"; (cd "$tmp" && "$artifact" --appimage-extract > /dev/null 2>&1) ;;
         *) fail "unrecognized artifact type"; return 1 ;;
     esac || { fail "could not unpack"; return 1; }
 
@@ -59,6 +61,20 @@ smoke_one() {
         version=$("$payload/$bin" --version 2>&1 | head -1)
         [[ $version == "${bin/wicked/Wicked} "* || $version == "$bin "* ]] && ok "$bin --version: $version" || fail "$bin --version said: $version"
     done
+
+    # An AppImage is one file for three programs: started plainly it is the window's program, and a first word picks another.
+    if [[ $artifact == *.AppImage ]]; then
+        # Unpacked under this check's own folder (TMPDIR), which goes when the check ends: nothing is left in /tmp.
+        mkdir -p "$tmp/run"
+        version=$(TMPDIR=$tmp/run APPIMAGE_EXTRACT_AND_RUN=1 "$artifact" --version 2>&1)
+        version=${version%%$'\n'*}
+        [[ $version == "Wicked "* || $version == "wicked "* ]] && ok "the image itself --version: $version" || fail "the image --version said: $version"
+        for bin in wickedd wicked-cli; do
+            version=$(TMPDIR=$tmp/run APPIMAGE_EXTRACT_AND_RUN=1 "$artifact" "$bin" --version 2>&1)
+            version=${version%%$'\n'*}
+            [[ $version == "${bin/wicked/Wicked} "* || $version == "$bin "* ]] && ok "the image as $bin --version: $version" || fail "the image as $bin --version said: $version"
+        done
+    fi
 
     # The daemon: one per profile, found by the CLI, stopped by SIGTERM.
     local dpid code

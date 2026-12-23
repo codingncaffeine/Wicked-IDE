@@ -10,8 +10,8 @@ review before they land. Everything runs on your machine.
 
 From the [releases page](https://github.com/codingncaffeine/Wicked-IDE/releases/latest):
 
-- **Linux:** the `.tar.gz` (unpack anywhere, run `./wicked`), the `.deb` for Debian and Ubuntu, or `wicked-ide-bin`
-  from the AUR.
+- **Linux:** the `.AppImage` (one file for any current distro: make it executable and run it), the `.deb` for Debian
+  and Ubuntu, `wicked-ide-bin` from the AUR, or the `.tar.gz` (unpack anywhere, run `./wicked`).
 - **Windows 10/11 (64-bit):** the `.zip`; unzip anywhere and run `wicked.exe`.
 
 .NET ships inside every download. Models and the engine that runs them are downloaded when you choose to install one.
