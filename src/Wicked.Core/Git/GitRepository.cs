@@ -460,12 +460,28 @@ public sealed partial class GitRepository
         return list.ToImmutable();
     }
 
-    public Task<GitResult> StashPushAsync(string? message = null, bool includeUntracked = true, CancellationToken ct = default)
+    public Task<GitResult> StashPushAsync(string? message = null, bool includeUntracked = true, CancellationToken ct = default) =>
+        StashPushAsync(message, includeUntracked ? GitStashScope.WithUntracked : GitStashScope.Tracked, ct);
+
+    public Task<GitResult> StashPushAsync(string? message, GitStashScope scope, CancellationToken ct = default)
     {
         List<string> args = ["stash", "push"];
-        if (includeUntracked) args.Add("--include-untracked");
+        if (scope == GitStashScope.WithUntracked) args.Add("--include-untracked");
+        if (scope == GitStashScope.Staged) args.Add("--staged");
         if (!string.IsNullOrWhiteSpace(message)) args.AddRange(["-m", message.Trim()]);
         return WriteAsync(args, null, ct);
+    }
+
+    /// <summary>
+    /// What a stash holds: the files Git knew that it changed, and the new files it took along (a stash keeps those in a
+    /// commit of their own, its third parent).
+    /// </summary>
+    public async Task<(ImmutableArray<GitCommitFile> Changed, ImmutableArray<GitCommitFile> Untracked)> StashFilesAsync(string stashRef, CancellationToken ct = default)
+    {
+        var changed = await CommitFilesAsync(stashRef, ct).ConfigureAwait(false);
+        var third = stashRef + "^3";
+        var hasThird = (await TryReadAsync(["rev-parse", "--verify", "-q", third], null, ct).ConfigureAwait(false)).Ok;
+        return (changed, hasThird ? await CommitFilesAsync(third, ct).ConfigureAwait(false) : []);
     }
 
     public Task<GitResult> StashApplyAsync(string stashRef, CancellationToken ct = default) => WriteAsync(["stash", "apply", stashRef], null, ct);

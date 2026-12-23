@@ -311,6 +311,10 @@
                   <TextBlock Text="{Binding Branch}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Classes="rowactions" Orientation="Horizontal" VerticalAlignment="Center">
+                  <Button Classes="quiet mini" ToolTip.Tip="View Stash" AutomationProperties.Name="View Stash"
+                          Command="{Binding $parent[ListBox].((git:SourceControlViewModel)DataContext).ViewStashCommand}" CommandParameter="{Binding}">
+                    <shell:Icon Data="{StaticResource Icon.Eye}" Size="13" />
+                  </Button>
                   <Button Classes="quiet mini" ToolTip.Tip="Apply Stash" AutomationProperties.Name="Apply Stash"
                           Command="{Binding $parent[ListBox].((git:SourceControlViewModel)DataContext).ApplyStashCommand}" CommandParameter="{Binding}">
                     <shell:Icon Data="{StaticResource Icon.Check}" Size="13" />

@@ -83,6 +83,70 @@ public sealed class SourceControlWindowTests
         Assert.Equal("feature/login", (await box.GitAsync("branch", "--show-current")).Trim());
     }
 
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task StashLeavesNewFilesUnlessAskedForThemAndAStashShowsWhatItHolds()
+    {
+        using var profile = new TempProfile();
+        var (box, _) = await GitSandbox.CreateAsync();
+        using var cleanup = box;
+        await box.CommitAsync("base", ("a.txt", "one\n"));
+        File.WriteAllText(box.PathOf("fresh.txt"), "brand new\n");
+        var notices = new Wicked.Core.NoticeBoard();
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Ui.Start(profile.Paths, notices);
+            shell.SourceControl.Environment = box.Env;
+            var opened = shell.OpenFolderAndRememberAsync(box.RepoPath);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted, 10), "the folder did not open");
+            Input.Click(window, window.FindControl<Button>("RailSourceControl")!);
+            var scm = shell.SourceControl;
+            Assert.True(Ui.PumpUntil(() => scm.Status.Untracked.Any(), 10), "the new file was not seen");
+
+            // Stash with only a new file: nothing is stashed, and the notice names the command that would take it.
+            _ = shell.RunCommandAsync("git.stash");
+            Assert.True(Ui.PumpUntil(() => notices.All.Any(n => n.Text.Contains("Stash (Include Untracked)", StringComparison.Ordinal)), 5), string.Join(" | ", notices.All.Select(n => n.Text)));
+            Assert.False(shell.QuickInput.IsOpen);
+            Assert.Empty(scm.Stashes);
+
+            // Stash (Include Untracked) asks for a message and takes the file.
+            _ = shell.RunCommandAsync("git.stashIncludeUntracked");
+            Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen, 5), "no message was asked for");
+            window.KeyTextInput("parked");
+            Input.Chord(window, Key.Enter, RawInputModifiers.None);
+            Assert.True(Ui.PumpUntil(() => scm.Stashes.Length == 1 && !File.Exists(box.PathOf("fresh.txt")), 10), "the stash was not made");
+
+            // A changed file joins it in a second stash: Stash alone takes that one.
+            File.WriteAllText(box.PathOf("a.txt"), "one\ntwo\n");
+            Assert.True(Ui.PumpUntil(() => scm.Status.Unstaged.Any(), 10), "the change was not seen");
+            _ = shell.RunCommandAsync("git.stash");
+            Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen, 5), "no message was asked for the second stash");
+            Input.Chord(window, Key.Enter, RawInputModifiers.None);
+            Assert.True(Ui.PumpUntil(() => scm.Stashes.Length == 2 && File.ReadAllText(box.PathOf("a.txt")) == "one\n", 10), "the second stash was not made");
+
+            // View Stash on the older one, from its row: its new file is listed, and opens as a comparison with nothing.
+            if (!scm.StashesExpanded) Input.Click(window, Find<Button>(window, "StashHead"));
+            ListBoxItem? Row() => window.GetVisualDescendants().OfType<ListBoxItem>().FirstOrDefault(i => i.DataContext is Wicked.Core.Git.GitStash { Message: "parked" } && i.IsEffectivelyVisible);
+            Assert.True(Ui.PumpUntil(() => Row() is not null, 5), "the stash is not listed");
+            ClickRowButton(window, Row()!, "View Stash");
+            Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen && shell.QuickInput.Items.Count == 1, 10), "the stash's files were not listed");
+            Assert.Equal(("fresh.txt", "new file"), (shell.QuickInput.Items[0].Label, shell.QuickInput.Items[0].Detail));
+            Input.Chord(window, Key.Enter, RawInputModifiers.None);
+            Assert.True(Ui.PumpUntil(() => shell.Workbench.ActiveTab?.Title == "fresh.txt (stash@{1})", 10), $"no comparison opened: {shell.Workbench.ActiveTab?.Title}");
+            var diff = window.GetVisualDescendants().OfType<DiffEditorView>().First(v => v.IsEffectivelyVisible);
+            Assert.True(Ui.PumpUntil(() => diff.GetVisualDescendants().OfType<Wicked.App.Editor.CodeEditor>().Any(e => e.Document.Text.ToString().Contains("brand new", StringComparison.Ordinal)), 10), "the comparison does not show the stashed file");
+
+            // And the palette's View Stash... asks which one, then lists the newer stash's changed file.
+            _ = shell.RunCommandAsync("git.stashView");
+            Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen && shell.QuickInput.Items.Select(i => i.Label).SequenceEqual(["stash@{0}", "stash@{1}"]), 10), "the stashes were not offered");
+            Input.Chord(window, Key.Enter, RawInputModifiers.None);
+            Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen && shell.QuickInput.Items.Count == 1 && shell.QuickInput.Items[0].Label == "a.txt", 10), "the newer stash's file was not listed");
+            Assert.Equal("modified", shell.QuickInput.Items[0].Detail);
+            window.Close();
+            return 0;
+        });
+    }
+
     [Trait("Tier", "Smoke")]
     [Fact]
     public async Task ChangeAFileSeeItInChangesStageTypeAMessageCtrlEnterAndTheTreeIsClean()

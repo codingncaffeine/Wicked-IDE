@@ -148,18 +148,66 @@ public sealed partial class SourceControlViewModel
     [ObservableProperty]
     private bool _stashesExpanded;
 
-    public async Task StashPushAsync()
+    /// <summary>Stash: the changes to files Git knows, as <c>git stash</c> takes them. New files stay in the folder.</summary>
+    public Task StashPushAsync() => StashAsync(GitStashScope.Tracked);
+
+    /// <summary>Stash (Include Untracked): the new files go into the stash too.</summary>
+    public Task StashWithUntrackedAsync() => StashAsync(GitStashScope.WithUntracked);
+
+    /// <summary>Stash Staged: only what is staged; the rest of the work stays in the folder.</summary>
+    public Task StashStagedAsync() => StashAsync(GitStashScope.Staged);
+
+    private async Task StashAsync(GitStashScope scope)
     {
         if (ActiveGit is null || _bench.Dialogs is not { } dialogs) return;
-        if (Status.IsClean)
+        var tracked = Status.Changes.Any(c => !c.IsUntracked);
+        // Said here, in words that name the way out, before Git answers with "No local changes to save".
+        var nothing = scope switch
         {
-            _notices.Post(new Core.Notice("git-done", "There are no changes to stash", Core.NoticeKind.Info));
+            GitStashScope.Staged when !Status.Staged.Any() => "Nothing is staged, so there is nothing for Stash Staged to take",
+            GitStashScope.Tracked when !tracked && Status.Untracked.Any() => "Only new files have changed, and Stash leaves those alone. Stash (Include Untracked) takes them.",
+            _ when Status.IsClean => "There are no changes to stash",
+            _ => null,
+        };
+        if (nothing is not null)
+        {
+            _notices.Post(new Core.Notice("git-done", nothing, Core.NoticeKind.Info));
             return;
         }
 
         var message = await dialogs.AskNameAsync("Stash message (optional)", "");
         if (message is null) return;
-        await RunAsync("Stashing", r => r.StashPushAsync(message, includeUntracked: true, _stop.Token), "Changes stashed", graphChanged: false);
+        var done = scope == GitStashScope.Staged ? "Staged changes stashed" : "Changes stashed";
+        await RunAsync("Stashing", r => r.StashPushAsync(message, scope, _stop.Token), done, graphChanged: false);
+    }
+
+    /// <summary>
+    /// View Stash...: the files a stash holds, each opening as a comparison with what it was made on. A new file the
+    /// stash took along is compared with nothing.
+    /// </summary>
+    [RelayCommand]
+    public async Task ViewStashAsync(GitStash stash)
+    {
+        if (ActiveGit is not { } repo) return;
+        var (changed, untracked) = await Task.Run(() => repo.StashFilesAsync(stash.Ref, _stop.Token), _stop.Token);
+        var items = new List<QuickItem>();
+        items.AddRange(changed.Select(f => new QuickItem(Path.GetFileName(f.Path), Detail(f, f.Kind.ToString().ToLowerInvariant()), "",
+            () => OpenDiffAsync(new ScmDiffRequest(repo, f.Path, f.OriginalPath, ScmDiffKind.Commit, stash.Ref, $"{Path.GetFileName(f.Path)} ({stash.Ref})")))));
+        items.AddRange(untracked.Select(f => new QuickItem(Path.GetFileName(f.Path), Detail(f, "new file"), "",
+            () => OpenDiffAsync(new ScmDiffRequest(repo, f.Path, null, ScmDiffKind.Commit, stash.Ref + "^3", $"{Path.GetFileName(f.Path)} ({stash.Ref})")))));
+        if (items.Count == 0)
+        {
+            _notices.Post(new Core.Notice("git-done", $"{stash.Ref} holds no changes", Core.NoticeKind.Info));
+            return;
+        }
+
+        _shell.ShowList($"{stash.Ref}: select a file to see what the stash holds for it", items, 0);
+
+        static string Detail(GitCommitFile file, string what)
+        {
+            var folder = Path.GetDirectoryName(file.Path)?.Replace('\\', '/');
+            return string.IsNullOrEmpty(folder) ? what : $"{folder}  {what}";
+        }
     }
 
     public async Task PopLatestStashAsync()

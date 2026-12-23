@@ -149,6 +149,46 @@ public sealed class GitOperationsTests
     }
 
     [Fact]
+    public async Task AStashTakesWhatItsKindSaysAndTellsWhatItHolds()
+    {
+        var (box, repo) = await GitSandbox.CreateAsync();
+        using var _ = box;
+        await box.CommitAsync("base", ("a.txt", "1\n"), ("b.txt", "1\n"));
+
+        // Stash, as git's own: the changed files Git knows go, a new file stays.
+        box.Write("a.txt", "changed\n");
+        box.Write("fresh.txt", "untracked\n");
+        Assert.True((await repo.StashPushAsync("tracked only", GitStashScope.Tracked, Ct)).Ok);
+        Assert.Equal("1\n", box.Read("a.txt"));
+        Assert.Equal("untracked\n", box.Read("fresh.txt"));
+        var (changed, untracked) = await repo.StashFilesAsync("stash@{0}", Ct);
+        Assert.Equal([("a.txt", GitChangeKind.Modified)], changed.Select(f => (f.Path, f.Kind)));
+        Assert.Empty(untracked);
+
+        // Include Untracked: the new file goes too, and the stash names it apart from the changed ones.
+        box.Write("b.txt", "changed too\n");
+        Assert.True((await repo.StashPushAsync("with the new file", GitStashScope.WithUntracked, Ct)).Ok);
+        Assert.False(File.Exists(box.PathOf("fresh.txt")));
+        Assert.True((await repo.StatusAsync(Ct)).IsClean);
+        (changed, untracked) = await repo.StashFilesAsync("stash@{0}", Ct);
+        Assert.Equal(["b.txt"], changed.Select(f => f.Path));
+        Assert.Equal(["fresh.txt"], untracked.Select(f => f.Path));
+        Assert.Equal("untracked\n", await repo.ShowAsync("stash@{0}^3", "fresh.txt", Ct));
+
+        // Staged: only what is staged goes; the other change stays in the folder.
+        box.Write("a.txt", "staged\n");
+        box.Write("b.txt", "not staged\n");
+        await box.GitAsync("add", "a.txt");
+        Assert.True((await repo.StashPushAsync(null, GitStashScope.Staged, Ct)).Ok);
+        Assert.Equal("1\n", box.Read("a.txt"));
+        Assert.Equal("not staged\n", box.Read("b.txt"));
+        (changed, untracked) = await repo.StashFilesAsync("stash@{0}", Ct);
+        Assert.Equal(["a.txt"], changed.Select(f => f.Path));
+        Assert.Empty(untracked);
+        Assert.Equal(3, (await repo.StashesAsync(Ct)).Length);
+    }
+
+    [Fact]
     public async Task StashPushListApplyPopAndDrop()
     {
         var (box, repo) = await GitSandbox.CreateAsync();

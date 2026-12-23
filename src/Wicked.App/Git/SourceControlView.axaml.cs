@@ -257,6 +257,8 @@ public partial class SourceControlView : UserControl
             Item("Unstage All Changes", vm.UnstageAllAsync),
             new Separator(),
             Item("Stash", vm.StashPushAsync),
+            Item("Stash (Include Untracked)", vm.StashWithUntrackedAsync),
+            Item("Stash Staged", vm.StashStagedAsync),
             Item("Pop Latest Stash", vm.PopLatestStashAsync),
             new Separator(),
             Item("Show Git Output", () =>

@@ -17,6 +17,19 @@ public sealed record GitRemote(string Name, string FetchUrl, string PushUrl);
 
 public sealed record GitStash(int Index, string Ref, string Message, string Branch, DateTimeOffset Date);
 
+/// <summary>What a stash takes out of the folder.</summary>
+public enum GitStashScope
+{
+    /// <summary>The changes to files Git knows, staged or not: what <c>git stash</c> takes by itself.</summary>
+    Tracked,
+
+    /// <summary>Those, and the new files Git does not know yet.</summary>
+    WithUntracked,
+
+    /// <summary>Only what is staged; everything else stays where it is.</summary>
+    Staged,
+}
+
 /// <summary>A checked-out work tree of the repository (the main one and any added by <c>git worktree add</c>).</summary>
 public sealed record GitWorktree(string Path, string? Head, string? Branch, bool IsBare, bool IsLocked);
 
