@@ -1,6 +1,6 @@
 namespace Wicked.Core;
 
-/// <summary>What a notice is about, in the order the footer ranks them when several are waiting.</summary>
+/// <summary>What a notice is about.</summary>
 public enum NoticeKind
 {
     /// <summary>A passing word ("Saved"); clears itself.</summary>
@@ -45,7 +45,7 @@ public sealed record Notice(string Key, string Text, NoticeKind Kind, string? Ro
 /// <summary>
 /// Every notice waiting for the footer. Any thread may post or clear; <see cref="Changed"/> is raised on the thread that
 /// changed the board, so the window marshals it to its own thread. The footer shows <see cref="Top"/>: work under way
-/// first, then errors, warnings, things to act on, and passing words last, the newest first within a kind.
+/// first, then errors, warnings, passing words for their few seconds, and last the things to act on; the newest first within a kind.
 /// </summary>
 public sealed class NoticeBoard
 {
@@ -66,10 +66,20 @@ public sealed class NoticeBoard
             lock (_gate)
             {
                 return _waiting.Count == 0 ? null
-                    : _waiting.OrderByDescending(w => w.Notice.Kind).ThenByDescending(w => w.Order).First().Notice;
+                    : _waiting.OrderByDescending(w => Rank(w.Notice)).ThenByDescending(w => w.Order).First().Notice;
             }
         }
     }
+
+    /// <summary>"Saved App.cs" shows over an offer that waits for days: it is gone in seconds, and the offer is back.</summary>
+    private static int Rank(Notice notice) => notice.Kind switch
+    {
+        NoticeKind.Progress => 4,
+        NoticeKind.Error => 3,
+        NoticeKind.Warning => 2,
+        NoticeKind.Info or NoticeKind.Success => 1,
+        _ => 0,
+    };
 
     /// <summary>How many notices are waiting, the one shown included.</summary>
     public int Count
@@ -85,7 +95,7 @@ public sealed class NoticeBoard
     {
         get
         {
-            lock (_gate) return [.. _waiting.OrderByDescending(w => w.Notice.Kind).ThenByDescending(w => w.Order).Select(w => w.Notice)];
+            lock (_gate) return [.. _waiting.OrderByDescending(w => Rank(w.Notice)).ThenByDescending(w => w.Order).Select(w => w.Notice)];
         }
     }
 

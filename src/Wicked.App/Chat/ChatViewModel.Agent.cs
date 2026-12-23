@@ -116,9 +116,12 @@ public sealed partial class ChatViewModel
         /// <summary>The model's words that no step has taken yet: the next one shows them above itself.</summary>
         public IReadOnlyList<MdBlock> Said { get; set; } = [];
 
+        /// <summary>Where they end in the reply's text.</summary>
+        public int SaidTo { get; set; }
+
         public Task<AgentStep> AddAsync(string icon, string text) => Dispatcher.UIThread.InvokeAsync(() =>
         {
-            var step = new AgentStep(icon, text) { Said = Said };
+            var step = new AgentStep(icon, text) { Said = Said, SaidTo = Said.Count > 0 ? SaidTo : 0 };
             if (Said.Count > 0) message.Blocks = []; // they are above the step now; the next frame holds what comes after
             Said = [];
             step.PropertyChanged += (_, e) =>
@@ -234,7 +237,12 @@ public sealed partial class ChatViewModel
                 }).ToList();
                 var asked = new ChatMessage(ChatRole.Assistant, said.ToString(), ToolCalls: made);
                 messages.Add(asked);
-                if (said.Length > 0) steps.Said = [.. steps.Said, .. renderer.Cut()];
+                if (said.Length > 0)
+                {
+                    steps.Said = [.. steps.Said, .. renderer.Cut()];
+                    steps.SaidTo = content.Length;
+                }
+
                 await Dispatcher.UIThread.InvokeAsync(() => target.Transcript.Add(asked));
                 var added = 0;
                 foreach (var call in made)

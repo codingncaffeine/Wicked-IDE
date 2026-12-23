@@ -16,7 +16,7 @@ public sealed class NoticeBoardTests
 
         board.Post(new Notice("download", "Downloading", NoticeKind.Progress, Progress: 0.4));
         Assert.Equal("download", board.Top?.Key);
-        Assert.Equal(["download", "failed", "update", "saved"], board.All.Select(n => n.Key));
+        Assert.Equal(["download", "failed", "saved", "update"], board.All.Select(n => n.Key));
     }
 
     [Fact]
@@ -40,6 +40,7 @@ public sealed class NoticeBoardTests
         board.Post(new Notice("saved", "Saved", NoticeKind.Info));
         board.Post(new Notice("update", "An update", NoticeKind.Action, "panel/models"));
 
+        Assert.Equal("saved", board.Top?.Key); // for its few seconds, over an offer that may wait for days
         time.Advance(Notice.Dwell + TimeSpan.FromSeconds(1));
         Assert.True(SpinWait.SpinUntil(() => board.Count == 1, TimeSpan.FromSeconds(5)), "the passing word was not cleared");
         Assert.Equal("update", board.Top?.Key);

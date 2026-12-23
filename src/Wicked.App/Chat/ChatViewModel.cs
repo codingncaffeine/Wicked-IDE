@@ -875,7 +875,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         if (conversation is null) return;
         // Markdown for every reply is parsed on a worker, so opening a long conversation does not hold the window.
         var parsed = await Task.Run(() => conversation.Messages.Select(m => (
-            Content: m.Role == ChatRole.Assistant ? MarkdownParser.Parse(m.Content) : (IReadOnlyList<MdBlock>)[],
+            Content: m.Role == ChatRole.Assistant ? ParseAroundSteps(m) : [[]],
             Reasoning: string.IsNullOrEmpty(m.Reasoning) ? null : MarkdownParser.Parse(m.Reasoning))).ToList());
         _conversationId = conversation.Id;
         _created = conversation.Created;
@@ -902,13 +902,15 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
             {
                 vm.Transcript.AddRange(transcript);
                 transcript.Clear();
-                foreach (var note in m.Steps ?? [])
+                foreach (var (at, note) in (m.Steps ?? []).Index())
                 {
                     // A step that was still running or asking when Wicked closed did not finish.
                     var state = (Wicked.App.Assistant.StepState)note.State;
                     vm.Steps.Add(new Wicked.App.Assistant.AgentStep(note.Icon, note.Text)
                     {
                         Detail = note.Detail ?? "",
+                        Said = parsed[i].Content[at],
+                        SaidTo = note.SaidTo,
                         State = state is Wicked.App.Assistant.StepState.Running or Wicked.App.Assistant.StepState.Asking ? Wicked.App.Assistant.StepState.Failed : state,
                     });
                 }
@@ -916,7 +918,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
                 vm.StepsChanged();
             }
 
-            vm.Show(parsed[i].Content, parsed[i].Reasoning);
+            vm.Show(parsed[i].Content[^1], parsed[i].Reasoning);
             Messages.Add(vm);
         }
 
@@ -989,6 +991,22 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
     }
 
     /// <summary>The conversation as it stands, saved on a worker. Saves go one after another, in order.</summary>
+    /// <summary>A saved reply's words, parsed: what stands above each of its steps, then what follows the last one.</summary>
+    private static List<IReadOnlyList<MdBlock>> ParseAroundSteps(ChatMessage reply)
+    {
+        var parts = new List<IReadOnlyList<MdBlock>>();
+        var from = 0;
+        foreach (var step in reply.Steps ?? [])
+        {
+            var to = Math.Min(step.SaidTo, reply.Content.Length);
+            parts.Add(to > from ? MarkdownParser.Parse(reply.Content[from..to]) : []);
+            from = Math.Max(from, to);
+        }
+
+        parts.Add(MarkdownParser.Parse(reply.Content[from..]));
+        return parts;
+    }
+
     private void Save()
     {
         if (Messages.Count == 0) return;
@@ -999,7 +1017,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
             // An agent turn keeps its tool calls and their answers (so the next question still has them after a restart) and
             // the steps it showed; a user turn keeps what went to the model with it.
             if (m.IsAssistant) messages.AddRange(m.Transcript);
-            var steps = m.IsAssistant && m.Steps.Count > 0 ? m.Steps.Select(s => new ChatStepNote(s.Icon, s.Text, s.Detail.Length > 0 ? s.Detail : null, (int)s.State)).ToList() : null;
+            var steps = m.IsAssistant && m.Steps.Count > 0 ? m.Steps.Select(s => new ChatStepNote(s.Icon, s.Text, s.Detail.Length > 0 ? s.Detail : null, (int)s.State, s.SaidTo)).ToList() : null;
             messages.Add(new ChatMessage(m.Role, m.Text, m.Images.Count > 0 ? m.Images : null, m.ReasoningText.Length > 0 ? m.ReasoningText : null, Sent: m.SentText, Steps: steps));
         }
 

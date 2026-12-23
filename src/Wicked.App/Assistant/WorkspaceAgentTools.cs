@@ -343,7 +343,8 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             step.Text = $"Edited {path} (−{removed} +{added})";
             step.State = StepState.Done;
         });
-        return $"Edited {path}: {removed} line(s) replaced by {added}. The change is in the editor and is saved when you run a command.";
+        // The lines themselves, not only how many: a model that took out a line it meant to keep sees it here, not in a failed build.
+        return $"Edited {path}. The change is in the editor and is saved when you run a command. Lines taken out (-) and put in (+):\n{preview}";
     }
 
     /// <summary>The files the agent edited in the editor since they were last saved, with the turn that did it and the text it left.</summary>

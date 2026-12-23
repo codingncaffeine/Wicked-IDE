@@ -86,7 +86,22 @@ public sealed class AgentWindowTests
             Assert.Equal("I will look at the greeting.\n\nIt says world; I will change it.\n\nAll done.", reply.Text);
             Assert.Contains("notes.txt", world.Engine.Requests[0].Messages[0].Content, StringComparison.Ordinal);
             Assert.Contains("dotnet run --project App/App.csproj", world.Engine.Requests[0].Messages[0].Content, StringComparison.Ordinal);
+            Assert.True(Ui.PumpUntil(() => world.Store.All.Count == 1 && world.Store.All[0].Messages[^1].Steps?.Count == 2 && world.Store.All[0].Messages[^1].Content == reply.Text, 5), "the turn was not saved");
             window.Close();
+
+            // After a restart every sentence is still above its own step, and only the last one is under them.
+            var (again, second) = world.Start(profile.Paths);
+            var reopened = second.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => reopened.IsCompleted && second.Workbench.Index is not null, 10));
+            _ = second.Chat.StartAsync();
+            Assert.True(Ui.PumpUntil(() => second.Chat.Messages.Count == 2, 10), "the chat was not reopened");
+            var kept = second.Chat.Messages[1];
+            Assert.Equal(reply.Text, kept.Text);
+            Assert.All(kept.Steps, s => Assert.Single(s.Said));
+            Assert.Equal(reply.Steps.Select(s => s.SaidTo), kept.Steps.Select(s => s.SaidTo));
+            Assert.Single(kept.Blocks);
+            Assert.True(Ui.PumpUntil(() => again.GetVisualDescendants().OfType<MarkdownView>().Count(v => v.Name == "StepSaid" && v.IsEffectivelyVisible) == 2, 5), "the words are not above their steps after a restart");
+            again.Close();
             return 0;
         });
     }
@@ -168,7 +183,7 @@ public sealed class AgentWindowTests
             Assert.Contains(last.Tools!, t => t.Name == "edit_file");
             Assert.Contains("Keep greetings short.", last.Messages[0].Content, StringComparison.Ordinal);
             Assert.Contains(last.Messages, m => m.Role == ChatRole.Tool && m.ToolCallId == "c1" && m.Content.Contains("1: hello world", StringComparison.Ordinal));
-            Assert.Contains(last.Messages, m => m.Role == ChatRole.Tool && m.ToolCallId == "c2" && m.Content.StartsWith("Edited notes.txt", StringComparison.Ordinal));
+            Assert.Contains(last.Messages, m => m.Role == ChatRole.Tool && m.ToolCallId == "c2" && m.Content.StartsWith("Edited notes.txt", StringComparison.Ordinal) && m.Content.EndsWith("- hello world\n+ hello agent", StringComparison.Ordinal));
             window.Close();
             return 0;
         });

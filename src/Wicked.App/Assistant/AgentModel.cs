@@ -44,6 +44,9 @@ public sealed partial class AgentStep : ObservableObject
 
     public bool HasSaid => Said.Count > 0;
 
+    /// <summary>Where those words end in the reply's text, so a saved chat can put them back above the step.</summary>
+    public int SaidTo { get; init; }
+
     [ObservableProperty]
     private string _text;
 

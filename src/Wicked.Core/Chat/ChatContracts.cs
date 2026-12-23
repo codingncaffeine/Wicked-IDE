@@ -22,8 +22,9 @@ public sealed record ChatToolCall(string Id, string Name, string Arguments);
 /// <summary>An image attached to a user message (vision models, through the model's mmproj). <c>MediaType</c> is e.g. <c>image/png</c>.</summary>
 public sealed record ChatImage(string MediaType, byte[] Data);
 
-/// <summary>A step of an agent turn as the chat showed it ("Read src/app.cs"), kept with a saved conversation. <c>State</c> is the view's step state.</summary>
-public sealed record ChatStepNote(string Icon, string Text, string? Detail, int State);
+/// <summary>A step of an agent turn as the chat showed it ("Read src/app.cs"), kept with a saved conversation. <c>State</c> is the view's step state;
+/// <c>SaidTo</c> is how far into the reply's text the words shown above this step reach (0: it has none).</summary>
+public sealed record ChatStepNote(string Icon, string Text, string? Detail, int State, int SaidTo = 0);
 
 /// <summary>
 /// One turn. <c>Reasoning</c> is the model's thinking for an assistant turn, kept apart from the answer and never sent back.
