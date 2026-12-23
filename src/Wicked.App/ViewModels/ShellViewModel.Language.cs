@@ -99,7 +99,7 @@ public sealed partial class ShellViewModel
     private void WireLanguage()
     {
         Language.OpenLocation = (path, range) => OpenAtAsync(path, range.Start.Line, range.Start.Character, range.End.Line, range.End.Character);
-        BottomPanel.Add(PanelIds.References, "REFERENCES", () => new Views.ReferencesView { DataContext = Language.References });
+        BottomPanel.Add(PanelIds.References, "References", () => new Views.ReferencesView { DataContext = Language.References });
         Language.ReferencesShown += () => BottomPanel.Show(PanelIds.References);
         Language.ShowList = (title, items) =>
         {

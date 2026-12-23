@@ -3,7 +3,7 @@
   "type": "dark",
   "wicked.codeTheme": "Dracula",
   "colors": {
-    "wicked.Brush.Ground": "#07070D", "wicked.Brush.Surface": "#0E0E18", "wicked.Brush.Editor": "#0B0B14",
+    "wicked.Brush.Ground": "#07070D", "wicked.Brush.Tabs": "#07070D", "wicked.Brush.Surface": "#0E0E18", "wicked.Brush.Editor": "#0B0B14",
     "wicked.Brush.Raised": "#171728", "wicked.Brush.Hover": "#1E1E34", "wicked.Brush.Pressed": "#272742",
     "wicked.Brush.Border.Subtle": "#1A1A2C", "wicked.Brush.Border": "#2C2C48", "wicked.Brush.Border.Focus": "#2EF2E5",
     "wicked.Brush.Text": "#ECEBFF", "wicked.Brush.Text.Secondary": "#B3B1D9", "wicked.Brush.Text.Muted": "#8381AD",

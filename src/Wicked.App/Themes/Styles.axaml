@@ -36,7 +36,7 @@
   <!-- The floating panels: rounded cards on the ground with a soft shadow. -->
   <Style Selector="Border.panel">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{DynamicResource Radius.Panel}" />
     <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Panel}" />
@@ -156,20 +156,51 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
   </Style>
 
-  <!-- Tabs: the strip sits on the panel color; the active tab takes the editor's color so it joins the text below. -->
+  <!-- Tabs, wherever there are some (files, the bottom panel, Settings, Browse): shapes with rounded tops standing on a strip
+       of its own color. The strip's line runs under the closed ones; the open one covers it, takes the color of what is
+       below and carries the accent on top, so it reads as the front of its page. -->
   <Style Selector="Border.tabstrip">
     <Setter Property="Background" Value="{DynamicResource Brush.Tabs}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="Height" Value="36" />
+    <Setter Property="Height" Value="37" />
+    <Setter Property="Padding" Value="6,0,0,0" />
+  </Style>
+  <!-- Under an area's rounded top the strip is rounded with it, or its corners would cover the area's outline. -->
+  <Style Selector="Border.panel Border.tabstrip, Border.panel Border.areahead">
+    <Setter Property="CornerRadius" Value="9,9,0,0" />
+  </Style>
+  <!-- The terminals' own tabs, below the panel's: on the panel's color, so the two rows are told apart. -->
+  <Style Selector="Border.panel Border.tabstrip.inner">
+    <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Border.tabstrip > :is(Control)">
+    <Setter Property="Margin" Value="0,0,0,-1" />
   </Style>
   <Style Selector="Border.tab">
-    <Setter Property="Padding" Value="12,0,6,0" />
-    <Setter Property="Height" Value="36" />
+    <Setter Property="Margin" Value="0,5,3,1" />
+    <Setter Property="Height" Value="31" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
-    <Setter Property="BorderThickness" Value="0,0,1,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
+    <Setter Property="CornerRadius" Value="7,7,0,0" />
+    <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Button.paneltab">
+    <Setter Property="Margin" Value="0,5,3,1" />
+    <Setter Property="Height" Value="31" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
+    <Setter Property="CornerRadius" Value="7,7,0,0" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="Border.tab">
     <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Tab.Text}" />
   </Style>
   <Style Selector="Border.tab:pointerover">
@@ -177,8 +208,71 @@
     <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
   </Style>
   <Style Selector="Border.tab.active">
+    <Setter Property="Margin" Value="0,5,3,0" />
+    <Setter Property="Height" Value="32" />
+  </Style>
+  <Style Selector="Button.paneltab.active">
+    <Setter Property="Margin" Value="0,5,3,0" />
+    <Setter Property="Height" Value="32" />
+  </Style>
+  <Style Selector="Border.tab.active">
     <Setter Property="Background" Value="{DynamicResource Brush.Tab.Active}" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.Tab.Active.Text}" />
+  </Style>
+  <Style Selector="Button.paneltab">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Tab.Text}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.paneltab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+  </Style>
+  <Style Selector="Button.paneltab.active">
+    <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+  </Style>
+  <Style Selector="Button.paneltab.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+  </Style>
+  <!-- In a dialog the page below has the dialog's color. -->
+  <Style Selector="Border.dialog Border.tabstrip">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="Border.dialog Button.paneltab">
+    <Setter Property="Background" Value="{DynamicResource Shade.Header}" />
+  </Style>
+  <Style Selector="Border.dialog Button.paneltab.active">
+    <Setter Property="Background" Value="{DynamicResource Brush.Raised}" />
+  </Style>
+  <Style Selector="Border.dialog Button.paneltab.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Raised}" />
+  </Style>
+  <Style Selector="Border.tabmark">
+    <Setter Property="Height" Value="2" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+  </Style>
+  <Style Selector="Border.tab.active Border.tabmark, Button.paneltab.active Border.tabmark">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <!-- The band across the top of an area (Explorer, the chat): as tall as a tab strip, so the lines meet across the window. -->
+  <Style Selector="Border.areahead">
+    <Setter Property="Height" Value="37" />
+    <Setter Property="Background" Value="{DynamicResource Shade.Header}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <!-- Between two sections of one area. -->
+  <Style Selector="Border.divider">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Border}" />
   </Style>
   <Style Selector="Border.tab TextBlock.preview">
     <Setter Property="FontStyle" Value="Italic" />
@@ -448,19 +542,6 @@
   <Style Selector="Border.fit.offload TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
   </Style>
-  <Style Selector="Button.segment">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
-    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
-    <Setter Property="Padding" Value="14,6" />
-  </Style>
-  <Style Selector="Button.segment:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
-  </Style>
-  <Style Selector="Button.segment.active /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Brush.Accent.Subtle}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-  </Style>
   <Style Selector="ToggleButton.chip">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
@@ -576,6 +657,10 @@
     <Setter Property="Padding" Value="0,2" />
     <Setter Property="MinHeight" Value="0" />
   </Style>
+  <Style Selector="TextBox.composer:disabled /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
   <Style Selector="TextBox.composer:pointerover /template/ Border#PART_BorderElement, TextBox.composer:focus /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -674,30 +759,6 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
   <!-- The bottom panel's tabs: spaced capitals like the panel headings, the open one underlined in the accent. -->
-  <Style Selector="Button.paneltab">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0,0,0,2" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="Padding" Value="8,5" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}" />
-    <Setter Property="FontSize" Value="{DynamicResource Font.Size.Heading}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-  </Style>
-  <Style Selector="Button.paneltab TextBlock">
-    <Setter Property="LetterSpacing" Value="0.6" />
-  </Style>
-  <Style Selector="Button.paneltab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-  </Style>
-  <Style Selector="Button.paneltab.active">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
-  </Style>
-  <Style Selector="Button.paneltab.active /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
-  </Style>
   <!-- A count beside a tab's title. -->
   <Style Selector="Border.badge">
     <Setter Property="Background" Value="{DynamicResource Brush.Badge}" />

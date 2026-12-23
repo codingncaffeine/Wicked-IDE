@@ -141,6 +141,14 @@ public partial class MainWindow : Window, IWorkbenchDialogs, Wicked.App.Editor.I
             _shell.BottomPanel.PropertyChanged += (_, pe) =>
             {
                 if (pe.PropertyName is nameof(BottomPanel.IsVisible) or nameof(BottomPanel.IsMaximized)) ApplyPanelRows();
+                if (pe.PropertyName is nameof(BottomPanel.IsVisible) or nameof(BottomPanel.Active))
+                {
+                    // Opened by a command, the tab may be past the end of a row that is too narrow for all of them.
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                    {
+                        if (_shell?.BottomPanel.Active is { } open) PanelTabs.ContainerFromItem(open)?.BringIntoView();
+                    }, Avalonia.Threading.DispatcherPriority.Loaded);
+                }
             };
             ApplyPanelRows();
             _shell.PaletteRequested += OnPaletteRequested;

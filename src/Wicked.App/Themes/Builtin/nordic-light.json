@@ -2,7 +2,7 @@
   "name": "Nordic Light",
   "type": "light",
   "colors": {
-    "wicked.Brush.Ground": "#D8DEE9", "wicked.Brush.Surface": "#E5E9F0", "wicked.Brush.Editor": "#F2F4F8",
+    "wicked.Brush.Ground": "#D8DEE9", "wicked.Brush.Tabs": "#D8DEE9", "wicked.Brush.Surface": "#E5E9F0", "wicked.Brush.Editor": "#F2F4F8",
     "wicked.Brush.Raised": "#F7F9FB", "wicked.Brush.Hover": "#D8DEE9", "wicked.Brush.Pressed": "#C9D1DF",
     "wicked.Brush.Border.Subtle": "#D3D9E4", "wicked.Brush.Border": "#BCC5D4", "wicked.Brush.Border.Focus": "#5E81AC",
     "wicked.Brush.Text": "#2E3440", "wicked.Brush.Text.Secondary": "#434C5E", "wicked.Brush.Text.Muted": "#5F6B82",

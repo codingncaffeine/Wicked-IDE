@@ -22,7 +22,7 @@ public sealed class TerminalPanelView : UserControl
 
     public TerminalPanelView()
     {
-        var strip = new Border { Classes = { "tabstrip" } };
+        var strip = new Border { Classes = { "tabstrip", "inner" } };
         var header = new DockPanel { LastChildFill = true };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(actions, Dock.Right);
@@ -187,8 +187,8 @@ public sealed class TerminalPanelView : UserControl
             foreach (var t in group.Terminals.ToList()) _panel?.Close(t);
             e.Handled = true;
         };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new Icon { Data = Application.Current?.FindResource("Icon.Terminal") as Geometry, Size = 13 }, title, close } };
-        var tab = new Border { Classes = { "tab" }, Child = row };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(12, 0, 6, 0), Children = { new Icon { Data = Application.Current?.FindResource("Icon.Terminal") as Geometry, Size = 13 }, title, close } };
+        var tab = new Border { Classes = { "tab" }, Child = new Panel { Children = { new Border { Classes = { "tabmark" } }, row } } };
         if (active) tab.Classes.Add("active");
         tab.PointerPressed += (_, e) =>
         {

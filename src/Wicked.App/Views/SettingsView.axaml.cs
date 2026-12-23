@@ -21,6 +21,17 @@ public partial class SettingsView : UserControl
             if (_model is null) return;
             _model.SectionRequested += Show;
             _model.FolderPicker = PickFolderAsync;
+            _model.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SettingsViewModel.IsSearching)) MarkSection();
+            };
+        };
+        SettingsSections.ScrollChanged += (_, _) => MarkSection();
+        SettingsSections.LayoutUpdated += (_, _) =>
+        {
+            if (_marked || SettingsSections.Extent.Height <= 0) return;
+            _marked = true;
+            MarkSection();
         };
     }
 
@@ -62,10 +73,38 @@ public partial class SettingsView : UserControl
         if (this.FindControl<Control>(name) is { } heading && this.FindControl<ScrollViewer>("SettingsSections") is { Content: Visual page } scroller && heading.TranslatePoint(default, page) is { } at)
         {
             scroller.Offset = new Vector(0, at.Y);
+            _jumped = (section, scroller.Offset.Y);
+            MarkSection();
         }
 
         if (section == "models") this.FindControl<TextBox>("TokenBox")?.Focus();
     }, DispatcherPriority.Loaded);
+
+    private bool _marked;
+
+    /// <summary>The section a tab was pressed for and where that scrolled to: the last ones cannot reach the top, and are the one shown all the same.</summary>
+    private (string Section, double Offset)? _jumped;
+
+    /// <summary>The open tab is the section at the top of what is shown, also while scrolling by hand.</summary>
+    private void MarkSection()
+    {
+        if (this.FindControl<ScrollViewer>("SettingsSections") is not { Content: Visual page } scroller || this.FindControl<StackPanel>("SettingsTabs") is not { } row) return;
+        var top = scroller.Offset.Y;
+        if (_jumped is { } jumped && Math.Abs(jumped.Offset - top) > 1) _jumped = null;
+        string? open = null;
+        foreach (var tab in row.Children.OfType<Button>())
+        {
+            if (tab.Tag is not string section) continue;
+            var heading = this.FindControl<Control>("Section" + char.ToUpperInvariant(section[0]) + section[1..]);
+            if (heading?.TranslatePoint(default, page) is { } at && at.Y <= top + 8) open = section;
+        }
+
+        open = _model?.IsSearching == true ? null : _jumped?.Section ?? open;
+        foreach (var tab in row.Children.OfType<Button>())
+        {
+            if (tab.Tag is string section) tab.Classes.Set("active", section == open);
+        }
+    }
 
     private async Task<string?> PickFolderAsync()
     {

@@ -156,6 +156,9 @@ public sealed class ThemeService : IDisposable
             FillPalette(palette, tokens);
         }
 
+        // The band over an area's head: black over a light color grays it sooner than a dark one.
+        app.Resources["Shade.Header"] = new SolidColorBrush(Color.FromUInt32(theme.IsDark ? 0x1F000000u : 0x0D000000u));
+
         // Menus are the toolkit's too, and have a color of their own in a theme.
         app.Resources["MenuFlyoutPresenterBackground"] = new SolidColorBrush(Color.FromUInt32(tokens["Brush.Menu"] | 0xFF000000));
         app.Resources["MenuFlyoutPresenterBorderBrush"] = new SolidColorBrush(Color.FromUInt32(tokens["Brush.Border"] | 0xFF000000));

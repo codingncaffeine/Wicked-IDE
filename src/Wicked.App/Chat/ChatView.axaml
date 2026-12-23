@@ -8,7 +8,8 @@
              x:DataType="chat:ChatViewModel">
   <DockPanel>
     <!-- ── Header: the conversation's name, its history and a new one. ── -->
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="14,8,8,4">
+    <Border DockPanel.Dock="Top" Classes="areahead">
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="14,0,8,0">
       <shell:Icon Data="{StaticResource Icon.Sparkles}" Size="15" Foreground="{DynamicResource Brush.Accent}" />
       <TextBlock Grid.Column="1" Name="ChatTitle" Text="{Binding CurrentTitle}" FontWeight="SemiBold" Margin="8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       <Button Grid.Column="2" Name="HistoryButton" Classes="quiet" Command="{Binding ToggleHistoryCommand}" ToolTip.Tip="Past chats" AutomationProperties.Name="Past chats">
@@ -21,6 +22,7 @@
         <shell:Icon Data="{StaticResource Icon.X}" Size="14" />
       </Button>
     </Grid>
+    </Border>
 
     <!-- ── The composer, as the AI editors set it: a rounded box at the foot of the panel. ── -->
     <Border DockPanel.Dock="Bottom" Name="ComposerBox" Margin="10" Padding="10,8" CornerRadius="10" DragDrop.AllowDrop="True"

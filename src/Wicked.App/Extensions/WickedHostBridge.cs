@@ -389,7 +389,7 @@ public sealed class WickedHostBridge : IHostBridge, IDisposable
     public Task AddBottomTabAsync(string owner, string id, string title, Func<object> createView) => Ui(() =>
     {
         var full = PanelId(owner, id);
-        _shell.BottomPanel.Add(full, title.ToUpperInvariant(), () => AsControl(createView(), id));
+        _shell.BottomPanel.Add(full, title, () => AsControl(createView(), id));
     });
 
     public Task AddSidePanelAsync(string owner, string id, string title, string icon, Func<object> createView) => Ui(() =>

@@ -14,7 +14,7 @@ public sealed partial class ShellViewModel
     private void WireTerminal()
     {
         Terminal = new TerminalPanelViewModel(Paths, Workbench.Root);
-        BottomPanel.Add(PanelIds.Terminal, "TERMINAL", () =>
+        BottomPanel.Add(PanelIds.Terminal, "Terminal", () =>
         {
             Terminal.ApplyTheme(TerminalTheme.FromResources());
             return new TerminalPanelView { DataContext = Terminal };

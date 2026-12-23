@@ -2,7 +2,7 @@
   "name": "Nordic",
   "type": "dark",
   "colors": {
-    "wicked.Brush.Ground": "#242933", "wicked.Brush.Surface": "#2E3440", "wicked.Brush.Editor": "#2E3440",
+    "wicked.Brush.Ground": "#242933", "wicked.Brush.Tabs": "#242933", "wicked.Brush.SideBar": "#292E39", "wicked.Brush.Assistant": "#292E39", "wicked.Brush.Surface": "#2E3440", "wicked.Brush.Editor": "#2E3440",
     "wicked.Brush.Raised": "#3B4252", "wicked.Brush.Hover": "#434C5E", "wicked.Brush.Pressed": "#4C566A",
     "wicked.Brush.Border.Subtle": "#353C4A", "wicked.Brush.Border": "#434C5E", "wicked.Brush.Border.Focus": "#88C0D0",
     "wicked.Brush.Text": "#ECEFF4", "wicked.Brush.Text.Secondary": "#C5CCDA", "wicked.Brush.Text.Muted": "#8E99B0",

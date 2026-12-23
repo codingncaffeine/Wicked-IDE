@@ -18,7 +18,9 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="wb:EditorTab">
               <Border Classes="tab" Classes.active="{Binding IsActive}" ToolTip.Tip="{Binding Tooltip}" Tag="{Binding}">
-                <StackPanel Orientation="Horizontal" Spacing="7">
+                <Panel>
+                <Border Classes="tabmark" />
+                <StackPanel Orientation="Horizontal" Spacing="7" Margin="12,0,6,0">
                   <shell:Icon Data="{StaticResource Icon.FileCode}" Size="14" />
                   <TextBlock Text="{Binding Title}" Classes.preview="{Binding IsPreview}" VerticalAlignment="Center" />
                   <Panel Width="18" Height="18">
@@ -33,6 +35,7 @@
                     </Button>
                   </Panel>
                 </StackPanel>
+                </Panel>
               </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

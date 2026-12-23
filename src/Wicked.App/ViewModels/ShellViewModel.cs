@@ -76,8 +76,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(ProblemsText));
             OnPropertyChanged(nameof(ProblemsTip));
         };
-        BottomPanel.Add(PanelIds.Problems, "PROBLEMS", () => new Views.ProblemsView { DataContext = Language.Problems });
-        BottomPanel.Add(PanelIds.Output, "OUTPUT", () => new Views.OutputView(Output, () => Settings));
+        BottomPanel.Add(PanelIds.Problems, "Problems", () => new Views.ProblemsView { DataContext = Language.Problems });
+        BottomPanel.Add(PanelIds.Output, "Output", () => new Views.OutputView(Output, () => Settings));
         BottomPanel.IsVisible = false;
         WireLanguage();
         WireSourceControl();
@@ -107,7 +107,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         WhatsNew = new WhatsNewViewModel(this);
         ApiLog = new ApiLogViewModel(paths);
         // The server's request log follows the daemon only while its tab is in view.
-        BottomPanel.Add(PanelIds.ApiLog, "SERVER LOG", () => new Views.ApiLogView { DataContext = ApiLog });
+        BottomPanel.Add(PanelIds.ApiLog, "Server Log", () => new Views.ApiLogView { DataContext = ApiLog });
         BottomPanel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is not (nameof(Shell.BottomPanel.Active) or nameof(Shell.BottomPanel.IsVisible))) return;

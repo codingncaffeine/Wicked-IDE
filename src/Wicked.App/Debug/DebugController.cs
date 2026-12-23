@@ -53,7 +53,7 @@ public sealed partial class DebugController : ObservableObject, IDisposable
         Breakpoints.Changed += OnBreakpointsChanged;
         WireEditors();
         Console.OpenSource = (path, line) => _shell.OpenAtAsync(path, Math.Max(0, line - 1), 0);
-        shell.BottomPanel.Add(Shell.PanelIds.DebugConsole, "DEBUG CONSOLE", () => new DebugConsoleView { DataContext = Console });
+        shell.BottomPanel.Add(Shell.PanelIds.DebugConsole, "Debug Console", () => new DebugConsoleView { DataContext = Console });
     }
 
     /// <summary>Asks whatever provider is set now, so a test can swap in a stand-in after the window is up.</summary>

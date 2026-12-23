@@ -76,7 +76,8 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <TextBlock Classes="heading" Text="INSTALLED" Margin="0,6,0,0" />
+        <Border Classes="divider" Margin="0,6" />
+        <TextBlock Classes="heading" Text="INSTALLED" />
         <TextBlock Name="NoExtensions" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasRows}"
                    Text="Nothing installed. Extensions add commands, themes, grammars, snippets and language servers; they are folders with a wicked-extension.json. See docs/extensions.md." />
         <ItemsControl Name="ExtensionList" ItemsSource="{Binding Rows}">

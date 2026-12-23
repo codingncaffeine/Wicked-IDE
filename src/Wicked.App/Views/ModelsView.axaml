@@ -120,6 +120,7 @@
         </Grid>
       </Border>
 
+      <Border Classes="divider" />
       <!-- Recommended -->
       <StackPanel Spacing="8">
         <TextBlock Classes="heading" Text="CHAT MODELS FOR THIS PC" />
@@ -145,6 +146,7 @@
         </StackPanel>
       </StackPanel>
 
+      <Border Classes="divider" />
       <!-- Installed -->
       <StackPanel Spacing="6">
         <Grid ColumnDefinitions="*,Auto">
@@ -169,6 +171,7 @@
         </StackPanel>
       </StackPanel>
 
+      <Border Classes="divider" />
       <!-- Engine -->
       <StackPanel Spacing="4">
         <TextBlock Classes="heading" Text="ENGINE" />

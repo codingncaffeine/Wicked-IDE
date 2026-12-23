@@ -3,7 +3,7 @@
   "type": "dark",
   "wicked.codeTheme": "DarkPlus",
   "colors": {
-    "wicked.Brush.Ground": "#0D0E11", "wicked.Brush.Surface": "#15171B", "wicked.Brush.Editor": "#111216",
+    "wicked.Brush.Ground": "#0D0E11", "wicked.Brush.Tabs": "#0D0E11", "wicked.Brush.Surface": "#15171B", "wicked.Brush.Editor": "#111216",
     "wicked.Brush.Raised": "#1D2026", "wicked.Brush.Hover": "#232730", "wicked.Brush.Pressed": "#2A2E38",
     "wicked.Brush.Border.Subtle": "#1F2228", "wicked.Brush.Border": "#2C3038", "wicked.Brush.Border.Focus": "#8B7BF7",
     "wicked.Brush.Text": "#E7E9EE", "wicked.Brush.Text.Secondary": "#A2A8B4", "wicked.Brush.Text.Muted": "#6C7280",

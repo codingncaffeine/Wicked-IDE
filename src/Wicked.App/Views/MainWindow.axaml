@@ -171,10 +171,10 @@
         <!-- The side panel -->
         <Border Grid.Column="1" Name="SidePanel" Classes="panel" Background="{DynamicResource Brush.SideBar}" TextElement.Foreground="{DynamicResource Brush.SideBar.Text}" Margin="0,0,0,6" IsVisible="{Binding SidebarVisible}">
           <DockPanel>
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="14,12,10,8">
-              <TextBlock Classes="heading" Text="{Binding PanelTitle}" VerticalAlignment="Center" />
-            </Grid>
-            <Panel>
+            <Border DockPanel.Dock="Top" Classes="areahead">
+              <TextBlock Classes="heading" Text="{Binding PanelTitle}" VerticalAlignment="Center" Margin="14,0" />
+            </Border>
+            <Panel Margin="0,8,0,0">
               <views:ExplorerView DataContext="{Binding Workbench}" IsVisible="{Binding $parent[Window].((vm:ShellViewModel)DataContext).IsExplorer}" />
               <views:ModelsView DataContext="{Binding Models}" IsVisible="{Binding $parent[Window].((vm:ShellViewModel)DataContext).IsModels}" />
               <views:OutlineView DataContext="{Binding Outline}" IsVisible="{Binding $parent[Window].((vm:ShellViewModel)DataContext).IsOutline}" />
@@ -202,24 +202,30 @@
           <GridSplitter Grid.Row="1" Name="PanelSplitter" Classes="gap" ResizeDirection="Rows" IsVisible="{Binding BottomPanel.IsVisible}" />
           <Border Grid.Row="2" Name="PanelArea" Classes="panel" Background="{DynamicResource Brush.Panel}" Margin="0,0,0,6" IsVisible="{Binding BottomPanel.IsVisible}">
             <DockPanel>
-              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="10,6,6,0">
+              <Border DockPanel.Dock="Top" Classes="tabstrip">
+              <Grid ColumnDefinitions="*,Auto">
+                <ScrollViewer Name="PanelTabsScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                 <ItemsControl Name="PanelTabs" ItemsSource="{Binding BottomPanel.Tabs}">
                   <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="shell:PanelTab">
                       <Button Classes="paneltab" Classes.active="{Binding IsActive}"
                               Command="{Binding $parent[Window].((vm:ShellViewModel)DataContext).BottomPanel.SelectCommand}" CommandParameter="{Binding}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                          <TextBlock Text="{Binding Title}" />
-                          <Border Classes="badge" IsVisible="{Binding HasBadge}"><TextBlock Text="{Binding BadgeText}" /></Border>
-                        </StackPanel>
+                        <Panel>
+                          <Border Classes="tabmark" />
+                          <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,0">
+                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                            <Border Classes="badge" IsVisible="{Binding HasBadge}" VerticalAlignment="Center"><TextBlock Text="{Binding BadgeText}" /></Border>
+                          </StackPanel>
+                        </Panel>
                       </Button>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+                </ScrollViewer>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="4,0,6,0">
                   <Button Classes="quiet" Command="{Binding BottomPanel.ToggleMaximizedCommand}" ToolTip.Tip="Maximize or restore the panel">
                     <shell:Icon Data="{StaticResource Icon.ChevronUp}" Size="15" />
                   </Button>
@@ -228,7 +234,8 @@
                   </Button>
                 </StackPanel>
               </Grid>
-              <ContentControl Name="PanelContent" Content="{Binding BottomPanel.ActiveView}" Margin="0,4,0,0" />
+              </Border>
+              <ContentControl Name="PanelContent" Content="{Binding BottomPanel.ActiveView}" />
             </DockPanel>
           </Border>
         </Grid>

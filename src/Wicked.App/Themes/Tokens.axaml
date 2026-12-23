@@ -70,11 +70,11 @@
   <SolidColorBrush x:Key="Brush.Rail.Active.Text" Color="#ECEFF4" />
   <SolidColorBrush x:Key="Brush.StatusBar" Color="#242933" />
   <SolidColorBrush x:Key="Brush.StatusBar.Text" Color="#C5CCDA" />
-  <SolidColorBrush x:Key="Brush.SideBar" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.SideBar" Color="#292E39" />
   <SolidColorBrush x:Key="Brush.SideBar.Text" Color="#ECEFF4" />
   <SolidColorBrush x:Key="Brush.Panel" Color="#2E3440" />
-  <SolidColorBrush x:Key="Brush.Assistant" Color="#2E3440" />
-  <SolidColorBrush x:Key="Brush.Tabs" Color="#2E3440" />
+  <SolidColorBrush x:Key="Brush.Assistant" Color="#292E39" />
+  <SolidColorBrush x:Key="Brush.Tabs" Color="#242933" />
   <SolidColorBrush x:Key="Brush.Tab.Text" Color="#8E99B0" />
   <SolidColorBrush x:Key="Brush.Tab.Active" Color="#2E3440" />
   <SolidColorBrush x:Key="Brush.Tab.Active.Text" Color="#ECEFF4" />
@@ -94,6 +94,9 @@
 
   <!-- Caption -->
   <SolidColorBrush x:Key="Brush.Caption.Close" Color="#BF616A" />
+
+  <!-- The band across the top of an area: a little darker than the area, whatever color a theme gives it. -->
+  <SolidColorBrush x:Key="Shade.Header" Color="#1F000000" />
 
   <!-- Geometry -->
   <CornerRadius x:Key="Radius.Panel">10</CornerRadius>
