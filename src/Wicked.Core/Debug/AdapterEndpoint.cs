@@ -194,7 +194,22 @@ public sealed class ProcessAdapterEndpoint(AdapterCommand command, string workin
             catch (SocketException)
             {
                 client.Dispose();
-                if (process is { HasExited: true }) throw new IOException($"The debug adapter exited before it listened (code {process.ExitCode}){Last(tail)}");
+                if (process is { HasExited: true })
+                {
+                    // Its last words may still be in the pipe: the readers get a moment to finish before the message is made.
+                    using var drain = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    drain.CancelAfter(TimeSpan.FromSeconds(1));
+                    try
+                    {
+                        await process.WaitForExitAsync(drain.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                    {
+                    }
+
+                    throw new IOException($"The debug adapter exited before it listened (code {process.ExitCode}){Last(tail)}");
+                }
+
                 if (DateTime.UtcNow > until) throw new IOException($"The debug adapter did not listen on port {port} within 15 seconds{Last(tail)}");
                 await Task.Delay(40, ct).ConfigureAwait(false);
             }
