@@ -35,6 +35,7 @@
   <!-- Search results: the matched text, and what a replacement would put there. -->
   <SolidColorBrush x:Key="Brush.Match" Color="#45EBCB8B" />
   <SolidColorBrush x:Key="Brush.Inserted" Color="#40A3BE8C" />
+  <SolidColorBrush x:Key="Brush.Removed" Color="#40BF616A" />
 
   <!-- Terminal: the 16 ANSI colors (the default theme's set), and the surface the text sits on -->
   <SolidColorBrush x:Key="Brush.Terminal.Background" Color="#2E3440" />

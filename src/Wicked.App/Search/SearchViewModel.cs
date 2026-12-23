@@ -37,7 +37,18 @@ public sealed partial class SearchMatchRow(SearchFileRow file, TextMatch match) 
 
     public bool ShowsReplacement => Replacement is not null;
 
-    partial void OnReplacementChanged(string? value) => OnPropertyChanged(nameof(ShowsReplacement));
+    /// <summary>The match as it is shown when nothing is to replace it.</summary>
+    public string Found => ShowsReplacement ? "" : Hit;
+
+    /// <summary>The match as it is shown beside its replacement: the text that goes away.</summary>
+    public string Replaced => ShowsReplacement ? Hit : "";
+
+    partial void OnReplacementChanged(string? value)
+    {
+        OnPropertyChanged(nameof(ShowsReplacement));
+        OnPropertyChanged(nameof(Found));
+        OnPropertyChanged(nameof(Replaced));
+    }
 }
 
 /// <summary>A file in the results: its name, folder, count, and whether its matches are folded away.</summary>

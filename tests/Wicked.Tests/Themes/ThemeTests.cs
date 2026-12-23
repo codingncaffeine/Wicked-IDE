@@ -46,7 +46,7 @@ public sealed class ThemeTests
                     if (Math.Min(apart, 360 - apart) > 30) found.Add($"{theme.Name}: {name} is {Hue(tint):0}°, the accent {Hue(accent):0}°");
                 }
 
-                foreach (var name in new[] { "Brush.Match", "Brush.Inserted" })
+                foreach (var name in new[] { "Brush.Match", "Brush.Inserted", "Brush.Removed" })
                 {
                     if (t[name] >> 24 > 0x99) found.Add($"{theme.Name}: {name} is nearly solid");
                 }

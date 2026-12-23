@@ -63,9 +63,11 @@
         </DataTemplate>
         <DataTemplate DataType="s:SearchMatchRow">
           <Grid ColumnDefinitions="*,Auto" Margin="20,0,0,0">
-            <TextBlock TextTrimming="CharacterEllipsis">
-              <!-- No line breaks between the pieces: each would be drawn as a space inside the matched line. -->
-              <Run Text="{Binding Before}" Foreground="{DynamicResource Brush.Text.Secondary}" /><Run Text="{Binding Hit}" Background="{DynamicResource Brush.Match}" /><Run Text="{Binding Replacement}" Background="{DynamicResource Brush.Inserted}" /><Run Text="{Binding After}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+            <TextBlock Name="MatchLine" TextTrimming="CharacterEllipsis">
+              <!-- No line breaks between the pieces: each would be drawn as a space inside the matched line.
+                   A match about to be replaced is struck through on the removed color, and what takes its place follows on
+                   the inserted one, the way a comparison shows a change. -->
+              <Run Text="{Binding Before}" Foreground="{DynamicResource Brush.Text.Secondary}" /><Run Text="{Binding Found}" Background="{DynamicResource Brush.Match}" /><Run Text="{Binding Replaced}" Background="{DynamicResource Brush.Removed}" TextDecorations="Strikethrough" /><Run Text="{Binding Replacement}" Background="{DynamicResource Brush.Inserted}" /><Run Text="{Binding After}" Foreground="{DynamicResource Brush.Text.Secondary}" />
             </TextBlock>
             <Button Grid.Column="1" Classes="quiet" Padding="3" Command="{Binding $parent[UserControl].((s:SearchViewModel)DataContext).ReplaceOneCommand}" CommandParameter="{Binding}"
                     IsVisible="{Binding ShowsReplacement}" ToolTip.Tip="Replace">

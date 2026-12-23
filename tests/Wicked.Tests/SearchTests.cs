@@ -182,6 +182,16 @@ public sealed class SearchWindowTests
             Assert.True(Ui.PumpUntil(() => search.MatchCount == 3 && !search.IsSearching, 10), search.Summary);
             Assert.All(search.Rows.OfType<SearchMatchRow>(), r => Assert.Equal("new", r.Replacement));
 
+            // On screen, each match is struck through on the removed color and its replacement follows on the inserted
+            // one, with nothing between them: "old" then "new", never "oldnew" as one piece.
+            var line = window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "MatchLine" && t.IsEffectivelyVisible && t.DataContext is SearchMatchRow { After: " one" });
+            var pieces = line.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Where(r => !string.IsNullOrEmpty(r.Text)).ToList();
+            Assert.Equal(["old", "new", " one"], pieces.Select(r => r.Text));
+            Assert.Contains(pieces[0].TextDecorations ?? [], d => d.Location == Avalonia.Media.TextDecorationLocation.Strikethrough);
+            Assert.Empty(pieces[1].TextDecorations ?? []);
+            var (removed, inserted) = ((Avalonia.Media.ISolidColorBrush)pieces[0].Background!, (Avalonia.Media.ISolidColorBrush)pieces[1].Background!);
+            Assert.True(removed.Color.R > removed.Color.G && inserted.Color.G > inserted.Color.R, $"removed {removed.Color}, inserted {inserted.Color}");
+
             Input.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SearchReplaceAll"));
             var confirm = window.FindControl<Button>("DialogSave")!;
             Assert.True(Ui.PumpUntil(() => confirm.IsEffectivelyVisible, 5), "Replace All did not ask");

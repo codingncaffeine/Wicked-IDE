@@ -114,6 +114,7 @@ public sealed class WickedTheme
         ("Brush.Danger", ["errorForeground", "editorError.foreground", "list.errorForeground"]),
         ("Brush.Match", ["editor.findMatchHighlightBackground"]),
         ("Brush.Inserted", ["diffEditor.insertedTextBackground"]),
+        ("Brush.Removed", ["diffEditor.removedTextBackground"]),
         ("Brush.Caption.Close", ["errorForeground"]),
         ("Brush.Terminal.Background", ["terminal.background", "panel.background", "editor.background"]),
         ("Brush.Terminal.Foreground", ["terminal.foreground", "foreground"]),
@@ -183,7 +184,7 @@ public sealed class WickedTheme
             foreach (var key in keys)
             {
                 if (!Colors.TryGetValue(key, out var color)) continue;
-                result[token] = token is "Brush.Accent.Subtle" or "Brush.Match" or "Brush.Inserted" or "Brush.Terminal.Selection" ? color : Opaque(color, result.GetValueOrDefault("Brush.Surface", 0xFF000000));
+                result[token] = token is "Brush.Accent.Subtle" or "Brush.Match" or "Brush.Inserted" or "Brush.Removed" or "Brush.Terminal.Selection" ? color : Opaque(color, result.GetValueOrDefault("Brush.Surface", 0xFF000000));
                 break;
             }
         }
@@ -203,6 +204,8 @@ public sealed class WickedTheme
         if (!Has("Brush.Accent.Hover") && Has("Brush.Accent")) result["Brush.Accent.Hover"] = Mix(result["Brush.Accent"], 0xFFFFFFFF, 0.15);
         if (!Has("Brush.Accent.Subtle") && Has("Brush.Accent")) result["Brush.Accent.Subtle"] = (result["Brush.Accent"] & 0x00FFFFFF) | 0x26000000;
         if (!Has("Brush.Text.OnAccent") && Has("Brush.Accent")) result["Brush.Text.OnAccent"] = Luminance(result["Brush.Accent"]) > 0.45 ? 0xFF0D0E11 : 0xFFFFFFFF;
+        // Text that goes away stands on the theme's own red, thin enough to read through.
+        if (!Has("Brush.Removed") && result.TryGetValue("Brush.Danger", out var danger)) result["Brush.Removed"] = (danger & 0x00FFFFFF) | 0x40000000;
 
         // The parts of the window, last: each from its own key, else from the token it takes after as this theme has it
         // (never from the fallback theme's part, which would put another theme's title bar on this one).
