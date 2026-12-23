@@ -114,9 +114,9 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>Adds a key binding for a command (Avalonia's gesture syntax); any thread. The user's keybindings.json still wins.</summary>
-    internal IDisposable AddExtensionBinding(string commandId, string keys)
+    internal IDisposable AddExtensionBinding(string commandId, string keys, string? when = null)
     {
-        var binding = new Keybinding(keys, commandId, false);
+        var binding = new Keybinding(keys, commandId, false, when);
         lock (_commandGate)
         {
             _extensionBindings.Add(binding);

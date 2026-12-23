@@ -25,7 +25,8 @@ From the [releases page](https://github.com/codingncaffeine/Wicked-IDE/releases/
 - **An assistant that uses your models.** Completions as you type, chat with your project as context, and changes
   shown as diffs you accept or reject.
 - **A local API.** Other tools (VS Code extensions, scripts) can use the models Wicked manages.
-- **Yours to restyle.** Built-in themes, and for those who want it, themes and styles written as code.
+- **Yours to restyle.** Built-in themes, VS Code themes, grammars and snippets installed from Open VSX, and for those
+  who want it, themes and styles written as code.
 
 ## Building (Linux first; Windows works too)
 

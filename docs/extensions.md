@@ -5,6 +5,7 @@ choice is also reachable from Settings and the built-in themes.
 
 1. **`settings.json`, `keybindings.json`, snippets, themes**: files in the config folder, in VS Code's formats.
    [Key bindings](keybindings.md) lists what a binding's `when` clause can test.
+   The same kinds of files can come from a VS Code extension: see [VS Code extensions](#vs-code-extensions) below.
 2. **`init.csx`**: one C# script that runs when Wicked starts, with the extension API as a global called `wicked`.
 3. **Declarative extensions**: a folder with a `wicked-extension.json` that adds themes, TextMate grammars, snippets,
    language servers, key bindings and setting defaults, with no code.
@@ -290,3 +291,28 @@ run. Install extensions you trust, as you would any program. Running them in sep
 weighed and not chosen: the measured cost of a loaded extension is a fraction of a millisecond,
 and a process boundary would make editor APIs asynchronous round trips for little gain while the extensions are trusted
 code the user installs by hand.
+
+## VS Code extensions
+
+Wicked can install the parts of a VS Code extension that aren't code:
+
+- color themes
+- TextMate grammars, with the file names and extensions their language claims
+- snippets
+- key bindings, including their `when` clauses
+- setting defaults
+
+It never runs the extension's own code, because that would need VS Code's whole programming interface. So a theme, a
+grammar pack, a snippet collection or a keymap works as it is, and an extension that is mostly code (a debugger, a
+language client, a panel) does not. Before it installs anything, Wicked tells you what it will take and what it will
+leave out.
+
+There are two ways to install one, both in the Extensions panel:
+
+- **From Open VSX.** Search under *From Open VSX*, pick a category, and press Install. The download is checked against
+  the checksum the registry publishes for it. Open VSX (open-vsx.org) is the open registry of VS Code extensions.
+  Microsoft's Marketplace is not used, because its terms limit it to Microsoft's own products.
+- **From a file.** Press *File* and choose a `.vsix`.
+
+An installed VS Code extension shows up in the Installed list like any other, and its themes appear in the theme
+picker (Ctrl+K Ctrl+T).

@@ -173,9 +173,9 @@ internal sealed class FakeBridge : IHostBridge
         });
     }
 
-    public IDisposable AddKeybinding(string commandId, string keys)
+    public IDisposable AddKeybinding(string commandId, string keys, string? when = null)
     {
-        lock (_gate) Keybindings.Add($"{commandId}={keys}");
+        lock (_gate) Keybindings.Add(when is null ? $"{commandId}={keys}" : $"{commandId}={keys} when {when}");
         return new Undo(() =>
         {
             lock (_gate) Keybindings.Remove($"{commandId}={keys}");

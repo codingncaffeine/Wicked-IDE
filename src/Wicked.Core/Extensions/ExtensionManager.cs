@@ -271,7 +271,7 @@ public sealed class ExtensionManager : IAsyncDisposable
         }
 
         foreach (var server in c.LanguageServers) Try($"language server {server.Id}", () => LanguageServerCatalog.Register(entry.Id, ToSpec(server, entry.Folder)));
-        foreach (var key in c.Keybindings) Try($"key binding for {key.Command}", () => _host.AddKeybinding(key.Command, key.Key));
+        foreach (var key in c.Keybindings) Try($"key binding for {key.Command}", () => _host.AddKeybinding(key.Command, key.Key, key.When));
         if (c.Settings.Count > 0) Registry.SetDefaults(entry.Id, c.Settings);
     }
 
@@ -553,8 +553,30 @@ public sealed class ExtensionManager : IAsyncDisposable
     public Task<InstalledExtension?> InstallFromFolderAsync(string source, Func<InstallRequest, Task<bool>> confirm, CancellationToken ct = default) =>
         InstallAsync(stage => ExtensionInstaller.StageFolder(source, stage, ct), source, confirm, ct);
 
+    /// <summary>Installs from a package file: a Wicked <c>.zip</c>, or a VS Code <c>.vsix</c>, of which the parts that are not code are taken.</summary>
     public Task<InstalledExtension?> InstallFromZipAsync(string zip, Func<InstallRequest, Task<bool>> confirm, CancellationToken ct = default) =>
-        InstallAsync(stage => ExtensionInstaller.StageZip(zip, stage, ct), zip, confirm, ct);
+        zip.EndsWith(".vsix", StringComparison.OrdinalIgnoreCase)
+            ? InstallAsync(stage => ExtensionInstaller.StageVsix(zip, stage, ct), zip, confirm, ct)
+            : InstallAsync(stage => ExtensionInstaller.StageZip(zip, stage, ct), zip, confirm, ct);
+
+    /// <summary>
+    /// Installs an extension found on Open VSX: its <c>.vsix</c> is downloaded, checked against the sha256 the registry
+    /// publishes for it, and the parts that are not code are taken.
+    /// </summary>
+    public Task<InstalledExtension?> InstallFromOpenVsxAsync(OpenVsxExtension extension, Func<InstallRequest, Task<bool>> confirm, CancellationToken ct = default, OpenVsx? registry = null) =>
+        Task.Run(async () =>
+        {
+            var staging = NewStaging();
+            try
+            {
+                var download = await (registry ?? new OpenVsx(_http)).DownloadAsync(extension, staging, ct).ConfigureAwait(false);
+                return await InstallAsync(stage => ExtensionInstaller.StageVsix(download.Path, stage, ct), $"open-vsx.org/{extension.Namespace}/{extension.Name}", confirm, ct, download.Verified).ConfigureAwait(false);
+            }
+            finally
+            {
+                TryDelete(staging);
+            }
+        }, ct);
 
     /// <summary>Installs the newest release of <c>owner/repo</c> on GitHub that carries an asset named <c>*.wicked.zip</c>, checked against its published sha256.</summary>
     public Task<InstalledExtension?> InstallFromGitHubAsync(string repository, Func<InstallRequest, Task<bool>> confirm, CancellationToken ct = default) =>

@@ -109,6 +109,11 @@ public sealed record KeybindingContribution
 
     [JsonPropertyName("key")]
     public string Key { get; init; } = "";
+
+    /// <summary>When the keys apply, in VS Code's "when" syntax; absent for always.</summary>
+    [JsonPropertyName("when")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? When { get; init; }
 }
 
 /// <summary>What an extension adds without running any code.</summary>
@@ -175,6 +180,16 @@ public sealed record ExtensionManifest
 
     [JsonPropertyName("contributes")]
     public ExtensionContributions Contributes { get; init; } = new();
+
+    /// <summary>"vscode" for a manifest Wicked made from a VS Code extension's package.json (<see cref="VsCodePackage"/>).</summary>
+    [JsonPropertyName("importedFrom")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ImportedFrom { get; init; }
+
+    /// <summary>What the extension it was made from offers that Wicked did not take (its code, its commands), in words.</summary>
+    [JsonPropertyName("leftOut")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? LeftOut { get; init; }
 
     /// <summary><c>publisher.id</c>, the extension's identity.</summary>
     [JsonIgnore]

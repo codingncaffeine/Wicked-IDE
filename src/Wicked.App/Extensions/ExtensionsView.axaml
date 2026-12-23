@@ -16,10 +16,10 @@
           </StackPanel>
         </Button>
         <Button Name="InstallZip" Grid.Column="1" Classes="accent-soft" Command="{Binding InstallFromZipCommand}" IsEnabled="{Binding !Busy}" HorizontalAlignment="Stretch"
-                ToolTip.Tip="Install an extension from a .zip package">
+                ToolTip.Tip="Install from a file: a Wicked .zip package, or a VS Code .vsix (its themes, grammars, snippets and key bindings)">
           <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
             <shell:Icon Data="{StaticResource Icon.Download}" Size="13" />
-            <TextBlock Text=".zip" FontSize="{DynamicResource Font.Size.Small}" />
+            <TextBlock Text="File" FontSize="{DynamicResource Font.Size.Small}" />
           </StackPanel>
         </Button>
         <Button Name="InstallGitHub" Grid.Column="2" Classes="accent-soft" Command="{Binding ToggleGitHubCommand}" IsEnabled="{Binding !Busy}" HorizontalAlignment="Stretch"
@@ -40,7 +40,43 @@
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="12,0,12,12" Spacing="8">
-        <TextBlock Classes="heading" Text="INSTALLED" />
+        <!-- Open VSX: VS Code's extensions, of which the parts that are not code are installed. -->
+        <TextBlock Classes="heading" Text="FROM OPEN VSX" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <TextBox Name="VsxQuery" Classes="find" Text="{Binding Query}" PlaceholderText="Search VS Code themes, grammars, snippets">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+          <Button Name="VsxSearch" Grid.Column="1" Classes="secondary" Content="Search" Command="{Binding SearchCommand}" />
+        </Grid>
+        <ComboBox Name="VsxCategory" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" HorizontalAlignment="Stretch" FontSize="{DynamicResource Font.Size.Small}"
+                  AutomationProperties.Name="Open VSX category" />
+        <TextBlock Name="VsxStatus" Classes="muted" Text="{Binding SearchStatus}" FontSize="{DynamicResource Font.Size.Small}" TextWrapping="Wrap"
+                   IsVisible="{Binding SearchStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl Name="VsxResults" ItemsSource="{Binding Found}" IsVisible="{Binding HasFound}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="8" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="ext:FoundExtension">
+              <Border Classes="pick">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Byline}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Description}" Classes="secondary" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Font.Size.Small}"
+                             IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <Button Classes="primary small" Content="Install" Command="{Binding InstallCommand}" HorizontalAlignment="Left" Margin="0,4,0,0"
+                          IsEnabled="{Binding $parent[ItemsControl].((ext:ExtensionsViewModel)DataContext).Busy, Converter={x:Static BoolConverters.Not}}" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Classes="heading" Text="INSTALLED" Margin="0,6,0,0" />
         <TextBlock Name="NoExtensions" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !HasRows}"
                    Text="Nothing installed. Extensions add commands, themes, grammars, snippets and language servers; they are folders with a wicked-extension.json. See docs/extensions.md." />
         <ItemsControl Name="ExtensionList" ItemsSource="{Binding Rows}">

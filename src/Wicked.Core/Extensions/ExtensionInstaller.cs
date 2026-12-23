@@ -45,6 +45,42 @@ internal static partial class ExtensionInstaller
         }
     }
 
+    /// <summary>
+    /// Unpacks a VS Code extension package into <paramref name="stage"/> as a Wicked extension: the files under its
+    /// <c>extension/</c> folder, with a <c>wicked-extension.json</c> written from its package.json
+    /// (<see cref="VsCodePackage"/>). Its code is unpacked with the rest and never loaded: the manifest names no "main".
+    /// </summary>
+    public static void StageVsix(string vsix, string stage, CancellationToken ct)
+    {
+        if (!File.Exists(vsix)) throw new ExtensionInstallException($"{vsix} does not exist");
+        try
+        {
+            using (var archive = ZipFile.OpenRead(vsix))
+            {
+                if (archive.Entries.Sum(e => e.Length) > MaxUnpackedBytes) throw new ExtensionInstallException("The package unpacks to more than 512 MB; it was not opened");
+            }
+
+            ArchiveExtractor.ExtractZip(vsix, stage, ct);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new ExtensionInstallException($"{Path.GetFileName(vsix)} is not a usable package: {ex.Message}", ex);
+        }
+
+        // A .vsix keeps the extension in a folder called "extension", beside the package's own bookkeeping.
+        var inner = Path.Combine(stage, "extension");
+        if (!File.Exists(Path.Combine(inner, "package.json"))) throw new ExtensionInstallException($"{Path.GetFileName(vsix)} is not a VS Code extension: it has no extension/package.json");
+        var lifted = stage + ".lift";
+        Directory.Move(inner, lifted);
+        Directory.Delete(stage, recursive: true);
+        Directory.Move(lifted, stage);
+
+        var strings = File.Exists(Path.Combine(stage, "package.nls.json")) ? VsCodePackage.ReadStrings(File.ReadAllText(Path.Combine(stage, "package.nls.json"))) : null;
+        var (converted, problem) = VsCodePackage.Convert(File.ReadAllText(Path.Combine(stage, "package.json")), strings);
+        if (converted is null) throw new ExtensionInstallException(problem ?? "The extension could not be read");
+        File.WriteAllText(Path.Combine(stage, ExtensionManifest.FileName), JsonSerializer.Serialize(converted.Manifest, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
     public static void StageZip(string zip, string stage, CancellationToken ct)
     {
         if (!File.Exists(zip)) throw new ExtensionInstallException($"{zip} does not exist");

@@ -84,6 +84,29 @@ public sealed partial class ExtensionRow : ObservableObject
 /// the window; everything slow runs on workers and the rows are rebuilt on the interface thread when the manager says
 /// something changed.
 /// </summary>
+/// <summary>One extension Open VSX found, as its row shows it.</summary>
+public sealed partial class FoundExtension(OpenVsxExtension extension, ExtensionsViewModel owner) : ObservableObject
+{
+    public OpenVsxExtension Extension { get; } = extension;
+
+    public string Name => Extension.DisplayName;
+
+    public string Description => Extension.Description;
+
+    public string Byline => $"{Extension.Namespace}  ·  {Extension.Version}  ·  {Downloads(Extension.Downloads)}";
+
+    [RelayCommand]
+    private Task Install() => owner.InstallFoundAsync(this);
+
+    private static string Downloads(long count) => count switch
+    {
+        >= 1_000_000 => $"{count / 1_000_000.0:0.#}M downloads",
+        >= 1_000 => $"{count / 1_000.0:0.#}k downloads",
+        1 => "1 download",
+        _ => $"{count} downloads",
+    };
+}
+
 public sealed partial class ExtensionsViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly ShellViewModel _shell;
@@ -123,6 +146,57 @@ public sealed partial class ExtensionsViewModel : ObservableObject, IAsyncDispos
 
     [ObservableProperty]
     private string _repository = "";
+
+    // ── Open VSX: the parts of VS Code extensions that are not code ──
+
+    /// <summary>The registry asked; a test supplies its own. Null until first use, so nothing touches the network at start.</summary>
+    public OpenVsx? Registry { get; set; }
+
+    /// <summary>What to look for on Open VSX; empty lists the category's most downloaded.</summary>
+    [ObservableProperty]
+    private string _query = "";
+
+    public IReadOnlyList<string> Categories { get; } = [.. OpenVsx.Categories, "Everything"];
+
+    [ObservableProperty]
+    private string _category = OpenVsx.Categories[0];
+
+    public ObservableCollection<FoundExtension> Found { get; } = [];
+
+    public bool HasFound => Found.Count > 0;
+
+    /// <summary>The line under the search box: searching, how many were found, or why the registry was not asked.</summary>
+    [ObservableProperty]
+    private string _searchStatus = "";
+
+    [RelayCommand]
+    private async Task Search()
+    {
+        if (!_shell.AllowNetwork)
+        {
+            SearchStatus = "Wicked is offline, so Open VSX was not asked.";
+            return;
+        }
+
+        SearchStatus = "Searching Open VSX…";
+        try
+        {
+            var registry = Registry ??= new OpenVsx(Wicked.Core.Http.WickedHttp.Shared);
+            var (query, category) = (Query, Category == "Everything" ? null : Category);
+            var found = await Task.Run(() => registry.SearchAsync(query, category));
+            Found.Clear();
+            foreach (var extension in found) Found.Add(new FoundExtension(extension, this));
+            OnPropertyChanged(nameof(HasFound));
+            SearchStatus = found.Count == 0 ? "Open VSX has nothing by that name in this category." : $"{found.Count} found. Wicked installs the themes, grammars, snippets and key bindings of an extension, not its code.";
+        }
+        catch (IOException ex)
+        {
+            SearchStatus = ex.Message;
+        }
+    }
+
+    internal Task InstallFoundAsync(FoundExtension row) =>
+        InstallAsync(token => Manager.InstallFromOpenVsxAsync(row.Extension, AskAsync, token, Registry));
 
     /// <summary>Loads the installed extensions, then runs init.csx (so a script can use what extensions registered).</summary>
     public async Task StartAsync()
@@ -256,6 +330,8 @@ public sealed partial class ExtensionsViewModel : ObservableObject, IAsyncDispos
             ? $"This extension runs code on your computer: {who}. It can read and change your files, use the network and start programs, with your permissions. Install only extensions you trust.\nFrom {request.Source}."
             : $"{who} adds {(offers.Count == 0 ? "settings" : string.Join(", ", offers))} and runs no code of its own.\nFrom {request.Source}.";
         if (manifest.Main is null && c.LanguageServers.Count > 0) detail += "\nA language server it names is a program that runs on your computer when you open files of its languages.";
+        if (manifest.LeftOut is { Count: > 0 } leftOut) detail += $"\nIt is a VS Code extension: Wicked takes the parts above and leaves out {string.Join(", ", leftOut)}.";
+        if (request.Source.StartsWith("open-vsx.org/", StringComparison.Ordinal)) detail += request.Verified ? "\nThe download matched the checksum Open VSX publishes for it." : "\nOpen VSX published no checksum for it, so the download could not be verified.";
         if (request.Source.StartsWith("github.com/", StringComparison.Ordinal) && !request.Verified) detail += "\nThe release published no checksum, so the download could not be verified.";
         if (request.Source.StartsWith("github.com/", StringComparison.Ordinal) && request.Verified) detail += "\nThe download matched the checksum published for it.";
         return Dispatcher.UIThread.InvokeAsync(() => dialogs.ConfirmAsync($"Install {manifest.Name}?", detail, "Install"));

@@ -14,7 +14,8 @@ public interface IHostBridge
     /// <summary>Adds a command to the palette and the key map. Throws <see cref="InvalidOperationException"/> when <paramref name="id"/> is taken.</summary>
     IDisposable AddCommand(string id, string category, string title, string? keys, Func<Task> run);
 
-    IDisposable AddKeybinding(string commandId, string keys);
+    /// <summary>Keys for a command; <paramref name="when"/> is a VS Code "when" clause, or null for always.</summary>
+    IDisposable AddKeybinding(string commandId, string keys, string? when = null);
 
     Task<bool> RunCommandAsync(string id);
 

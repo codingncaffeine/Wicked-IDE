@@ -123,6 +123,72 @@ public sealed class ExtensionsWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
+    public async Task AVsCodeThemeIsFoundOnOpenVsxInstalledFromThePanelAndCanBeChosen()
+    {
+        using var scratch = new ScratchFolder();
+        using var profile = new TempProfile();
+        var vsix = Vsix.Write(Path.Combine(scratch.Sub("served"), "toy.vsix"));
+        await using var server = await VsCodeExtensionTests.RegistryAsync(vsix);
+        using var http = new HttpClient();
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Start(profile);
+            Input.Click(window, Find<Button>(window, "RailExtensions"));
+
+            // Offline (as the gate and CI run), the registry is not asked, and the panel says why.
+            shell.AllowNetwork = false;
+            shell.Extensions.Query = "toy";
+            Input.Click(window, Find<Button>(window, "VsxSearch"));
+            Assert.True(Ui.PumpUntil(() => Find<TextBlock>(window, "VsxStatus").Text?.Contains("offline", StringComparison.Ordinal) == true, 5), shell.Extensions.SearchStatus);
+            Assert.Empty(shell.Extensions.Found);
+
+            // Online, with this test's stand-in for the registry.
+            shell.AllowNetwork = true;
+            shell.Extensions.Registry = new OpenVsx(http, server.Url("/api/"));
+            Input.Click(window, Find<Button>(window, "VsxSearch"));
+            Assert.True(Ui.PumpUntil(() => shell.Extensions.Found.Count == 1, 10), shell.Extensions.SearchStatus);
+            Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == "Sample Maker  ·  2.3.1  ·  78.4k downloads"), 5), "the row is not on screen");
+            Assert.Contains("not its code", Find<TextBlock>(window, "VsxStatus").Text, StringComparison.Ordinal);
+            Wicked.Tests.Models.ModelsUi.Shot(window, "extensions-open-vsx");
+
+            // Install asks first, and the question says what is taken, what is left out, and that the download was checked.
+            Input.Click(window, ButtonLabeled(window, "Install"));
+            Assert.True(Ui.PumpUntil(() => Find<Border>(window, "DialogLayer").IsVisible, 15), "the install did not ask first: " + shell.Extensions.Status);
+            var detail = Find<TextBlock>(window, "DialogDetail").Text ?? "";
+            Assert.Contains("Toy Language 2.3.1 by sample-maker adds 1 theme, 1 grammar, 1 snippet file, 2 key bindings and runs no code of its own.", detail, StringComparison.Ordinal);
+            Assert.Contains("It is a VS Code extension: Wicked takes the parts above and leaves out its code, commands", detail, StringComparison.Ordinal);
+            Assert.Contains("The download matched the checksum Open VSX publishes for it.", detail, StringComparison.Ordinal);
+            Assert.Empty(shell.Extensions.Manager.Installed);
+            Input.Click(window, Find<Button>(window, "DialogSave"));
+            Assert.True(Ui.PumpUntil(() => shell.Extensions.Rows.Count == 1, 15), shell.Extensions.Status);
+            Assert.Equal("Toy Language", shell.Extensions.Rows[0].Name);
+
+            // Its theme is one of the window's themes now, and picking it colors the window with its colors.
+            Assert.True(Ui.PumpUntil(() => shell.Themes.All.Any(t => t.Name == "Dusk"), 10), "the extension's theme is not offered");
+            try
+            {
+                shell.Themes.Apply(shell.Themes.Find("Dusk"), Wicked.App.Editor.EditorServices.Ready.Result);
+                Ui.Pump(0.2);
+                var bar = (Avalonia.Media.ISolidColorBrush)Find<Grid>(window, "TitleBar").Background!;
+                Assert.Equal(0xFF110022u, bar.Color.ToUInt32());
+            }
+            finally
+            {
+                var services = Wicked.App.Editor.EditorServices.Ready.Result;
+                shell.Themes.Apply(shell.Themes.Find("Wicked Dark"), services); // what a window no test has themed draws with
+                services.Apply(new Wicked.Core.Settings.WickedSettings());
+            }
+
+            // A file of its language is colored by its grammar's rules: the language is known by the names the package gave.
+            Assert.Equal("toy", Languages.ForFile("/x/sample.toy")?.Id);
+            Assert.Equal("toy", Languages.ForFile("/x/Toyfile")?.Id);
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
     public async Task TheExtensionsPanelRendersAFrame()
     {
         using var scratch = new ScratchFolder();

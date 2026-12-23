@@ -69,10 +69,10 @@ public sealed class WickedHostBridge : IHostBridge, IDisposable
         return undo;
     }
 
-    public IDisposable AddKeybinding(string commandId, string keys)
+    public IDisposable AddKeybinding(string commandId, string keys, string? when = null)
     {
         var gestures = NormalizeKeys(keys) ?? throw new ArgumentException($"The keys \"{keys}\" are not understood", nameof(keys));
-        return _shell.AddExtensionBinding(commandId, gestures);
+        return _shell.AddExtensionBinding(commandId, gestures, when);
     }
 
     /// <summary>Keys written as VS Code writes them ("ctrl+alt+h") or as Avalonia does ("Ctrl+Alt+H"), as Avalonia's, or null when they do not parse.</summary>
