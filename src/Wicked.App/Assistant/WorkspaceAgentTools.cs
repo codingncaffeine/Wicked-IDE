@@ -26,7 +26,13 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
 
     private static JsonElement Schema(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
-    public IReadOnlyList<ChatTool> Definitions => [.. BuiltIn, .. McpDefinitions];
+    public IReadOnlyList<ChatTool> Definitions => [.. BuiltIn, .. _skills.Count > 0 ? [ReadSkill] : Array.Empty<ChatTool>(), .. McpDefinitions];
+
+    /// <summary>The skills found when the turn began (the config folder's and the project's); the tool for them is offered while there are any.</summary>
+    private IReadOnlyList<Skill> _skills = [];
+
+    private static readonly ChatTool ReadSkill = new("read_skill", "Read a skill: the instructions for one kind of work, by the name the workspace description lists. Read it before doing work of that kind.",
+        Schema("""{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}"""));
 
     private static readonly IReadOnlyList<ChatTool> BuiltIn =
     [
@@ -64,6 +70,8 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
     {
         if (shell.Workbench.Root is not { } root) return "No project folder is open; the tools that read files will refuse.";
         await StartMcpAsync(ct);
+        var config = shell.Paths.Config;
+        _skills = await Task.Run(() => PromptLibrary.LoadSkills(config, root), ct);
         var open = await Dispatcher.UIThread.InvokeAsync(() => shell.Workbench.AllTabs.Where(t => t.Path is not null).Select(t => t.Path!).Distinct().ToList());
         var active = await Dispatcher.UIThread.InvokeAsync(() => shell.Workbench.ActiveTab?.Path);
         var sb = new StringBuilder();
@@ -77,6 +85,12 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             var text = await File.ReadAllTextAsync(path, ct);
             sb.Append("\nThe project's rules (").Append(name).Append("):\n").Append(text.Length > 6000 ? text[..6000] : text).Append('\n');
             break;
+        }
+
+        if (_skills.Count > 0)
+        {
+            sb.Append("\nSkills, each the instructions for one kind of work. Before doing work of a kind listed here, read its skill with read_skill:\n");
+            foreach (var skill in _skills.Take(40)) sb.Append("- ").Append(skill.Name).Append(": ").Append(skill.Description).Append('\n');
         }
 
         return sb.ToString();
@@ -114,6 +128,9 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
                 case "get_problems":
                     step = await steps.AddAsync("Icon.CircleAlert", "Looked at the problems");
                     return await Done(steps, step, await ProblemsAsync(Str("path")));
+                case "read_skill":
+                    step = await steps.AddAsync("Icon.FileText", $"Read the skill {Str("name")}");
+                    return await Done(steps, step, await SkillAsync(Str("name"), ct));
                 case "edit_file":
                     step = await steps.AddAsync("Icon.Pencil", $"Edit {Str("path")}");
                     return await EditAsync(steps, step, Str("path"), Str("old_text"), Str("new_text"), ct);
@@ -178,6 +195,19 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         for (var i = start; i < end; i++) sb.Append(i + 1).Append(": ").Append(lines[i]).Append('\n');
         if (end < lines.Length) sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"… {lines.Length - end} more lines (ask with start_line={end + 1}).\n");
         return sb.ToString();
+    }
+
+    private async Task<string> SkillAsync(string name, CancellationToken ct)
+    {
+        var skill = _skills.FirstOrDefault(s => string.Equals(s.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?? throw new AgentToolException($"There is no skill called {name}. The skills are: {string.Join(", ", _skills.Select(s => s.Name))}.");
+        var text = await File.ReadAllTextAsync(skill.Path, ct);
+        var (_, body) = PromptLibrary.FrontMatter(text);
+        // A skill may point at files beside it: the model is told where they are, when they are inside the project.
+        var folder = Path.GetDirectoryName(skill.Path)!;
+        var inProject = Path.GetFullPath(folder).StartsWith(Path.GetFullPath(Root) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+        var where = inProject ? $"\n(The skill's own files are in {Relative(folder)}.)" : "";
+        return (body.Length > 20_000 ? body[..20_000] + "\n… (cut)" : body.Trim()) + where;
     }
 
     private Task<string> ListAsync(string path, string glob) => Task.Run(() =>
@@ -333,8 +363,21 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
     private async Task<string> CommandAsync(IAgentSteps steps, AgentStep step, string command, CancellationToken ct)
     {
         if (command.Trim().Length == 0) throw new AgentToolException("The command was empty.");
-        var allowed = _allowedCommands.Contains(command) || shell.Settings.Other?.TryGetValue("wicked.agent.allowedCommands", out var list) == true
-            && list.ValueKind == JsonValueKind.Array && list.EnumerateArray().Any(e => e.GetString() is { Length: > 0 } prefix && command.StartsWith(prefix, StringComparison.Ordinal));
+        IEnumerable<string> Rules(string key) => shell.Settings.Other?.TryGetValue(key, out var list) == true && list.ValueKind == JsonValueKind.Array
+            ? [.. list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)] : [];
+        var (verdict, rule) = CommandRules.Decide(command, Rules("wicked.agent.allowedCommands"), Rules("wicked.agent.deniedCommands"));
+        if (verdict == CommandVerdict.Deny)
+        {
+            await steps.UpdateAsync(() =>
+            {
+                step.Text = $"Not run: {command}";
+                step.Detail = $"Your settings never let the agent run commands that begin with \"{rule}\" (wicked.agent.deniedCommands).";
+                step.State = StepState.Denied;
+            });
+            return $"The user's settings never allow commands that begin with \"{rule}\". It was not run. Do not try to do the same thing another way; tell the user what you needed it for.";
+        }
+
+        var allowed = _allowedCommands.Contains(command) || verdict == CommandVerdict.Allow;
         if (!await ConsentAsync(steps, step, $"Run this command in {Path.GetFileName(Root)}?", allowed, () => _allowedCommands.Add(command), ct)) return "The user did not allow running this command.";
         var (exit, output, timedOut) = await RunProcessAsync(command, Root, ct);
         var tail = output.Length > OutputCap ? "…" + output[^OutputCap..] : output;

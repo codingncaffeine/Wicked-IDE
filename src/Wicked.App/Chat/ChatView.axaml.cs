@@ -59,7 +59,14 @@ public partial class ChatView : UserControl
     private void OnComposerKeyDown(object? sender, KeyEventArgs e)
     {
         if (_chat is null) return;
-        if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        // Tab takes the first command of the list a slash opened, and the caret goes after it.
+        if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None && _chat.HasSlashMatches)
+        {
+            e.Handled = true;
+            _chat.CompleteSlash(_chat.SlashMatches[0]);
+            Composer.CaretIndex = Composer.Text?.Length ?? 0;
+        }
+        else if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
             e.Handled = true;
             if (_chat.CanSend) _chat.SendCommand.Execute(null);

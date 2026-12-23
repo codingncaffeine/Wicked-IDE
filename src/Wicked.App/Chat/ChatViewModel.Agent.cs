@@ -38,7 +38,7 @@ public sealed partial class ChatViewModel
         """;
 
     /// <summary>The tools that only look, which are all a plan may use.</summary>
-    public static readonly IReadOnlySet<string> PlanTools = new HashSet<string>(StringComparer.Ordinal) { "read_file", "list_files", "search_text", "get_problems" };
+    public static readonly IReadOnlySet<string> PlanTools = new HashSet<string>(StringComparer.Ordinal) { "read_file", "list_files", "search_text", "get_problems", "read_skill" };
 
     /// <summary>What the Run button under a plan sends.</summary>
     public const string RunPlanText = "Carry out the plan above.";
@@ -139,8 +139,6 @@ public sealed partial class ChatViewModel
     /// </summary>
     private Task<TurnResult> AgentPumpAsync(ChatRequest request, ChatMessageViewModel target, IAgentTools tools, int? contextSize, CancellationToken ct, bool plan = false) => Task.Run(async () =>
     {
-        // A plan is made with the tools that only look; the model is not shown the others.
-        IReadOnlyList<ChatTool> offered = plan ? [.. tools.Definitions.Where(t => PlanTools.Contains(t.Name))] : tools.Definitions;
         var renderer = new StreamRenderer(target.PostFrame);
         renderer.Start();
         var content = new StringBuilder();
@@ -154,6 +152,9 @@ public sealed partial class ChatViewModel
         {
             var workspace = await tools.DescribeAsync(ct).ConfigureAwait(false);
             if (tools is WorkspaceAgentTools workspaceTools) await workspaceTools.AskForProjectServersAsync(steps, ct).ConfigureAwait(false);
+            // The tools as they stand once the workspace has been looked at (its skills and its servers add theirs). A
+            // plan is made with the ones that only look; the model is not shown the others.
+            IReadOnlyList<ChatTool> offered = plan ? [.. tools.Definitions.Where(t => PlanTools.Contains(t.Name))] : tools.Definitions;
             var messages = new List<ChatMessage>();
             var system = request.Messages.FirstOrDefault(m => m.Role == ChatRole.System)?.Content;
             messages.Add(new ChatMessage(ChatRole.System, (plan ? PlanInstructions : AgentInstructions) + "\n" + workspace + (system is { Length: > 0 } ? "\n" + system : "")));

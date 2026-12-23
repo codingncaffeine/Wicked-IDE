@@ -57,6 +57,9 @@ public interface IChatHost
     // agent: the turn runs as the agent, which can read a file itself.
     Task<string> WithContextAsync(string text, bool activeFile, IDictionary<string, int>? sent = null, bool agent = false) => Task.FromResult(text);
 
+    /// <summary>The user's saved prompts (config folder and project), read on a worker; sent by typing /name.</summary>
+    Task<IReadOnlyList<Wicked.App.Assistant.SavedPrompt>> PromptsAsync() => Task.FromResult<IReadOnlyList<Wicked.App.Assistant.SavedPrompt>>([]);
+
     /// <summary>The file in front of the user, for the composer's context chip (null when none).</summary>
     string? ActiveFileName => null;
 

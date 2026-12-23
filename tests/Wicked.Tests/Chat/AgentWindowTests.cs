@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Wicked.App.Assistant;
 using Wicked.Core.Chat;
@@ -320,6 +321,164 @@ public sealed class AgentWindowTests
             Assert.Contains(world.Engine.Requests.Last().Tools!, t => t.Name == "edit_file");
             Assert.DoesNotContain("Plan mode", world.Engine.Requests.Last().Messages[0].Content, StringComparison.Ordinal);
             Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), b => b.Name == "RunPlan" && b.IsEffectivelyVisible);
+            window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ASlashListsTheSavedPromptsTabTakesOneAndItIsSentFilledIn()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(Path.Combine(root, ".wicked", "prompts"));
+        File.WriteAllText(Path.Combine(root, ".wicked", "prompts", "review.md"), "---\ndescription: Review against our style\n---\nReview $ARGUMENTS against docs/style.md and list what breaks it.");
+        File.WriteAllText(Path.Combine(root, ".wicked", "prompts", "release.md"), "Prepare the release notes.");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = (_, ct) => FakeEngine.Reply("Noted.", 2, TimeSpan.FromMilliseconds(5), ct);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel, 5), "no model selected");
+            chat.AgentMode = false;
+            chat.IncludeActiveFile = false;
+            var composer = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "Composer");
+            IEnumerable<string> Listed() => window.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "SlashList") is { IsEffectivelyVisible: true } list
+                ? list.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text?.StartsWith('/') == true).Select(t => t.Text!) : []; // not a path: a slash command
+
+            // A slash: the chat's own commands and the project's prompts. A word after it narrows the list.
+            composer.Focus();
+            window.KeyTextInput("/");
+            Assert.True(Ui.PumpUntil(() => Listed().SequenceEqual(["/clear", "/new", "/release", "/review"]), 5), string.Join(" ", Listed()));
+            window.KeyTextInput("re");
+            Assert.True(Ui.PumpUntil(() => Listed().SequenceEqual(["/release", "/review"]), 5), string.Join(" ", Listed()));
+            window.KeyTextInput("v");
+            Assert.True(Ui.PumpUntil(() => Listed().SequenceEqual(["/review"]), 5), string.Join(" ", Listed()));
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == "Review against our style");
+
+            // Tab takes it; what is typed next is what the prompt is about. The list goes once there is a space.
+            window.KeyPress(Avalonia.Input.Key.Tab, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Tab, null);
+            Assert.Equal("/review ", chat.Draft);
+            Assert.True(Ui.PumpUntil(() => !Listed().Any(), 5), "the list stayed open");
+            window.KeyTextInput("the parser");
+            Assert.Equal("/review the parser", chat.Draft);
+            window.KeyPress(Avalonia.Input.Key.Enter, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Enter, null);
+            Assert.True(Ui.PumpUntil(() => world.Engine.Requests.Count == 1 && !chat.IsStreaming, 10), "the command was not sent");
+
+            // The chat shows what was typed; the model got the prompt with it filled in.
+            Assert.Equal("/review the parser", chat.Messages[0].Text);
+            Assert.Equal("Review the parser against docs/style.md and list what breaks it.", world.Engine.Requests[0].Messages.Last(m => m.Role == ChatRole.User).Content);
+
+            // Text that begins with a slash and is no command goes as it was typed.
+            chat.Draft = "/usr/bin/env is missing, why?";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => world.Engine.Requests.Count == 2 && !chat.IsStreaming, 10));
+            Assert.Equal("/usr/bin/env is missing, why?", world.Engine.Requests[1].Messages.Last(m => m.Role == ChatRole.User).Content);
+            window.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>A model that reads the skill it was told of before it answers.</summary>
+    private static IAsyncEnumerable<ChatChunk> SkillReader(ChatRequest request, CancellationToken ct) =>
+        request.Messages.Any(m => m.Role == ChatRole.Tool)
+            ? FakeEngine.Reply("I will tag last.", 2, TimeSpan.FromMilliseconds(5), ct)
+            : Call("s1", "read_skill", """{"name":"releases"}""", ct);
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheAgentIsToldOfTheProjectsSkillsAndReadsOneWhenTheWorkIsOfThatKind()
+    {
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(Path.Combine(root, ".wicked", "skills", "releases"));
+        File.WriteAllText(Path.Combine(root, ".wicked", "skills", "releases", "SKILL.md"), "---\nname: releases\ndescription: How this project cuts a release\n---\nRun the gate first. Tag last.\n");
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "hello\n");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = SkillReader;
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel && chat.AgentMode, 5), "no agent");
+            // In Plan mode too: reading a skill is looking.
+            chat.PlanMode = true;
+            chat.Draft = "Cut the release";
+            chat.SendCommand.Execute(null);
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming && chat.Messages.Count == 2 && chat.Messages[1].Text.Length > 0, 15), "no answer");
+
+            var first = world.Engine.Requests[0];
+            Assert.Contains("- releases: How this project cuts a release", first.Messages[0].Content, StringComparison.Ordinal);
+            Assert.Contains(first.Tools!, t => t.Name == "read_skill");
+            var answer = world.Engine.Requests.Last().Messages.Single(m => m.Role == ChatRole.Tool).Content;
+            Assert.StartsWith("Run the gate first. Tag last.", answer, StringComparison.Ordinal);
+            Assert.DoesNotContain("description:", answer, StringComparison.Ordinal);
+            Assert.Contains("The skill's own files are in .wicked/skills/releases", answer, StringComparison.Ordinal);
+            Assert.Equal(("Read the skill releases", StepState.Done), (chat.Messages[1].Steps.Single().Text, chat.Messages[1].Steps.Single().State));
+            window.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>Three commands in a row: one the settings never allow, one they allow, and the allowed one with another chained to it.</summary>
+    private static IAsyncEnumerable<ChatChunk> Commander(ChatRequest request, CancellationToken ct) =>
+        request.Messages.Count(m => m.Role == ChatRole.Tool) switch
+        {
+            0 => Call("k1", "run_command", """{"command":"git push origin main"}""", ct),
+            1 => Call("k2", "run_command", """{"command":"echo one"}""", ct),
+            2 => Call("k3", "run_command", """{"command":"echo one; echo two"}""", ct),
+            _ => FakeEngine.Reply("That is all.", 2, TimeSpan.FromMilliseconds(5), ct),
+        };
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheSettingsRulesRunAnAllowedCommandUnaskedNeverRunADeniedOneAndAskAboutAChain()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the commands are run by /bin/sh");
+        using var profile = new TempProfile();
+        var root = Path.Combine(profile.Root, "project");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, "notes.txt"), "hello\n");
+        Directory.CreateDirectory(profile.Paths.Config);
+        File.WriteAllText(profile.Paths.SettingsFile, """{ "wicked.agent.allowedCommands": ["echo"], "wicked.agent.deniedCommands": ["git push"] }""");
+        var world = new ChatWorld();
+        world.Runtime.Set(new RunningModel("agent:Q4", "Agent Model", RunState.Loaded, null, false, false, 8192, null));
+        world.Engine.Script = Commander;
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            var start = shell.StartAsync();
+            Assert.True(Ui.PumpUntil(() => start.IsCompleted, 10));
+            var opened = shell.OpenFolderAndRememberAsync(root);
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && shell.Workbench.Index is not null, 10));
+            var chat = shell.Chat;
+            Assert.True(Ui.PumpUntil(() => chat.HasSelectedModel && chat.AgentMode, 5), "no agent");
+            chat.Draft = "Push it";
+            chat.SendCommand.Execute(null);
+
+            // The first two never ask: one is not run at all, one runs. The chained one stops to ask.
+            var reply = () => chat.Messages.Last();
+            Assert.True(Ui.PumpUntil(() => reply().Steps.Count == 3 && reply().Steps[2].IsAsking, 15), string.Join(" | ", reply().Steps.Select(s => $"{s.Text} [{s.State}]")));
+            Assert.Equal(("Not run: git push origin main", StepState.Denied), (reply().Steps[0].Text, reply().Steps[0].State));
+            Assert.Contains("never let the agent run commands that begin with \"git push\"", reply().Steps[0].Detail, StringComparison.Ordinal);
+            Assert.Equal(StepState.Done, reply().Steps[1].State);
+            Assert.StartsWith("Ran echo one", reply().Steps[1].Text, StringComparison.Ordinal);
+            Input.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "StepDeny" && b.IsEffectivelyVisible));
+            Assert.True(Ui.PumpUntil(() => !chat.IsStreaming, 10), "the turn did not finish");
+
+            // The model was told why the first was not run, and got the second one's output.
+            var told = world.Engine.Requests.Last().Messages.Where(m => m.Role == ChatRole.Tool).Select(m => m.Content).ToList();
+            Assert.Contains("never allow commands that begin with \"git push\"", told[0], StringComparison.Ordinal);
+            Assert.Contains("one", told[1], StringComparison.Ordinal);
+            Assert.Equal("The user did not allow running this command.", told[2]);
             window.Close();
             return 0;
         });

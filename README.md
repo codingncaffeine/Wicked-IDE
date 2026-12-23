@@ -22,8 +22,9 @@ From the [releases page](https://github.com/codingncaffeine/Wicked-IDE/releases/
   downloads that resume, and a notice in the footer when a newer upload or a better model for your PC is out.
 - **A real editor.** Tabs and splits, a command palette, multi-cursor editing, language servers, Git, a terminal,
   debugging and tasks.
-- **An assistant that uses your models.** Completions as you type, chat with your project as context, and changes
-  shown as diffs you accept or reject.
+- **An assistant that uses your models.** Completions as you type, chat with your project as context, and an agent
+  that plans first if you want, asks before it changes anything, and can undo a whole reply. Saved prompts, skills and
+  command rules are plain files: see [docs/assistant.md](docs/assistant.md).
 - **A local API.** Other tools (VS Code extensions, scripts) can use the models Wicked manages.
 - **Yours to restyle.** Built-in themes, VS Code themes, grammars and snippets installed from Open VSX, and for those
   who want it, themes and styles written as code.

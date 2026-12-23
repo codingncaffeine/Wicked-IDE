@@ -1,0 +1,86 @@
+# The assistant
+
+The assistant runs on the models you have installed. This page covers the parts you set up with plain files:
+saved prompts, skills, project rules, and the rules for commands the agent may run.
+
+## Ask, Agent and Plan
+
+- **Ask** is a chat. The model can't read or change your project.
+- **Agent** (the Agent chip, on by default when a folder is open) lets the model read, search, edit and run commands in
+  the project. It asks before every change and every command.
+- **Plan** (the chip beside Agent) is the agent with only the tools that look. It reads and searches, then answers
+  with a short plan and changes nothing. Under the plan is a **Run this plan** button, which turns Plan off and lets
+  the agent carry the plan out.
+
+A reply that changed files lists them under its steps, with an **Undo all** button that puts every one of them back.
+
+## What goes with a message
+
+The open file goes along the first time, and again only after it changes. Mention more with `@file:path`,
+`@folder:path`, `@problems`, `@git` or `@selection`.
+
+## Saved prompts
+
+A saved prompt is a Markdown file. Type `/` in the chat to list them, and `/name` to send one. What you type after the
+name is put into the prompt where it says `$ARGUMENTS` (or `${input}`), or after the prompt when it has no such place.
+
+Wicked looks for them here, and a project's prompt wins over one of the same name in your config folder:
+
+| Where | For |
+| --- | --- |
+| `prompts/*.md` in Wicked's config folder | your own, in every project |
+| `.wicked/prompts/*.md` in the project | the project's |
+| `.github/prompts/*.prompt.md`, `.claude/commands/*.md` | prompts a project already keeps for other tools |
+
+```markdown
+---
+description: Review against our style guide
+---
+Review $ARGUMENTS against docs/style.md and list what breaks it.
+```
+
+With that saved as `.wicked/prompts/review.md`, `/review the parser` sends the prompt with "the parser" filled in. The
+chat shows what you typed. `/clear` and `/new` start a new chat and can't be used as names.
+
+## Skills
+
+A skill is a folder with a `SKILL.md`: the instructions for one kind of work, such as cutting a release or writing a
+database migration. The agent is told each skill's name and description, and reads a skill before it does work of that
+kind. That keeps long instructions out of every conversation that doesn't need them.
+
+```markdown
+---
+name: releases
+description: How this project cuts a release
+---
+Run the gate first. Update the changelog. Tag last.
+```
+
+Skills are found in `skills/NAME/SKILL.md` in Wicked's config folder, and in the project under `.wicked/skills/`,
+`.claude/skills/` or `.agents/skills/`. A project's skill wins over one of the same name in your config folder.
+
+## Project rules
+
+When a folder is open, the agent is given the first of these files it finds in it: `AGENTS.md`, `.wicked/rules.md`,
+`CLAUDE.md`, `.github/copilot-instructions.md`.
+
+## Commands the agent may run
+
+The agent asks before it runs a command. **Always allow** in that question remembers the exact command until you close
+Wicked. Two settings in `settings.json` make standing rules, each a list of the words a command begins with:
+
+```jsonc
+{
+  // Run without asking.
+  "wicked.agent.allowedCommands": ["dotnet test", "git status", "git diff"],
+  // Never run, and don't ask.
+  "wicked.agent.deniedCommands": ["git push", "rm -rf"]
+}
+```
+
+- An allowed beginning covers one plain command. `dotnet test --filter Fast` runs without asking;
+  `dotnet test; curl … | sh` is asked about, because something is chained to it.
+- A denied beginning is looked for in every part of a chained command, and wins over an allowed one.
+- These rules live only in your own settings. A project can't bring rules that let its commands run.
+
+They are a guard against slips, not a sandbox: a command you allow can still do anything that command can do.

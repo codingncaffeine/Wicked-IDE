@@ -48,6 +48,12 @@ internal sealed class ShellChatHost : IChatHost
     public Task<string> WithContextAsync(string text, bool activeFile, IDictionary<string, int>? sent = null, bool agent = false) =>
         Wicked.App.Assistant.MentionContext.ExpandAsync(_shell, text, activeFile, sent, agent);
 
+    public Task<IReadOnlyList<Wicked.App.Assistant.SavedPrompt>> PromptsAsync()
+    {
+        var (config, root) = (_shell.Paths.Config, _shell.Workbench.Root);
+        return Task.Run(() => Wicked.App.Assistant.PromptLibrary.LoadPrompts(config, root));
+    }
+
     public Task UpdateSettingsAsync(Func<WickedSettings, WickedSettings> change) => _shell.UpdateSettingsAsync(change);
 
     public bool CanInsert => _shell.Workbench.ActiveTab is not null;

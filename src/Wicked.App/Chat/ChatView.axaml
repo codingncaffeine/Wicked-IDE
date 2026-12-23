@@ -56,6 +56,19 @@
           </StackPanel>
         </ToggleButton>
 
+        <!-- A slash and a word: the commands that begin with it, the chat's own and the user's saved prompts. -->
+        <ItemsControl Name="SlashList" ItemsSource="{Binding SlashMatches}" IsVisible="{Binding HasSlashMatches}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="chat:SlashItem">
+              <Button Classes="quiet small" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="6,3" Command="{Binding PickCommand}">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                  <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="{DynamicResource Font.Size.Small}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Description}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <TextBox Name="Composer" Classes="composer" Text="{Binding Draft}" PlaceholderText="{Binding ComposerHint}"
                  AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="170" MinHeight="22" IsEnabled="{Binding HasSelectedModel}" />
         <TextBlock Name="ComposerNote" Text="{Binding ComposerNote}" Foreground="{DynamicResource Brush.Warning}" TextWrapping="Wrap"

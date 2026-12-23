@@ -130,6 +130,19 @@ public sealed partial class PromptChoice(ChatViewModel owner, PromptPreset? pres
 /// call into the services (the runtime, the engine, the store) runs on a worker and its result is posted back here; nothing
 /// on this class blocks the UI thread.
 /// </summary>
+/// <summary>One row of the list that opens when a slash is typed: a command and what it does.</summary>
+public sealed partial class SlashItem(string name, string description, ChatViewModel owner)
+{
+    public string Name { get; } = name;
+
+    public string Label => "/" + Name;
+
+    public string Description { get; } = description;
+
+    [RelayCommand]
+    private void Pick() => owner.CompleteSlash(this);
+}
+
 public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDisposable
 {
     public const string NewTitle = "New chat";
@@ -237,7 +250,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
 
     public string ModelLabel => SelectedModel is null ? "No model" : SelectedModel.Name;
 
-    public string ComposerHint => SelectedModel is not null ? "Ask anything · Enter sends · /clear starts over"
+    public string ComposerHint => SelectedModel is not null ? "Ask anything · Enter sends · / lists commands"
         : _completionOnly is not null ? "Install a chat model to start chatting" : "Install a model to start chatting";
 
     public string NoModelTitle => _completionOnly is null ? "No model yet" : "No chat model yet";
@@ -373,7 +386,15 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         ComposerNote = "";
         var user = new ChatMessageViewModel(this, ChatRole.User, text, images);
         Messages.Add(user);
-        var sent = await _host.WithContextAsync(text, IncludeActiveFile && _host.ActiveFileName is not null, _sentFiles, AgentMode && CanUseAgent);
+        // "/name the rest" sends the saved prompt of that name, with the rest put into it. The chat shows what was typed.
+        var asked = text;
+        if (Wicked.App.Assistant.PromptLibrary.Split(text) is { } command
+            && (await _host.PromptsAsync()).FirstOrDefault(p => p.Name == command.Name) is { } prompt)
+        {
+            asked = Wicked.App.Assistant.PromptLibrary.Expand(prompt, command.Arguments);
+        }
+
+        var sent = await _host.WithContextAsync(asked, IncludeActiveFile && _host.ActiveFileName is not null, _sentFiles, AgentMode && CanUseAgent);
         if (_noteForModel.Length > 0)
         {
             sent = _noteForModel + sent;
@@ -381,6 +402,8 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         }
 
         if (sent != text) user.SentText = sent;
+        SlashMatches.Clear();
+        OnPropertyChanged(nameof(HasSlashMatches));
         if (Messages.Count == 1 && _title == NewTitle) SetTitle(TitleFrom(text));
         await RunReplyAsync();
     }
@@ -687,6 +710,43 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
     /// open file goes along once, and again only after it changes, not with every message.
     /// </summary>
     private readonly Dictionary<string, int> _sentFiles = new(StringComparer.Ordinal);
+
+    // ── Slash commands: the chat's own, and the user's saved prompts ──
+
+    /// <summary>The commands that match what is typed after a slash, for the list over the composer.</summary>
+    public ObservableCollection<SlashItem> SlashMatches { get; } = [];
+
+    public bool HasSlashMatches => SlashMatches.Count > 0;
+
+    private int _slashLookups;
+
+    partial void OnDraftChanged(string value) => _ = RefreshSlashAsync(value);
+
+    /// <summary>While the draft is a slash and a word (no space yet), lists the commands that begin with the word.</summary>
+    private async Task RefreshSlashAsync(string draft)
+    {
+        var lookup = ++_slashLookups;
+        var typed = draft.Length > 0 && draft[0] == '/' && !draft.Any(char.IsWhiteSpace) ? draft[1..].ToLowerInvariant() : null;
+        IReadOnlyList<SlashItem> matches = [];
+        if (typed is not null)
+        {
+            var prompts = await _host.PromptsAsync();
+            if (lookup != _slashLookups) return;
+            matches =
+            [
+                .. new[] { new SlashItem("clear", "Start a new chat; this one stays in Past chats", this), new SlashItem("new", "The same as /clear", this) }.Where(i => i.Name.StartsWith(typed, StringComparison.Ordinal)),
+                .. prompts.Where(p => p.Name.StartsWith(typed, StringComparison.Ordinal)).Take(8).Select(p => new SlashItem(p.Name, p.Description, this)),
+            ];
+        }
+
+        if (matches.Select(m => m.Name).SequenceEqual(SlashMatches.Select(m => m.Name))) return;
+        SlashMatches.Clear();
+        foreach (var match in matches) SlashMatches.Add(match);
+        OnPropertyChanged(nameof(HasSlashMatches));
+    }
+
+    /// <summary>A command picked from the list (a click, or Tab): its name goes into the draft, ready for what follows it.</summary>
+    internal void CompleteSlash(SlashItem item) => Draft = "/" + item.Name + " ";
 
     public async Task OpenAsync(Guid id)
     {
