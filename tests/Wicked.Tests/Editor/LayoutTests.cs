@@ -169,4 +169,51 @@ public sealed class TextViewTests(FontsFixture fixture) : IClassFixture<FontsFix
         var caret = frame.Carets.Single();
         Assert.Equal(new SKColor(theme.Caret), pixels.GetPixelColor((int)caret.MidX, (int)caret.MidY));
     }
+
+    [Fact]
+    public async Task ALineLongerThanTheWindowIsNotDrawnInTheStripBesideTheMinimap()
+    {
+        using var layout = new LayoutService(_fonts);
+        var ready = new SemaphoreSlim(0);
+        layout.Ready += () => ready.Release();
+        var doc = new Document(new string('M', 300) + "\nshort\n\n\n\n");
+        doc.SetSelections([Selection.Caret(doc.Text.Length)]);
+        var options = EditOptions.Default;
+        var text = doc.Text;
+        var view = new TextView(doc, layout, options)
+        {
+            ShowMinimap = true,
+            // What the feature worker hands the view once it has read the document.
+            Features = new FeatureSnapshot(doc.Version, text.LineCount, Wicked.Editor.Features.BracketIndex.Build(text, doc.Version, null, options.Pairs),
+                Wicked.Editor.Features.IndentGuides.Compute(text, doc.Version, options.TabSize, options.InsertSpaces),
+                Wicked.Editor.Features.FoldingRanges.Compute(text, doc.Version, options.TabSize, null),
+                Wicked.Editor.Features.MinimapModel.Build(text, doc.Version, null, options.TabSize)),
+        };
+        view.Resize(600, 200);
+        view.BuildFrame();
+        Assert.True(await ready.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        var frame = view.BuildFrame();
+        Assert.NotNull(frame.Minimap);
+
+        using var surface = SKSurface.Create(new SKImageInfo(600, 200, SKColorType.Bgra8888, SKAlphaType.Premul));
+        EditorPainter.Paint(surface.Canvas, frame);
+        using var image = surface.Snapshot();
+        using var pixels = image.PeekPixels();
+
+        // The strip between the minimap and the editor's right edge holds the scrollbar, never text: across the long line's
+        // row nothing in it is as bright as the text's ink (the scrollbar's thumb is a dim gray on the dark ground).
+        var from = (int)(view.MinimapLeft + TextView.MinimapWidth) + 1;
+        Assert.True(from < 598, "there is no strip beside the minimap");
+        var ink = new SKColor(frame.Theme.Foreground);
+        var brightest = 0;
+        for (var y = 2; y < frame.Fonts.LineHeight - 2; y++)
+        {
+            for (var x = from; x < 600; x++) brightest = Math.Max(brightest, pixels.GetPixelColor(x, y).Red);
+        }
+
+        Assert.True(brightest < ink.Red / 2, $"something as bright as {brightest} is drawn beside the minimap on the long line (the text's ink is {ink.Red})");
+        // And the line is there, to the left of the minimap: the check above is not passing on an empty picture.
+        var left = Enumerable.Range((int)frame.TextLeft, 200).Max(x => (int)pixels.GetPixelColor(x, (int)(frame.Fonts.LineHeight / 2)).Red);
+        Assert.True(left > ink.Red / 2, "the long line was not drawn at all");
+    }
 }

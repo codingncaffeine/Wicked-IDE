@@ -239,7 +239,9 @@ public static class EditorPainter
     {
         const float row = TextView.MinimapLineHeight;
         var model = minimap.Model;
-        Fill(canvas, paint, new SKRect(minimap.Left, 0, minimap.Left + TextView.MinimapWidth, frame.Height), frame.Theme.Background);
+        // The ground runs to the editor's right edge: the strip beside the minimap, where the scrollbar sits, is not text
+        // area either, and a long line showed through it (the end of the line reappeared to the right of the minimap).
+        Fill(canvas, paint, new SKRect(minimap.Left, 0, frame.Width, frame.Height), frame.Theme.Background);
         canvas.Save();
         canvas.ClipRect(new SKRect(minimap.Left, 0, minimap.Left + TextView.MinimapWidth, frame.Height));
         for (var i = 0; i < minimap.Lines.Length; i++)
