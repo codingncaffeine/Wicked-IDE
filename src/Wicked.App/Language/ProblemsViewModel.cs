@@ -39,13 +39,19 @@ public sealed partial class FileProblems(string path, IReadOnlyList<ProblemItem>
 
 /// <summary>
 /// Every file's problems from every server, by file (VS Code's Problems panel): counts for the status bar and the panel's
-/// tab, a filter, and a click that opens the file at the problem.
+/// tab, a filter, and a click that opens the file at the problem. A problem is listed once however many sources report it:
+/// a build's copy of what a language server also reports is left out, and stays out once the server has taken the
+/// problem back (the file was fixed, and the build's copy would only be what was true before). Hints, which are marks for
+/// the editor and not problems, are not listed.
 /// </summary>
 public sealed partial class ProblemsViewModel : ObservableObject
 {
     private readonly LanguageFeatures _owner;
     private readonly Dictionary<string, IReadOnlyList<ProblemItem>> _byFile = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IReadOnlyList<ProblemItem>> _byOwner = new(StringComparer.Ordinal);
+
+    /// <summary>A task's problems that a language server has reported too, at some time since the task ran.</summary>
+    private readonly HashSet<ProblemItem> _covered = [];
 
     public ProblemsViewModel(LanguageFeatures owner) => _owner = owner;
 
@@ -80,14 +86,16 @@ public sealed partial class ProblemsViewModel : ObservableObject
     public void Set(string uri, DocumentDiagnostics? found)
     {
         var path = LspPaths.ToPath(uri) ?? uri;
-        if (found is null || found.Items.Count == 0) _byFile.Remove(path);
-        else
-        {
-            _byFile[path] = [.. found.Items
-                .Select(d => new ProblemItem(path, d.Severity ?? DiagnosticSeverity.Error, d.Message, d.Source, CodeOf(d), d.Range.Start.Line, d.Range.Start.Character))
-                .OrderBy(p => p.Severity).ThenBy(p => p.Line).ThenBy(p => p.Column)];
-        }
-
+        // One row for one problem: the same report twice, or two sources naming the same code at the same place, is one.
+        var items = found is null ? [] : found.Items
+            .Where(d => d.Severity != DiagnosticSeverity.Hint)
+            .Select(d => new ProblemItem(path, d.Severity ?? DiagnosticSeverity.Error, d.Message, d.Source, CodeOf(d), d.Range.Start.Line, d.Range.Start.Character))
+            .Distinct()
+            .OrderBy(p => p.Severity).ThenBy(p => p.Line).ThenBy(p => p.Column)
+            .DistinctBy(p => p.Code is null ? (object)p : (p.Line, p.Column, CodeKey(p.Code)))
+            .ToList();
+        if (items.Count == 0) _byFile.Remove(path);
+        else _byFile[path] = items;
         Rebuild();
     }
 
@@ -97,10 +105,34 @@ public sealed partial class ProblemsViewModel : ObservableObject
     /// </summary>
     public void SetOwner(string owner, IReadOnlyList<ProblemItem> items)
     {
+        // A new run is a new truth: what was known about the last run's problems goes with them.
+        if (_byOwner.TryGetValue(owner, out var old)) _covered.ExceptWith(old);
         if (items.Count == 0) _byOwner.Remove(owner);
-        else _byOwner[owner] = items;
+        else _byOwner[owner] = [.. items.Distinct()];
         Rebuild();
     }
+
+    /// <summary>A code as two tools write it ("TS2322" and 2322, "E0308"): its number when it has one, else itself.</summary>
+    private static string CodeKey(string code)
+    {
+        var end = code.Length;
+        while (end > 0 && char.IsAsciiDigit(code[end - 1])) end--;
+        return end < code.Length ? code[end..].TrimStart('0') : code.ToUpperInvariant();
+    }
+
+    /// <summary>A message as two tools write it: its first line, without the period, the case and the spacing that differ.</summary>
+    private static string MessageKey(string message)
+    {
+        var line = message.AsSpan().Trim();
+        var cut = line.IndexOfAny('\r', '\n');
+        if (cut >= 0) line = line[..cut];
+        return string.Join(' ', line.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)).TrimEnd('.').ToLowerInvariant();
+    }
+
+    /// <summary>Whether a task's problem and a language server's are the same one: on the same line, with the same code or the same words.</summary>
+    private static bool Same(ProblemItem fromTask, ProblemItem fromServer) =>
+        fromTask.Line == fromServer.Line
+        && ((fromTask.Code is not null && fromServer.Code is not null && CodeKey(fromTask.Code) == CodeKey(fromServer.Code)) || MessageKey(fromTask.Message) == MessageKey(fromServer.Message));
 
     private static string? CodeOf(Diagnostic d) => d.Code is { } code
         ? code.ValueKind == System.Text.Json.JsonValueKind.String ? code.GetString() : code.ValueKind == System.Text.Json.JsonValueKind.Number ? code.GetRawText() : null
@@ -111,7 +143,16 @@ public sealed partial class ProblemsViewModel : ObservableObject
         var byFile = new Dictionary<string, IReadOnlyList<ProblemItem>>(_byFile, StringComparer.Ordinal);
         foreach (var group in _byOwner.Values.SelectMany(x => x).GroupBy(p => p.Path, StringComparer.Ordinal))
         {
-            byFile[group.Key] = [.. (byFile.TryGetValue(group.Key, out var known) ? known : []).Concat(group).OrderBy(p => p.Severity).ThenBy(p => p.Line).ThenBy(p => p.Column)];
+            var known = _byFile.TryGetValue(group.Key, out var live) ? live : [];
+            var own = new List<ProblemItem>();
+            foreach (var problem in group.Distinct())
+            {
+                if (_covered.Contains(problem)) continue;
+                if (known.Any(k => Same(problem, k))) _covered.Add(problem);
+                else own.Add(problem);
+            }
+
+            if (own.Count > 0) byFile[group.Key] = [.. known.Concat(own).OrderBy(p => p.Severity).ThenBy(p => p.Line).ThenBy(p => p.Column)];
         }
 
         var all = byFile.Values.SelectMany(x => x).ToList();
