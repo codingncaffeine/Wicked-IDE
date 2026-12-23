@@ -49,6 +49,40 @@ public sealed class SourceControlWindowTests
         Input.Click(window, button);
     }
 
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheBranchInTheStatusBarOpensTheBranchListAtOnce()
+    {
+        using var profile = new TempProfile();
+        var (box, _) = await GitSandbox.CreateAsync();
+        using var cleanup = box;
+        await box.CommitAsync("base", ("a.txt", "one\n"));
+        await box.GitAsync("branch", "feature/login");
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Open(profile, box);
+            Assert.True(Ui.PumpUntil(() => shell.SourceControl.Status.Branch.Head == "main", 10), "the repository did not load");
+            var branch = Find<Button>(window, "BranchStatus");
+            Assert.True(Ui.PumpUntil(() => branch.IsEffectivelyVisible && Find<TextBlock>(window, "BranchText").Text == "main", 5), "the status bar does not show the branch");
+            // Nothing to pull or push: no counts beside the branch, and no empty item to click.
+            Assert.False(Find<Button>(window, "SyncStatusButton").IsEffectivelyVisible);
+
+            Input.Click(window, branch);
+            Assert.True(Ui.PumpUntil(() => shell.QuickInput.IsOpen && shell.QuickInput.Items.Any(i => i.Label == "feature/login"), 10),
+                $"one click did not open the branch list: {string.Join(", ", shell.QuickInput.Items.Select(i => i.Label))}");
+            Assert.Equal(["Create new branch...", "Create new branch from...", "feature/login", "main"], shell.QuickInput.Items.Select(i => i.Label));
+
+            // Picking a branch switches to it, and the status bar follows.
+            window.KeyTextInput("login");
+            Assert.True(Ui.PumpUntil(() => shell.QuickInput.Items.Count == 1 && shell.QuickInput.Items[0].Label == "feature/login", 5), "typing did not narrow the list");
+            Input.Chord(window, Key.Enter, RawInputModifiers.None);
+            Assert.True(Ui.PumpUntil(() => Find<TextBlock>(window, "BranchText").Text == "feature/login", 10), "the branch was not switched");
+            window.Close();
+            return 0;
+        });
+        Assert.Equal("feature/login", (await box.GitAsync("branch", "--show-current")).Trim());
+    }
+
     [Trait("Tier", "Smoke")]
     [Fact]
     public async Task ChangeAFileSeeItInChangesStageTypeAMessageCtrlEnterAndTheTreeIsClean()

@@ -283,13 +283,18 @@
         </DockPanel>
 
         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="10,0,10,0" Spacing="2">
-          <Button Name="BranchStatus" Classes="status" Command="{Binding ShowSourceControlCommand}" IsVisible="{Binding SourceControl.BranchName.Length}"
-                  ToolTip.Tip="Source control: the branch, and commits to pull and push" AutomationProperties.Name="Branch">
+          <!-- The branch opens the list of branches at once, as the same item does in other editors; the counts beside it
+               open Source Control, where Sync Changes is. -->
+          <Button Name="BranchStatus" Classes="status" Tag="git.checkout" Click="OnStatusCommand" IsVisible="{Binding SourceControl.BranchName.Length}"
+                  ToolTip.Tip="The branch you are on. Click to switch to another branch or tag, or to make a new branch." AutomationProperties.Name="Branch">
             <StackPanel Orientation="Horizontal" Spacing="5">
               <shell:Icon Data="{StaticResource Icon.GitBranch}" Size="13" />
               <TextBlock Name="BranchText" Text="{Binding SourceControl.BranchName}" VerticalAlignment="Center" />
-              <TextBlock Name="SyncStatus" Text="{Binding SourceControl.SyncText}" VerticalAlignment="Center" />
             </StackPanel>
+          </Button>
+          <Button Name="SyncStatusButton" Classes="status" Command="{Binding ShowSourceControlCommand}" IsVisible="{Binding SourceControl.SyncText.Length}"
+                  ToolTip.Tip="Commits to pull (↓) and to push (↑). Click to open Source Control." AutomationProperties.Name="Commits to pull and push">
+            <TextBlock Name="SyncStatus" Text="{Binding SourceControl.SyncText}" VerticalAlignment="Center" />
           </Button>
           <TextBlock Name="BlameStatus" Text="{Binding SourceControl.BlameStatus}" Classes="status" MaxWidth="360" TextTrimming="CharacterEllipsis" />
           <Button Name="TaskStatus" Classes="status" Command="{Binding Tasks.ShowRunningOutputCommand}" IsVisible="{Binding Tasks.RunningText.Length}"
