@@ -203,6 +203,22 @@ public sealed class RemoteFolderTests
     }
 
     [Fact]
+    public async Task AFileTooLargeToCopyIsLeftAlone()
+    {
+        using var rig = new RemoteRig();
+        rig.Sh("printf 'x' > big.bin; printf 'x' > a.txt");
+        await using var folder = await rig.OpenAsync();
+        var big = Path.Combine(folder.Local, "big.bin");
+        rig.Sh("head -c 17000000 /dev/zero > big.bin");
+        await folder.SyncAsync(Ct);
+        Assert.Equal((false, 1), (File.Exists(big), folder.LeftOut));
+        File.WriteAllText(big, "mine");
+        await folder.SyncAsync(Ct);
+        await folder.SyncAsync(Ct);
+        Assert.Equal(("17000000", "mine"), (rig.Sh("wc -c < big.bin").Trim(), File.ReadAllText(big)));
+    }
+
+    [Fact]
     public async Task ProgramsRunThereAndEndWhenTheyAreStopped()
     {
         using var rig = new RemoteRig();

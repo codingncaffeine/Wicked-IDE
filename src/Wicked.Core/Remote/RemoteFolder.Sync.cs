@@ -522,6 +522,10 @@ public sealed partial class RemoteFolder
                     _there.Remove(path);
                     _files.Remove(path);
                     break;
+                case "changed" when sent.TryGetValue(path, out var kept) && !_there.ContainsKey(path):
+                    // Something is there that the list leaves out (it grew too large): not sent again every few seconds.
+                    _refused[path] = (kept.Here.Ticks, Environment.TickCount64 + 60_000);
+                    break;
                 case "failed":
                     // Not sent again until it is saved again or a minute has passed.
                     var again = _refused.ContainsKey(path);
