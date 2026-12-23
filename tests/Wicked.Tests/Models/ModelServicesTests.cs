@@ -78,9 +78,9 @@ public sealed class ModelServicesTests
         Assert.NotNull(services.State.Catalog);
         Assert.Null(services.State.Engine);
 
-        // A real catalog model, pointed at the stand-in's file.
+        // A real catalog model, pointed at the stand-in's file; any engine will do for it (the stand-in's is build 999).
         var real = services.State.Catalog!.Catalog.Models.First();
-        var model = real with { Repo = "test/tiny-GGUF", Revision = "main" };
+        var model = real with { Repo = "test/tiny-GGUF", Revision = "main", MinEngine = null };
         var tier = new QuantTier("Q4_K_M", [new CatalogFile("tiny-Q4_K_M.gguf", weights.Length, Sha(weights))], 90);
         var pick = new Pick(PickKind.Everyday, model, tier, null!, 8192, "test", []);
 

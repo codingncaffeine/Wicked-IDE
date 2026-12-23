@@ -696,8 +696,16 @@ public sealed class ModelRuntime : IModelRuntime, IAsyncDisposable
     {
         var lines = router.RecentOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         var errors = lines.Where(l => l.Contains(" E ", StringComparison.Ordinal)).TakeLast(8).ToList();
-        return string.Join('\n', errors.Count > 0 ? errors : lines.TakeLast(10));
+        var tail = string.Join('\n', errors.Count > 0 ? errors : lines.TakeLast(10));
+        return NeedsNewerEngine(tail) ? NewerEngineHint + "\n" + tail : tail;
     }
+
+    /// <summary>Said above the engine's own words when a model is of a kind the installed engine does not know yet.</summary>
+    internal const string NewerEngineHint = "This model is newer than the engine that is installed. Update the engine in Settings > Runtime, then load the model again.";
+
+    /// <summary>llama.cpp's two ways of saying a model was made for a later build: an architecture or a tokenizer it has no code for.</summary>
+    internal static bool NeedsNewerEngine(string engineOutput) =>
+        engineOutput.Contains("unknown model architecture", StringComparison.Ordinal) || engineOutput.Contains("unknown pre-tokenizer type", StringComparison.Ordinal);
 
     /// <summary>Follows the router's events for as long as it lives: connect, read the list, then read events until the stream ends (a restart), and again.</summary>
     private async Task WatchAsync(IRouterHandle router, RouterClient client, CancellationToken ct)

@@ -303,6 +303,25 @@ public sealed partial class ModelServices : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// The engine for <paramref name="model"/>: the one installed when it is new enough, else the newest build, installed first
+    /// (the build it replaces is kept for rollback). A model of a new kind needs an engine that knows it (<c>MinEngine</c>).
+    /// </summary>
+    public async Task<EngineInstall> EnsureEngineForAsync(CatalogModel model, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var engine = await EnsureEngineAsync(ct).ConfigureAwait(false);
+        if (model.MinEngine is not { } needed || EngineRelease.ParseBuild(engine.Tag) is not { } have || have >= needed) return engine;
+        var update = await CheckEngineUpdateAsync(ct).ConfigureAwait(false);
+        if (update is null || update.Release.Build < needed)
+        {
+            throw new EngineInstallException($"{model.Name} needs llama.cpp build b{needed.ToString(System.Globalization.CultureInfo.InvariantCulture)} or newer, and no such build is out for this machine yet (installed: {engine.Tag}).");
+        }
+
+        Log.Info($"{model.Name} needs engine b{needed.ToString(System.Globalization.CultureInfo.InvariantCulture)} or newer: updating {engine.Id} to {update.Id} first");
+        return await UpdateEngineAsync(update, ct).ConfigureAwait(false);
+    }
+
     /// <summary>The engine in use, the one kept for rollback, what the engine says about itself and the builds this machine could run.</summary>
     public async Task<RuntimeStatus> GetRuntimeAsync(CancellationToken ct = default)
     {
@@ -372,7 +391,7 @@ public sealed partial class ModelServices : IAsyncDisposable
     public async Task InstallAsync(Pick pick, CancellationToken ct = default, bool licenceAccepted = false)
     {
         using var session = Begin(pick.Model.Repo, ct);
-        await EnsureEngineAsync(session.Token).ConfigureAwait(false);
+        await EnsureEngineForAsync(pick.Model, session.Token).ConfigureAwait(false);
         await InstallModelAsync(pick.Model, pick.Tier, licenceAccepted, session.Token).ConfigureAwait(false);
     }
 
@@ -380,7 +399,7 @@ public sealed partial class ModelServices : IAsyncDisposable
     public async Task InstallCatalogAsync(CatalogModel model, QuantTier tier, bool licenceAccepted = false, CancellationToken ct = default)
     {
         using var session = Begin(model.Repo, ct);
-        await EnsureEngineAsync(session.Token).ConfigureAwait(false);
+        await EnsureEngineForAsync(model, session.Token).ConfigureAwait(false);
         await InstallModelAsync(model, tier, licenceAccepted, session.Token).ConfigureAwait(false);
     }
 

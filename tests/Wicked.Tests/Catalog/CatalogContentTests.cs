@@ -15,13 +15,23 @@ public sealed partial class CatalogContentTests
     private static partial Regex RepoName();
 
     [Fact]
-    public void ParsesAndHasEightToTwelveFamilies()
+    public void ParsesAndHasAShelfOfFamiliesNotAWarehouse()
     {
         var catalog = Shipped();
 
         Assert.Equal(ModelCatalog.SupportedSchema, catalog.Schema);
-        Assert.InRange(catalog.Families.Count, 8, 12);
+        Assert.InRange(catalog.Families.Count, 8, 20);
         Assert.True(catalog.Models.Count() >= 15);
+    }
+
+    [Fact]
+    public void AModelOfANewKindSaysWhichEngineItNeeds()
+    {
+        // These three came out after the engines of October 2026: builds from then answer "unknown model architecture" or
+        // "unknown pre-tokenizer type". The build named is the one each was loaded and tried on.
+        var catalog = Shipped();
+        foreach (var id in new[] { "muse-glimmer-1.5-30b", "qwen4-35b-a3b", "inkling-2-mini" }) Assert.True(catalog.Find(id)!.MinEngine >= 13638, id);
+        Assert.All(catalog.Models.Where(m => m.Released < new DateOnly(2026, 10, 1)), m => Assert.Null(m.MinEngine));
     }
 
     [Fact]

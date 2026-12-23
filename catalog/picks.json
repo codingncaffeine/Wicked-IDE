@@ -1,8 +1,96 @@
 {
   "families": [
     {
+      "id": "muse-glimmer", "name": "Muse Glimmer", "publisher": "Meta",
+      "description": "Meta's 30B model for agents and coding on your own machine: strong tool use, sees images.",
+      "models": [
+        {
+          "id": "muse-glimmer-1.5-30b", "name": "Muse Glimmer 1.5 30B", "repo": "bartowski/Muse-Glimmer-1.5-30B-GGUF",
+          "quants": ["IQ4_XS", "Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"], "mmproj": "-f16",
+          "capabilities": ["chat", "tools", "reasoning", "vision"],
+          "parameters": { "total": 29.6 }, "released": "2026-12-10",
+          "scores": { "everyday": 97, "coding": 98 },
+          "minEngine": 13638,
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "basis": "Model card (several rows cited from Artificial Analysis) vs Qwen3.8-27B and Qwen4-35B-A3B: AA Intelligence Index 34 vs 20 and 25, DeepSWE v1.1 74.1 vs 49.1 and 63.0, Terminal-Bench 4.1 34.9 vs 5.6 and 21.2."
+        }
+      ]
+    },
+    {
+      "id": "qwen4", "name": "Qwen4", "publisher": "Qwen",
+      "description": "Alibaba's newest generation: a 35B mixture-of-experts built for long agent runs, sees images. A large download that wants plenty of memory.",
+      "models": [
+        {
+          "id": "qwen4-35b-a3b", "name": "Qwen4 35B-A3B", "repo": "bartowski/Qwen4-35B-A3B-GGUF",
+          "quants": ["IQ4_XS", "Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"], "mmproj": "-f16",
+          "capabilities": ["chat", "tools", "reasoning", "vision"],
+          "parameters": { "total": 35.0, "active": 3.0 }, "released": "2026-12-03",
+          "scores": { "everyday": 95, "coding": 96 },
+          "supersedes": ["qwen3.6-35b-a3b"],
+          "minEngine": 13638,
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "basis": "Muse Glimmer 1.5's card (rows cited from Artificial Analysis) vs Qwen3.8-27B: AA Intelligence Index 25 vs 20, DeepSWE v1.1 63.0 vs 49.1, Terminal-Bench 4.1 21.2 vs 5.6. Its own card adds a 20B n-gram embedding and a 2B multi-token head to the 35B, which is why the files are large."
+        }
+      ]
+    },
+    {
+      "id": "inkling-2", "name": "Inkling 2", "publisher": "Thinking Machines",
+      "description": "A 26B mixture-of-experts whose middle layers run three times; sees images. Its card warns that it can reason in circles and act without asking, so review what it does.",
+      "models": [
+        {
+          "id": "inkling-2-mini", "name": "Inkling 2 Mini", "repo": "bartowski/Inkling-2-Mini-GGUF",
+          "quants": ["IQ4_XS", "Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"], "mmproj": "-f16",
+          "capabilities": ["chat", "tools", "reasoning", "vision"],
+          "parameters": { "total": 26.4, "active": 5.4 }, "released": "2026-11-17",
+          "scores": { "everyday": 91, "coding": 92, "fast": 76 },
+          "minEngine": 13638,
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "basis": "Muse Glimmer 1.5's card (rows cited from Artificial Analysis): level with Qwen3.8-27B (AA Intelligence Index 20 vs 20, DeepSWE v1.1 48.2 vs 49.1, Terminal-Bench 4.1 5.6 vs 5.6), behind it on AA-Briefcase (1263 vs 1391). Active parameters are the card's effective count: 3.4B, with the looped layers 5.4B."
+        }
+      ]
+    },
+    {
+      "id": "qwen3.5", "name": "Qwen3.5", "publisher": "Qwen",
+      "description": "Alibaba's small models: a 9B and a 4B with reasoning, reliable tool calls and vision, for modest graphics cards and laptops.",
+      "models": [
+        {
+          "id": "qwen3.5-9b", "name": "Qwen3.5 9B", "repo": "bartowski/Qwen_Qwen3.5-9B-GGUF",
+          "quants": ["IQ4_XS", "Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"], "mmproj": "-f16",
+          "capabilities": ["chat", "tools", "reasoning", "vision"],
+          "parameters": { "total": 9.0 }, "released": "2026-02-27",
+          "scores": { "everyday": 78, "coding": 68, "fast": 76 },
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "basis": "Model card vs gpt-oss-20b: MMLU-Pro 82.5 vs 74.8, GPQA Diamond 81.7 vs 71.5, LiveCodeBench v6 65.6 vs 74.6; BFCL-V4 66.1. Mellum2.1's card measures it at SWE-bench Verified 55.6 with thinking."
+        },
+        {
+          "id": "qwen3.5-4b", "name": "Qwen3.5 4B", "repo": "unsloth/Qwen3.5-4B-GGUF",
+          "quants": ["IQ4_XS", "Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"], "mmproj": "-F16",
+          "capabilities": ["chat", "tools", "reasoning", "vision"],
+          "parameters": { "total": 4.0 }, "released": "2026-02-27",
+          "scores": { "everyday": 68, "coding": 52, "fast": 86 },
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "basis": "Model card: MMLU-Pro 79.1, GPQA Diamond 76.2, LiveCodeBench v6 55.8, BFCL-V4 50.3, TAU2-Bench 79.9; above gpt-oss-20b on the two knowledge rows at a fifth of the size."
+        }
+      ]
+    },
+    {
+      "id": "mellum2.1", "name": "Mellum2.1", "publisher": "JetBrains",
+      "description": "JetBrains' coding model: a 12B mixture-of-experts with 2.5B active, trained inside real repositories with shell and file tools. Quick on a CPU.",
+      "models": [
+        {
+          "id": "mellum2.1-12b-a2.5b-thinking", "name": "Mellum2.1 12B-A2.5B Thinking", "repo": "bartowski/Mellum2.1-12B-A2.5B-Thinking-GGUF",
+          "quants": ["IQ4_XS", "Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"],
+          "capabilities": ["chat", "tools", "reasoning"],
+          "parameters": { "total": 12.0, "active": 2.5 }, "released": "2026-09-20",
+          "scores": { "everyday": 60, "coding": 66, "fast": 80 },
+          "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+          "basis": "Model card, thinking mode: SWE-bench Verified 47.0, LiveCodeBench v6 82.0, SWE-bench Pro 28.0, GPQA Diamond 64.6; behind Qwen3.5-9B on SWE-bench Verified (55.6) and knowledge, ahead on LiveCodeBench."
+        }
+      ]
+    },
+    {
       "id": "qwen3.8", "name": "Qwen3.8", "publisher": "Qwen",
-      "description": "Alibaba's newest general model: strong reasoning and agentic coding, sees images.",
+      "description": "Alibaba's strongest dense model of the Qwen3 line: strong reasoning and agentic coding, sees images.",
       "models": [
         {
           "id": "qwen3.8-27b", "name": "Qwen3.8 27B", "repo": "bartowski/Qwen3.8-27B-GGUF",

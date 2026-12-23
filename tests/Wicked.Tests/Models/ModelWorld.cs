@@ -147,14 +147,14 @@ internal sealed class ModelWorld : IAsyncDisposable
         ModelWorld? self = null;
         var hub = await HubStandIn.StartAsync(app =>
         {
-            app.MapGet("/catalog.json", (HttpContext http) =>
+            app.MapGet("/" + CatalogService.FileName, (HttpContext http) =>
             {
                 Interlocked.Increment(ref self!.CatalogRequests);
                 var tag = $"\"{Convert.ToHexStringLower(SHA256.HashData(builds.Catalog.Json))[..16]}\"";
                 http.Response.Headers.ETag = tag;
                 return http.Request.Headers.IfNoneMatch.ToString() == tag ? Results.StatusCode(304) : Results.Bytes(builds.Catalog.Json, "application/json");
             });
-            app.MapGet("/catalog.json.sig", () => Results.Text(builds.Catalog.Signature + "\n"));
+            app.MapGet("/" + CatalogService.FileName + ".sig", () => Results.Text(builds.Catalog.Signature + "\n"));
             StandIns.MapGitHub(app, [999, 1000], () => builds.Current, () => builds.AppTag is { } t ? (t, $"https://example.test/releases/{t}") : null);
         }, [.. repos]);
         var world = self = new ModelWorld(hub, catalog, builds) { _signer = key };

@@ -22,7 +22,8 @@ public sealed class CatalogService(HttpClient http, string cacheDirectory, Uri? 
 {
     public static readonly Uri DefaultBase = new("https://raw.githubusercontent.com/codingncaffeine/Wicked-IDE/main/catalog/");
 
-    private const string FileName = "catalog.json";
+    /// <summary>The catalog this version reads (schema 2). <c>catalog.json</c> beside it is schema 1, read by 0.0.6 and older.</summary>
+    public const string FileName = "catalog-2.json";
     private const int MaxBytes = 8 * 1024 * 1024;
 
     private readonly Uri _base = baseAddress ?? DefaultBase;

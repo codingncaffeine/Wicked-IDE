@@ -36,8 +36,8 @@ public sealed class CatalogServiceTests : IDisposable
     private static Task<LocalServer> Serve((byte[] Json, string Signature) file, Action<WebApplication>? more = null) =>
         LocalServer.StartAsync(app =>
         {
-            app.MapGet("/catalog.json", () => Results.Bytes(file.Json, "application/json"));
-            app.MapGet("/catalog.json.sig", () => Results.Text(file.Signature + "\n"));
+            app.MapGet("/" + CatalogService.FileName, () => Results.Bytes(file.Json, "application/json"));
+            app.MapGet("/" + CatalogService.FileName + ".sig", () => Results.Text(file.Signature + "\n"));
             more?.Invoke(app);
         });
 
@@ -65,7 +65,7 @@ public sealed class CatalogServiceTests : IDisposable
         Assert.Equal("online", online.Catalog.Families[0].Name);
         Assert.Equal(CatalogOrigin.Cache, offline.Origin);
         Assert.Equal("online", offline.Catalog.Families[0].Name);
-        Assert.True(File.Exists(Path.Combine(CacheDir, "catalog.json.sig")));
+        Assert.True(File.Exists(Path.Combine(CacheDir, CatalogService.FileName + ".sig")));
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class CatalogServiceTests : IDisposable
 
         Assert.Equal(CatalogOrigin.Embedded, load.Origin);
         Assert.NotNull(load.Note);
-        Assert.False(File.Exists(Path.Combine(CacheDir, "catalog.json")));
+        Assert.False(File.Exists(Path.Combine(CacheDir, CatalogService.FileName)));
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class CatalogServiceTests : IDisposable
     {
         await using var server = await Serve(Signed(DateTimeOffset.UtcNow.AddDays(30)));
         await Service(server).LoadAsync(ct: Ct);
-        await File.AppendAllTextAsync(Path.Combine(CacheDir, "catalog.json"), " ", Ct);
+        await File.AppendAllTextAsync(Path.Combine(CacheDir, CatalogService.FileName), " ", Ct);
 
         var load = await Service(server).LoadAsync(allowNetwork: false, ct: Ct);
 
@@ -128,7 +128,7 @@ public sealed class CatalogServiceTests : IDisposable
     [Fact]
     public async Task NetworkFailureFallsBackWithANote()
     {
-        await using var server = await LocalServer.StartAsync(app => app.MapGet("/catalog.json", () => Results.StatusCode(500)));
+        await using var server = await LocalServer.StartAsync(app => app.MapGet("/" + CatalogService.FileName, () => Results.StatusCode(500)));
 
         var load = await Service(server).LoadAsync(ct: Ct);
 

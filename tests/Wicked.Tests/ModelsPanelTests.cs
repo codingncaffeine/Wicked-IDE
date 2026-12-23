@@ -23,7 +23,8 @@ public sealed class ModelsPanelTests
             Assert.InRange(shell.Models.Picks.Count, 2, 3);
             Assert.DoesNotContain("Looking", shell.Models.HardwareText);
             var cards = window.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("pick") && b.IsEffectivelyVisible).ToList();
-            Assert.Equal(shell.Models.Picks.Count, cards.Count);
+            // A card per chat pick, and one for the code completion model when one fits beside the coding pick.
+            Assert.Equal(shell.Models.Picks.Count + shell.Models.CompletionPicks.Count, cards.Count);
             Assert.All(cards, card => Assert.Contains(card.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && (b.Content as string) == "Install"));
             Assert.All(shell.Models.Picks, p => Assert.False(string.IsNullOrWhiteSpace(p.Reason)));
 

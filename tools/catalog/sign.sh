@@ -3,11 +3,11 @@
 # IEEE P1363 form (r || s), which is what CatalogVerifier checks. Writes <file>.sig beside the file.
 #
 # usage: tools/catalog/sign.sh [catalog-file] [private-key-path]
-#        defaults: catalog/catalog.json and ~/.config/wicked-signing/catalog-p256.pem
+#        defaults: catalog/catalog-2.json and ~/.config/wicked-signing/catalog-p256.pem
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -P)"
-FILE="${1:-$ROOT/catalog/catalog.json}"
+FILE="${1:-$ROOT/catalog/catalog-2.json}"
 KEY="${2:-$HOME/.config/wicked-signing/catalog-p256.pem}"
 
 [[ -f "$FILE" ]] || { echo "no such file: $FILE" >&2; exit 1; }

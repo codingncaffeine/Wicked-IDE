@@ -58,7 +58,9 @@ public sealed record RoleScores(int? Everyday = null, int? Coding = null, int? F
 /// <summary>
 /// One entry of the catalog (D8, D25). <c>Repo</c> is the Hugging Face repo the files come from, <c>Revision</c> the commit it
 /// was checked at, <c>ContextLength</c> the model's native maximum, <c>Shape</c> what the fit calculator needs, and
-/// <c>Supersedes</c> the ids of older models this one replaces (the update notice, D7).
+/// <c>Supersedes</c> the ids of older models this one replaces (the update notice, D7). <c>MinEngine</c> is the first
+/// llama.cpp build number known to load the model (a new architecture or tokenizer needs a new engine); null for a model
+/// every engine Wicked installs can load.
 /// </summary>
 public sealed record CatalogModel(
     string Id,
@@ -76,17 +78,23 @@ public sealed record CatalogModel(
     IReadOnlyList<string> Supersedes,
     ModelShape Shape,
     IReadOnlyList<QuantTier> Tiers,
-    CatalogFile? Mmproj = null)
+    CatalogFile? Mmproj = null,
+    int? MinEngine = null)
 {
     public bool Has(Capability capability) => Capabilities.Contains(capability);
 }
 
 public sealed record CatalogFamily(string Id, string Name, string Publisher, string? Description, IReadOnlyList<CatalogModel> Models);
 
-/// <summary>The whole catalog file. <c>Schema</c> changes only when the shape breaks old readers; <c>Generated</c> orders versions so an older file can never replace a newer one.</summary>
+/// <summary>
+/// The whole catalog file. <c>Schema</c> changes only when old readers must not use the file; <c>Generated</c> orders versions so
+/// an older file can never replace a newer one. Schema 2 lists models that need a minimum engine build (<c>MinEngine</c>): a
+/// reader that does not update the engine for them would offer models it cannot load, so schema 2 lives in a file of its own
+/// (<see cref="CatalogService.FileName"/>) and the schema 1 file stays as it was for the versions that read it.
+/// </summary>
 public sealed record ModelCatalog(int Schema, DateTimeOffset Generated, IReadOnlyList<CatalogFamily> Families)
 {
-    public const int SupportedSchema = 1;
+    public const int SupportedSchema = 2;
 
     public IEnumerable<CatalogModel> Models => Families.SelectMany(f => f.Models);
 
