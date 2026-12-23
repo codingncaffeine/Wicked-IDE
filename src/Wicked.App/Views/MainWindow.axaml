@@ -211,7 +211,7 @@
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="shell:PanelTab">
-                      <Button Classes="paneltab" Classes.active="{Binding IsActive}"
+                      <Button Classes="paneltab" Classes.active="{Binding IsActive}" AutomationProperties.Name="{Binding Title}"
                               Command="{Binding $parent[Window].((vm:ShellViewModel)DataContext).BottomPanel.SelectCommand}" CommandParameter="{Binding}">
                         <Panel>
                           <Border Classes="tabmark" />

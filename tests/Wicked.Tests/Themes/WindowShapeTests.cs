@@ -122,13 +122,15 @@ public sealed class WindowShapeTests
             Button? Open() => window.GetVisualDescendants().OfType<StackPanel>().FirstOrDefault(p => p.Name == "SettingsTabs")?.Children.OfType<Button>().SingleOrDefault(b => b.Classes.Contains("active"));
             Assert.True(Ui.PumpUntil(() => Open()?.Name == "JumpEditor", 5), "no tab is open");
             var row = window.GetVisualDescendants().OfType<StackPanel>().First(p => p.Name == "SettingsTabs");
-            Assert.True(Place(row.Children[^1], window).Right <= Place((Visual)row.Parent!, window).Right, "the tabs do not fit");
+            var strip = Place(window.GetVisualDescendants().OfType<ScrollViewer>().First(p => p.Name == "SettingsTabsScroll"), window);
+            Assert.True(Place(row.Children[^1], window).Right <= strip.Right, $"the tabs end at {Place(row.Children[^1], window).Right}, the row at {strip.Right}");
             foreach (var name in new[] { "JumpRuntime", "JumpServer", "JumpFiles" })
             {
                 Input.Click(window, row.Children.OfType<Button>().Single(b => b.Name == name));
                 Assert.True(Ui.PumpUntil(() => Open()?.Name == name, 5), $"{name} was pressed, {Open()?.Name} is open");
                 Ui.Pump(0.2);
                 Assert.Equal(name, Open()?.Name);
+                Assert.Equal(name["Jump".Length..], Avalonia.Automation.AutomationProperties.GetName(Open()!)); // what a screen reader says
                 if (name == "JumpRuntime") ModelsUi.Shot(window, "shape-settings");
             }
 

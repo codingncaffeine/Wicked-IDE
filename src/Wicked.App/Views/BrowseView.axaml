@@ -17,13 +17,13 @@
 
       <Border DockPanel.Dock="Top" Classes="tabstrip" Margin="0,0,0,12">
         <StackPanel Orientation="Horizontal">
-          <Button Name="CatalogTabButton" Classes="paneltab" Classes.active="{Binding ShowChatModels}" Command="{Binding SelectCatalogCommand}">
+          <Button Name="CatalogTabButton" Classes="paneltab" AutomationProperties.Name="Chat models" Classes.active="{Binding ShowChatModels}" Command="{Binding SelectCatalogCommand}">
             <Panel><Border Classes="tabmark" /><TextBlock Text="Chat models" VerticalAlignment="Center" Margin="14,0" /></Panel>
           </Button>
-          <Button Name="CompletionTabButton" Classes="paneltab" Classes.active="{Binding ShowCompletionModels}" Command="{Binding SelectCompletionCommand}">
+          <Button Name="CompletionTabButton" Classes="paneltab" AutomationProperties.Name="Helper models" Classes.active="{Binding ShowCompletionModels}" Command="{Binding SelectCompletionCommand}">
             <Panel><Border Classes="tabmark" /><TextBlock Text="Helper models" VerticalAlignment="Center" Margin="14,0" /></Panel>
           </Button>
-          <Button Name="HubTabButton" Classes="paneltab" Classes.active="{Binding ShowHub}" Command="{Binding SelectHubCommand}">
+          <Button Name="HubTabButton" Classes="paneltab" AutomationProperties.Name="Hugging Face" Classes.active="{Binding ShowHub}" Command="{Binding SelectHubCommand}">
             <Panel><Border Classes="tabmark" /><TextBlock Text="Hugging Face" VerticalAlignment="Center" Margin="14,0" /></Panel>
           </Button>
         </StackPanel>

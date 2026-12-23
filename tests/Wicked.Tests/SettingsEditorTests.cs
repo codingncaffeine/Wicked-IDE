@@ -120,7 +120,7 @@ public sealed class SettingsEditorWindowTests
             Assert.True(Ui.PumpUntil(() => shell.Settings.Minimap && !row.IsModified, 5), "Reset did not put it back");
 
             // A section's button leaves the search for the sections.
-            Input.Click(window, window.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "Editor"));
+            Input.Click(window, window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "JumpEditor"));
             Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "SettingsSections").IsVisible && search.Text == "", 5));
             window.Close();
             return 0;

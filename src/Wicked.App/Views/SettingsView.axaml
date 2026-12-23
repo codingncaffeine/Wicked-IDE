@@ -21,41 +21,43 @@
                    FontSize="{DynamicResource Font.Size.Small}" />
       </Grid>
       <Border DockPanel.Dock="Top" Classes="tabstrip" Margin="0,0,0,12">
+        <ScrollViewer Name="SettingsTabsScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
         <StackPanel Name="SettingsTabs" Orientation="Horizontal">
-          <Button Name="JumpEditor" Classes="paneltab" Click="OnJump" Tag="editor">
-            <Panel><Border Classes="tabmark" /><TextBlock Text="Editor" VerticalAlignment="Center" Margin="9,0" /></Panel>
+          <Button Name="JumpEditor" Classes="paneltab" AutomationProperties.Name="Editor" Click="OnJump" Tag="editor">
+            <Panel><Border Classes="tabmark" /><TextBlock Text="Editor" VerticalAlignment="Center" Margin="7,0" /></Panel>
           </Button>
-          <Button Name="JumpAppearance" Classes="paneltab" Click="OnJump" Tag="appearance">
-            <Panel><Border Classes="tabmark" /><TextBlock Text="Appearance" VerticalAlignment="Center" Margin="9,0" /></Panel>
+          <Button Name="JumpAppearance" Classes="paneltab" AutomationProperties.Name="Appearance" Click="OnJump" Tag="appearance">
+            <Panel><Border Classes="tabmark" /><TextBlock Text="Appearance" VerticalAlignment="Center" Margin="7,0" /></Panel>
           </Button>
-          <Button Name="JumpFiles" Classes="paneltab" Click="OnJump" Tag="files">
-            <Panel><Border Classes="tabmark" /><TextBlock Text="Files" VerticalAlignment="Center" Margin="9,0" /></Panel>
+          <Button Name="JumpFiles" Classes="paneltab" AutomationProperties.Name="Files" Click="OnJump" Tag="files">
+            <Panel><Border Classes="tabmark" /><TextBlock Text="Files" VerticalAlignment="Center" Margin="7,0" /></Panel>
           </Button>
-          <Button Name="JumpLanguages" Classes="paneltab" Click="OnJump" Tag="languages">
-            <Panel><Border Classes="tabmark" /><TextBlock Text="Languages" VerticalAlignment="Center" Margin="9,0" /></Panel>
+          <Button Name="JumpLanguages" Classes="paneltab" AutomationProperties.Name="Languages" Click="OnJump" Tag="languages">
+            <Panel><Border Classes="tabmark" /><TextBlock Text="Languages" VerticalAlignment="Center" Margin="7,0" /></Panel>
           </Button>
-          <Button Name="JumpTerminal" Classes="paneltab" Click="OnJump" Tag="terminal">
-            <Panel><Border Classes="tabmark" /><TextBlock Text="Terminal" VerticalAlignment="Center" Margin="9,0" /></Panel>
+          <Button Name="JumpTerminal" Classes="paneltab" AutomationProperties.Name="Terminal" Click="OnJump" Tag="terminal">
+            <Panel><Border Classes="tabmark" /><TextBlock Text="Terminal" VerticalAlignment="Center" Margin="7,0" /></Panel>
           </Button>
-          <Button Name="JumpDebug" Classes="paneltab" Click="OnJump" Tag="debug">
-            <Panel><Border Classes="tabmark" /><TextBlock Text="Debugging" VerticalAlignment="Center" Margin="9,0" /></Panel>
+          <Button Name="JumpDebug" Classes="paneltab" AutomationProperties.Name="Debugging" Click="OnJump" Tag="debug">
+            <Panel><Border Classes="tabmark" /><TextBlock Text="Debugging" VerticalAlignment="Center" Margin="7,0" /></Panel>
           </Button>
-          <Button Name="JumpSession" Classes="paneltab" Click="OnJump" Tag="session">
-            <Panel><Border Classes="tabmark" /><TextBlock Text="Session" VerticalAlignment="Center" Margin="9,0" /></Panel>
+          <Button Name="JumpSession" Classes="paneltab" AutomationProperties.Name="Session" Click="OnJump" Tag="session">
+            <Panel><Border Classes="tabmark" /><TextBlock Text="Session" VerticalAlignment="Center" Margin="7,0" /></Panel>
           </Button>
-          <Button Name="JumpModels" Classes="paneltab" Click="OnJump" Tag="models">
-            <Panel><Border Classes="tabmark" /><TextBlock Text="Models" VerticalAlignment="Center" Margin="9,0" /></Panel>
+          <Button Name="JumpModels" Classes="paneltab" AutomationProperties.Name="Models" Click="OnJump" Tag="models">
+            <Panel><Border Classes="tabmark" /><TextBlock Text="Models" VerticalAlignment="Center" Margin="7,0" /></Panel>
           </Button>
-          <Button Name="JumpRuntime" Classes="paneltab" Click="OnJump" Tag="runtime">
-            <Panel><Border Classes="tabmark" /><TextBlock Text="Runtime" VerticalAlignment="Center" Margin="9,0" /></Panel>
+          <Button Name="JumpRuntime" Classes="paneltab" AutomationProperties.Name="Runtime" Click="OnJump" Tag="runtime">
+            <Panel><Border Classes="tabmark" /><TextBlock Text="Runtime" VerticalAlignment="Center" Margin="7,0" /></Panel>
           </Button>
-          <Button Name="JumpServer" Classes="paneltab" Click="OnJump" Tag="server">
-            <Panel><Border Classes="tabmark" /><TextBlock Text="Server" VerticalAlignment="Center" Margin="9,0" /></Panel>
+          <Button Name="JumpServer" Classes="paneltab" AutomationProperties.Name="Server" Click="OnJump" Tag="server">
+            <Panel><Border Classes="tabmark" /><TextBlock Text="Server" VerticalAlignment="Center" Margin="7,0" /></Panel>
           </Button>
-          <Button Name="JumpAll" Classes="paneltab" Command="{Binding ShowAllSettingsCommand}" Classes.active="{Binding IsSearching}">
-            <Panel><Border Classes="tabmark" /><TextBlock Text="All settings" VerticalAlignment="Center" Margin="9,0" /></Panel>
+          <Button Name="JumpAll" Classes="paneltab" ToolTip.Tip="Every setting, in one list" AutomationProperties.Name="All settings" Command="{Binding ShowAllSettingsCommand}" Classes.active="{Binding IsSearching}">
+            <Panel><Border Classes="tabmark" /><TextBlock Text="All" VerticalAlignment="Center" Margin="7,0" /></Panel>
           </Button>
         </StackPanel>
+        </ScrollViewer>
       </Border>
       <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,14,0,0">
         <TextBlock Classes="muted" FontSize="{DynamicResource Font.Size.Small}" VerticalAlignment="Center" TextWrapping="Wrap"

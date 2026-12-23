@@ -102,7 +102,10 @@ public partial class SettingsView : UserControl
         open = _model?.IsSearching == true ? null : _jumped?.Section ?? open;
         foreach (var tab in row.Children.OfType<Button>())
         {
-            if (tab.Tag is string section) tab.Classes.Set("active", section == open);
+            if (tab.Tag is not string section) continue;
+            var opened = section == open && !tab.Classes.Contains("active");
+            tab.Classes.Set("active", section == open);
+            if (opened) tab.BringIntoView(); // with a wide font the row can be longer than the dialog
         }
     }
 
