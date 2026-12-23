@@ -40,17 +40,17 @@ public sealed partial class LanguageFeatures
     private Task<Wicked.Editor.Syntax.SemanticPalette>? _palette;
     private (TextMateSharp.Grammars.ThemeName Theme, string? Custom) _paletteFor;
 
-    /// <summary>The code colours the editors use: the setting's own palette, or the window theme's (and its token colours).</summary>
-    private static (TextMateSharp.Grammars.ThemeName Theme, string? Custom) CodeColours() =>
+    /// <summary>The code colors the editors use: the setting's own palette, or the window theme's (and its token colors).</summary>
+    private static (TextMateSharp.Grammars.ThemeName Theme, string? Custom) CodeColors() =>
         EditorServices.Ready.IsCompletedSuccessfully ? (EditorServices.Ready.Result.Syntax.Theme, EditorServices.Ready.Result.Syntax.CustomTheme) : (TextMateSharp.Grammars.ThemeName.DarkPlus, null);
 
-    /// <summary>The code colours changed since the semantic colours were worked out (a palette already in use only).</summary>
-    private bool PaletteIsStale => _palette is not null && CodeColours() != _paletteFor;
+    /// <summary>The code colors changed since the semantic colors were worked out (a palette already in use only).</summary>
+    private bool PaletteIsStale => _palette is not null && CodeColors() != _paletteFor;
 
-    /// <summary>The semantic token colours of the code theme in force, read once per theme on a worker.</summary>
+    /// <summary>The semantic token colors of the code theme in force, read once per theme on a worker.</summary>
     internal Task<Wicked.Editor.Syntax.SemanticPalette> SemanticPaletteAsync()
     {
-        var wanted = CodeColours();
+        var wanted = CodeColors();
         if (_palette is null || _paletteFor != wanted)
         {
             _paletteFor = wanted;

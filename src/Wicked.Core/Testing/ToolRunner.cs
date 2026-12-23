@@ -5,7 +5,7 @@ namespace Wicked.Core.Testing;
 
 /// <summary>
 /// The programs a test framework is run with, found on a PATH that a test can replace, and the variables added to their
-/// environment (no colour, no telemetry, no build servers left behind).
+/// environment (no color, no telemetry, no build servers left behind).
 /// </summary>
 public sealed class ToolEnv
 {

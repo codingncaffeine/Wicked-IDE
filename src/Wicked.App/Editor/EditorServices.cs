@@ -35,26 +35,26 @@ public sealed class EditorServices : IDisposable
         return services;
     }));
 
-    /// <summary>The editor's surface colours, from the window theme (the theme service sets them).</summary>
+    /// <summary>The editor's surface colors, from the window theme (the theme service sets them).</summary>
     public Wicked.Editor.View.EditorTheme EditorTheme { get; set; } = Wicked.Editor.View.EditorTheme.WickedDark;
 
-    /// <summary>The window theme's own code colours: a bundled palette, or an imported theme's tokenColors.</summary>
+    /// <summary>The window theme's own code colors: a bundled palette, or an imported theme's tokenColors.</summary>
     public ThemeName WindowCodeTheme { get; set; } = ThemeName.DarkPlus;
 
     public string? WindowCodeThemeJson { get; set; }
 
-    /// <summary>Applies the editor-wide settings: the font size, line height and ligatures, and the code colours.</summary>
+    /// <summary>Applies the editor-wide settings: the font size, line height and ligatures, and the code colors.</summary>
     public void Apply(WickedSettings settings)
     {
         var wanted = new EditorFontSettings((float)Math.Clamp(settings.FontSize, 6, 72), (float)Math.Clamp(settings.LineHeight, 1, 3), settings.FontLigatures);
         if (wanted != Fonts.Settings) Layout.Fonts = Fonts.With(wanted);
-        // Code colours chosen apart from the window theme win (D28); empty follows the theme.
+        // Code colors chosen apart from the window theme win (D28); empty follows the theme.
         var own = settings.CodeColorTheme.Length > 0;
         Syntax.Theme = own ? CodeTheme(settings.CodeColorTheme) : WindowCodeTheme;
         Syntax.CustomTheme = own ? null : WindowCodeThemeJson;
     }
 
-    /// <summary>The code colour theme a setting names; empty (the window theme's own) is Dark+, which Wicked Dark is built around.</summary>
+    /// <summary>The code color theme a setting names; empty (the window theme's own) is Dark+, which Wicked Dark is built around.</summary>
     public static ThemeName CodeTheme(string name) => Enum.TryParse<ThemeName>(name, ignoreCase: true, out var theme) ? theme : ThemeName.DarkPlus;
 
     /// <summary>Starts the services in the background now, so the first file opens without waiting.</summary>

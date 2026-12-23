@@ -59,7 +59,7 @@ public sealed class DiffEditorView : DockPanel
         _ = LoadAsync(original, modified, settings);
     }
 
-    /// <summary>The file compared (for its language's colours, and for a test to find the tab).</summary>
+    /// <summary>The file compared (for its language's colors, and for a test to find the tab).</summary>
     public string Path { get; }
 
     /// <summary>The diff shown, once worked out.</summary>

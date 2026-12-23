@@ -13,7 +13,7 @@ public static class ChatHighlighter
 
     public static CodeHighlighter Shared => Instance.Value;
 
-    /// <summary>The code colours (Settings, Code colours); blocks already on screen are highlighted again.</summary>
+    /// <summary>The code colors (Settings, Code colors); blocks already on screen are highlighted again.</summary>
     public static ThemeName Theme
     {
         get => _theme;

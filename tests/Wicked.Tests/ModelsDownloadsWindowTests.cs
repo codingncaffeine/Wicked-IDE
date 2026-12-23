@@ -9,7 +9,7 @@ public sealed class ModelsDownloadsWindowTests
 {
     [Trait("Tier", "Smoke")]
     [Fact]
-    public async Task ADownloadCanBePausedResumedAndCancelledFromItsCard()
+    public async Task ADownloadCanBePausedResumedAndCanceledFromItsCard()
     {
         Assert.SkipUnless(StandIns.CanRunEngine, "the stand-in engine is a shell script");
         using var profile = new TempProfile();
@@ -24,11 +24,11 @@ public sealed class ModelsDownloadsWindowTests
             world.Hub.ChunkDelay = TimeSpan.FromMilliseconds(40);
             var card = ModelsUi.Card(window, "Tiny Chat");
             var item = ((App.ViewModels.PickCard)card.DataContext!).Item;
-            Input.Click(window, ModelsUi.Labelled(card, "Install")!);
+            Input.Click(window, ModelsUi.Labeled(card, "Install")!);
 
             // Downloading: a pause and a cancel button replace Install, and the footer shows the progress.
             Assert.True(Ui.PumpUntil(() => item.Busy && item.Progress > 0.05 && ModelsUi.Named(card, "Pause") is not null, 20), "the download did not start");
-            Assert.Null(ModelsUi.Labelled(card, "Install"));
+            Assert.Null(ModelsUi.Labeled(card, "Install"));
             Assert.NotNull(ModelsUi.Named(card, "Cancel"));
             Assert.Equal(NoticeKind.Progress, shell.Notice?.Kind);
             Assert.Contains("Tiny Chat", shell.Notice!.Text, StringComparison.Ordinal);
@@ -47,7 +47,7 @@ public sealed class ModelsDownloadsWindowTests
             Input.Click(window, ModelsUi.Named(card, "Resume")!);
             Assert.True(Ui.PumpUntil(() => !item.Paused && item.Progress > frozen, 10), "it did not carry on");
             Input.Click(window, ModelsUi.Named(card, "Cancel")!);
-            Assert.True(Ui.PumpUntil(() => !item.Busy && ModelsUi.Labelled(card, "Install") is not null, 15), "the card did not return to Install");
+            Assert.True(Ui.PumpUntil(() => !item.Busy && ModelsUi.Labeled(card, "Install") is not null, 15), "the card did not return to Install");
             Assert.True(Ui.PumpUntil(() => !Directory.Exists(world.Store(profile.Paths)) || Directory.GetFiles(world.Store(profile.Paths), "*", SearchOption.AllDirectories).Length == 0, 5),
                 "files were left behind");
             Assert.Null(shell.Notice is { Kind: NoticeKind.Progress } ? shell.Notice : null);
@@ -55,7 +55,7 @@ public sealed class ModelsDownloadsWindowTests
 
             // Run to the end this time.
             world.Hub.ChunkDelay = TimeSpan.Zero;
-            Input.Click(window, ModelsUi.Labelled(card, "Install")!);
+            Input.Click(window, ModelsUi.Labeled(card, "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !item.Busy, 30), "the install did not finish");
             Assert.True(Ui.PumpUntil(() => ModelsUi.Card(window, "Tiny Chat").GetVisualDescendantsText().Contains("Installed"), 5));
             window.Close();

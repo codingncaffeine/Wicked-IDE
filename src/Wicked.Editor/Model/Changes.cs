@@ -37,7 +37,7 @@ public readonly record struct Selection(int Anchor, int Active, int Column = -1,
 public static class ChangeSet
 {
     /// <summary>Sorts and checks a change set; overlapping changes are a programming error.</summary>
-    public static ImmutableArray<TextChange> Normalise(IEnumerable<TextChange> changes)
+    public static ImmutableArray<TextChange> Normalize(IEnumerable<TextChange> changes)
     {
         var sorted = changes.Where(c => c.RemovedLength > 0 || c.Inserted.Length > 0).OrderBy(c => c.Offset).ThenBy(c => c.RemovedLength).ToImmutableArray();
         for (var i = 1; i < sorted.Length; i++)
@@ -48,7 +48,7 @@ public static class ChangeSet
         return sorted;
     }
 
-    /// <summary>Applies a normalised change set; the last change first, so every offset stays in the old text's coordinates.</summary>
+    /// <summary>Applies a normalized change set; the last change first, so every offset stays in the old text's coordinates.</summary>
     public static Rope Apply(Rope text, ImmutableArray<TextChange> changes)
     {
         for (var i = changes.Length - 1; i >= 0; i--)

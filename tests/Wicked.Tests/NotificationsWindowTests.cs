@@ -19,7 +19,7 @@ public sealed class NotificationsWindowTests
         return found ?? throw new InvalidOperationException($"No visible {typeof(T).Name} called {name}");
     }
 
-    private static Button? ButtonLabelled(Window window, string content) =>
+    private static Button? ButtonLabeled(Window window, string content) =>
         window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Content as string == content && b.IsEffectivelyVisible);
 
     private static IEnumerable<string> Headings(Window window) =>
@@ -56,7 +56,7 @@ public sealed class NotificationsWindowTests
             ModelsUi.Shot(window, "notifications-list");
 
             // The app notice's button opens the release notes; the other offers Dismiss, which clears it.
-            Input.Click(window, ButtonLabelled(window, "Open release notes")!);
+            Input.Click(window, ButtonLabeled(window, "Open release notes")!);
             Assert.True(Ui.PumpUntil(() => opened.Count == 1, 5));
             Assert.Equal("https://example.test/releases/v9", opened[0]);
             var dismiss = window.GetVisualDescendants().OfType<Button>().Where(b => b.Content as string == "Dismiss" && b.IsEffectivelyVisible).ToList();
@@ -91,7 +91,7 @@ public sealed class NotificationsWindowTests
             var start = shell.Models.StartAsync(allowNetwork: false);
             Assert.True(Ui.PumpUntil(() => start.IsCompleted, 20));
             var model = world.Catalog.Models.First(m => m.Repo == ModelWorld.Coder);
-            Task.Run(() => shell.Models.Services.InstallModelAsync(model, model.Tiers.First(t => t.Quant == "Q8_0"), licenceAccepted: true)).GetAwaiter().GetResult();
+            Task.Run(() => shell.Models.Services.InstallModelAsync(model, model.Tiers.First(t => t.Quant == "Q8_0"), licenseAccepted: true)).GetAwaiter().GetResult();
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1, 10));
             world.Hub.Repo(ModelWorld.Coder).Upload("rev2", "Tiny-Coder-Q8_0.gguf", StandIns.Weights(1_700_000, 3), "Retrained on more code");
 
@@ -100,8 +100,8 @@ public sealed class NotificationsWindowTests
             Input.Click(window, check);
             Assert.True(Ui.PumpUntil(() => shell.Notices.All.Any(n => n.Key == "model-update:" + ModelWorld.Coder), 15), Control<TextBlock>(window, "NotificationsStatus").Text);
             Assert.Equal("1 update available", Control<TextBlock>(window, "NotificationsStatus").Text);
-            Assert.NotNull(ButtonLabelled(window, "Update"));
-            Assert.NotNull(ButtonLabelled(window, "Don't tell me about this model"));
+            Assert.NotNull(ButtonLabeled(window, "Update"));
+            Assert.NotNull(ButtonLabeled(window, "Don't tell me about this model"));
             ModelsUi.Shot(window, "notifications-update");
 
             // "What's new in your models": the commit it is at, the one on offer, the size change, the commit's title.
@@ -139,7 +139,7 @@ public sealed class NotificationsWindowTests
             var engine = Task.Run(async () =>
             {
                 var e = await shell.Models.Services.EnsureEngineAsync();
-                await shell.Models.Services.InstallModelAsync(model, model.Tiers.First(t => t.Quant == "Q8_0"), licenceAccepted: true);
+                await shell.Models.Services.InstallModelAsync(model, model.Tiers.First(t => t.Quant == "Q8_0"), licenseAccepted: true);
                 return e;
             }).GetAwaiter().GetResult();
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(engine.ServerPath)!, "fake.json"), JsonSerializer.Serialize(new { reply = "ok" }));
@@ -177,7 +177,7 @@ public sealed class NotificationsWindowTests
             Assert.True(Ui.PumpUntil(() => start.IsCompleted, 10));
             Assert.True(Ui.PumpUntil(() => shell.Models.Ready, 20));
             var model = world.Catalog.Models.First(m => m.Repo == ModelWorld.Coder);
-            Task.Run(() => shell.Models.Services.InstallModelAsync(model, model.Tiers.First(t => t.Quant == "Q8_0"), licenceAccepted: true)).GetAwaiter().GetResult();
+            Task.Run(() => shell.Models.Services.InstallModelAsync(model, model.Tiers.First(t => t.Quant == "Q8_0"), licenseAccepted: true)).GetAwaiter().GetResult();
             Input.Click(window, window.FindControl<Button>("RailModels")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1, 10));
             var row = shell.Models.Installed.Single();

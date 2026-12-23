@@ -202,8 +202,8 @@ internal static class ControlApi
             string repo;
             string title;
             Func<bool, Task> install;
-            string? licenceId;
-            string? licenceUrl;
+            string? licenseId;
+            string? licenseUrl;
             if (model is not null)
             {
                 var tier = quant is null ? ModelFit.DefaultTier(model, services.State.Hardware) : model.Tiers.FirstOrDefault(t => string.Equals(t.Quant, quant, StringComparison.OrdinalIgnoreCase));
@@ -215,8 +215,8 @@ internal static class ControlApi
 
                 repo = model.Repo;
                 title = $"{model.Name} {tier.Quant}";
-                licenceId = model.LicenseId;
-                licenceUrl = model.LicenseUrl;
+                licenseId = model.LicenseId;
+                licenseUrl = model.LicenseUrl;
                 install = accepted => services.InstallCatalogAsync(model, tier, accepted, ct);
             }
             else if (name.Count(c => c == '/') == 1)
@@ -233,8 +233,8 @@ internal static class ControlApi
 
                 repo = name;
                 title = $"{name[(name.IndexOf('/') + 1)..]} {variant.Quant}"; // not a path: a repo id
-                licenceId = detail.Model.License;
-                licenceUrl = null;
+                licenseId = detail.Model.License;
+                licenseUrl = null;
                 install = accepted => services.InstallFromHubAsync(name, variant, detail.Model, accepted, ct);
             }
             else
@@ -243,9 +243,9 @@ internal static class ControlApi
                 return;
             }
 
-            if (!request.AcceptLicence && await services.LicenceNeededAsync(repo, title, licenceId, licenceUrl, repo, ct).ConfigureAwait(false) is { } needed)
+            if (!request.AcceptLicense && await services.LicenseNeededAsync(repo, title, licenseId, licenseUrl, repo, ct).ConfigureAwait(false) is { } needed)
             {
-                await Send(new PullEvent("licence", $"{needed.ModelName} is released under the {needed.LicenseId} licence, which has terms of use. Read them at {needed.Url}.", null, true, "licence")).ConfigureAwait(false);
+                await Send(new PullEvent("license", $"{needed.ModelName} is released under the {needed.LicenseId} license, which has terms of use. Read them at {needed.Url}.", null, true, "license")).ConfigureAwait(false);
                 return;
             }
 
@@ -261,7 +261,7 @@ internal static class ControlApi
             {
                 try
                 {
-                    await install(request.AcceptLicence).ConfigureAwait(false);
+                    await install(request.AcceptLicense).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -289,9 +289,9 @@ internal static class ControlApi
         }
         catch (OperationCanceledException)
         {
-            // The caller hung up: the install it started is cancelled with the request.
+            // The caller hung up: the install it started is canceled with the request.
         }
-        catch (Exception ex) when (ex is IOException or HubException or HttpRequestException or LicenceNotAcceptedException or EngineInstallException)
+        catch (Exception ex) when (ex is IOException or HubException or HttpRequestException or LicenseNotAcceptedException or EngineInstallException)
         {
             if (!http.Response.HasStarted || !ct.IsCancellationRequested) await Send(new PullEvent("error", ex.Message, null, true, ex.GetType().Name)).ConfigureAwait(false);
         }

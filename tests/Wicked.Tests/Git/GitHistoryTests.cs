@@ -81,7 +81,7 @@ public sealed class GitHistoryTests
             rows.Select(Describe));
 
         Assert.Equal(2, rows[0].LaneCount);
-        // The branch keeps its colour down the page, and the merged-in branch has another.
+        // The branch keeps its color down the page, and the merged-in branch has another.
         Assert.Equal(rows[0].Color, rows[2].Color);
         Assert.NotEqual(rows[1].Color, rows[2].Color);
 

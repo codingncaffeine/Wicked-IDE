@@ -9,13 +9,13 @@ using Wicked.Core.Lsp;
 namespace Wicked.Core.Debug;
 
 /// <summary>A request the debug adapter answered with an error, or that could not be answered because the adapter went away.</summary>
-public sealed class DapException(string message, string? command = null, bool cancelled = false, int? errorId = null) : IOException(message)
+public sealed class DapException(string message, string? command = null, bool canceled = false, int? errorId = null) : IOException(message)
 {
     /// <summary>The request that failed.</summary>
     public string? Command { get; } = command;
 
-    /// <summary>The adapter said the request was cancelled (an answer with the message <c>cancelled</c>).</summary>
-    public bool Cancelled { get; } = cancelled;
+    /// <summary>The adapter said the request was canceled (an answer with the message <c>canceled</c>).</summary>
+    public bool Canceled { get; } = canceled;
 
     /// <summary>The adapter's own number for the error, when it gave one.</summary>
     public int? ErrorId { get; } = errorId;
@@ -25,7 +25,7 @@ public sealed class DapException(string message, string? command = null, bool ca
 /// The Debug Adapter Protocol's wire: the same <c>Content-Length</c> framing the language servers use, carrying messages with
 /// a <c>seq</c> number and a <c>type</c> of request, response or event. One reader task parses frames and dispatches them; one
 /// writer task sends queued frames in order, so callers never block on the pipe. Requests are matched to answers by
-/// <c>request_seq</c>; cancelling a request's token sends a <c>cancel</c> request when the adapter supports it and ends the
+/// <c>request_seq</c>; canceling a request's token sends a <c>cancel</c> request when the adapter supports it and ends the
 /// wait at once either way.
 /// </summary>
 /// <remarks>
@@ -266,7 +266,7 @@ public sealed class DapConnection : IAsyncDisposable
             if (error.TryGetProperty("format", out var format) && format.ValueKind == JsonValueKind.String) text = Format(format.GetString()!, error.TryGetProperty("variables", out var vars) ? vars : default);
         }
 
-        waiting.TrySetException(new DapException(text, command, cancelled: text == "cancelled", errorId: id));
+        waiting.TrySetException(new DapException(text, command, canceled: text == "cancelled", errorId: id));
     }
 
     /// <summary>An error's <c>format</c> with its <c>{name}</c> placeholders filled from <c>variables</c>.</summary>

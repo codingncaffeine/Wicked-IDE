@@ -69,13 +69,13 @@ public sealed class CliTests
     }
 
     [Fact(Timeout = 90_000)]
-    public async Task PullAsksBeforeATermsLicenceInstallsOnYesAndRefusesOnNo()
+    public async Task PullAsksBeforeATermsLicenseInstallsOnYesAndRefusesOnNo()
     {
         await using var rig = await GatewayRig.StartAsync();
 
         var no = await RunAsync(rig.Profile.Paths, "n\n", null, "pull", "tiny-quick");
         Assert.Equal(1, no.Code);
-        Assert.Contains("gemma licence", no.Out, StringComparison.Ordinal);
+        Assert.Contains("gemma license", no.Out, StringComparison.Ordinal);
         Assert.Contains("Not installed.", no.Out, StringComparison.Ordinal);
         Assert.DoesNotContain(rig.Daemon.Services.State.Installed, m => m.Id == ModelWorld.Quick);
 
@@ -84,7 +84,7 @@ public sealed class CliTests
         Assert.Contains("is installed", yes.Out, StringComparison.Ordinal);
         Assert.Contains(rig.Daemon.Services.State.Installed, m => m.Id == ModelWorld.Quick);
 
-        // A permissive licence needs no question, a repo is accepted as it stands, and the failures say what is wrong.
+        // A permissive license needs no question, a repo is accepted as it stands, and the failures say what is wrong.
         var coder = await RunAsync(rig.Profile.Paths, "", null, "pull", "tiny-chat:Q4_K_M");
         Assert.Equal(0, coder.Code);
         var quant = await RunAsync(rig.Profile.Paths, "", null, "pull", "tiny-chat:Q99");

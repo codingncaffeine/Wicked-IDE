@@ -388,35 +388,35 @@ public sealed partial class ModelServices : IAsyncDisposable
     // ── Installing ───────────────────────────────────────────────────────────────────────────────
 
     /// <summary>Installs a pick: the engine if needed, then the model's files (verified), then its manifest. A code completion companion is a pick of its own, installed from its own card.</summary>
-    public async Task InstallAsync(Pick pick, CancellationToken ct = default, bool licenceAccepted = false)
+    public async Task InstallAsync(Pick pick, CancellationToken ct = default, bool licenseAccepted = false)
     {
         using var session = Begin(pick.Model.Repo, ct);
         await EnsureEngineForAsync(pick.Model, session.Token).ConfigureAwait(false);
-        await InstallModelAsync(pick.Model, pick.Tier, licenceAccepted, session.Token).ConfigureAwait(false);
+        await InstallModelAsync(pick.Model, pick.Tier, licenseAccepted, session.Token).ConfigureAwait(false);
     }
 
     /// <summary>Installs one catalog model at one quant, the engine first when there is none (what the Browse page's Install does).</summary>
-    public async Task InstallCatalogAsync(CatalogModel model, QuantTier tier, bool licenceAccepted = false, CancellationToken ct = default)
+    public async Task InstallCatalogAsync(CatalogModel model, QuantTier tier, bool licenseAccepted = false, CancellationToken ct = default)
     {
         using var session = Begin(model.Repo, ct);
         await EnsureEngineForAsync(model, session.Token).ConfigureAwait(false);
-        await InstallModelAsync(model, tier, licenceAccepted, session.Token).ConfigureAwait(false);
+        await InstallModelAsync(model, tier, licenseAccepted, session.Token).ConfigureAwait(false);
     }
 
     /// <summary>Installs one catalog model at one quant (the engine is the caller's business here).</summary>
     public Task InstallModelAsync(CatalogModel model, QuantTier tier, CancellationToken ct = default) =>
-        InstallModelAsync(model, tier, licenceAccepted: false, ct);
+        InstallModelAsync(model, tier, licenseAccepted: false, ct);
 
-    public Task InstallModelAsync(CatalogModel model, QuantTier tier, bool licenceAccepted, CancellationToken ct = default) =>
+    public Task InstallModelAsync(CatalogModel model, QuantTier tier, bool licenseAccepted, CancellationToken ct = default) =>
         InstallFilesAsync(
             model.Repo, model.Repo, model.Revision, tier.Files.Select(f => (f.Path, f.Size, f.Sha256)).ToList(), $"{model.Name} {tier.Quant}", model.Name,
-            model.LicenseId, model.LicenseUrl, model.Gated, model.Id, licenceAccepted, ct);
+            model.LicenseId, model.LicenseUrl, model.Gated, model.Id, licenseAccepted, ct);
 
     /// <summary>
     /// Installs one quant of a Hugging Face repo that is not in the catalog (the engine first when there is none): the repo's
     /// current commit, the variant's files with the hashes the Hub lists for them.
     /// </summary>
-    public async Task InstallFromHubAsync(string repo, GgufVariant variant, HubModel? info = null, bool licenceAccepted = false, CancellationToken ct = default)
+    public async Task InstallFromHubAsync(string repo, GgufVariant variant, HubModel? info = null, bool licenseAccepted = false, CancellationToken ct = default)
     {
         using var session = Begin(repo, ct);
         info ??= await _hub.GetModelAsync(repo, session.Token).ConfigureAwait(false);
@@ -424,11 +424,11 @@ public sealed partial class ModelServices : IAsyncDisposable
         var name = repo[(repo.IndexOf('/') + 1)..]; // not a path: a repo id
         await InstallFilesAsync(
             repo, repo, info.Sha, variant.Files.Select(f => (f.Path, f.Size, f.LfsSha256)).ToList(), $"{name} {variant.Quant}", name,
-            info.License, null, info.Gated != Gating.None, null, licenceAccepted, ct).ConfigureAwait(false);
+            info.License, null, info.Gated != Gating.None, null, licenseAccepted, ct).ConfigureAwait(false);
     }
 
-    /// <summary>The licence the user has to accept before this model may be downloaded, or null when it is permissive or was accepted before.</summary>
-    public async Task<LicenceRequest?> LicenceNeededAsync(string modelId, string name, string? licenseId, string? licenseUrl, string? hubRepo, CancellationToken ct = default)
+    /// <summary>The license the user has to accept before this model may be downloaded, or null when it is permissive or was accepted before.</summary>
+    public async Task<LicenseRequest?> LicenseNeededAsync(string modelId, string name, string? licenseId, string? licenseUrl, string? hubRepo, CancellationToken ct = default)
     {
         if (Licenses.IsPermissive(licenseId)) return null;
         foreach (var store in AllStores())
@@ -443,7 +443,7 @@ public sealed partial class ModelServices : IAsyncDisposable
             }
         }
 
-        return new LicenceRequest(name, Licenses.Display(licenseId), Licenses.LinkFor(licenseId, licenseUrl, hubRepo));
+        return new LicenseRequest(name, Licenses.Display(licenseId), Licenses.LinkFor(licenseId, licenseUrl, hubRepo));
     }
 
     private List<ModelStore> AllStores()
@@ -453,7 +453,7 @@ public sealed partial class ModelServices : IAsyncDisposable
 
     private async Task InstallFilesAsync(
         string id, string repo, string revision, IReadOnlyList<(string Path, long Size, string? Sha256)> files, string title, string name,
-        string? licenseId, string? licenseUrl, bool gated, string? catalogId, bool licenceAccepted, CancellationToken ct)
+        string? licenseId, string? licenseUrl, bool gated, string? catalogId, bool licenseAccepted, CancellationToken ct)
     {
         using var session = Begin(id, ct);
         var token = session.Token;
@@ -462,9 +462,9 @@ public sealed partial class ModelServices : IAsyncDisposable
         Busy(id, true);
         try
         {
-            if (!licenceAccepted && await LicenceNeededAsync(id, name, licenseId, licenseUrl, repo, token).ConfigureAwait(false) is { } needed)
+            if (!licenseAccepted && await LicenseNeededAsync(id, name, licenseId, licenseUrl, repo, token).ConfigureAwait(false) is { } needed)
             {
-                throw new LicenceNotAcceptedException(needed);
+                throw new LicenseNotAcceptedException(needed);
             }
 
             if (gated && Token is null) throw new AuthRequiredException(repo);
@@ -483,7 +483,7 @@ public sealed partial class ModelServices : IAsyncDisposable
                 var done = before;
                 void OnChanged(object? sender, DownloadSnapshot s)
                 {
-                    if (s.Id != job || s.State is DownloadState.Paused or DownloadState.Cancelled) return;
+                    if (s.Id != job || s.State is DownloadState.Paused or DownloadState.Canceled) return;
                     var fraction = total > 0 ? (done + s.BytesDone) / (double)total : (double?)null;
                     var rate = s.BytesPerSecond > 0 ? $", {s.BytesPerSecond / 1_048_576:0.0} MB/s" : "";
                     Progress?.Invoke(new InstallProgress(id, $"Downloading {title}{rate}", fraction));
@@ -493,7 +493,7 @@ public sealed partial class ModelServices : IAsyncDisposable
                 try
                 {
                     var result = await Downloads.WaitAsync(job, token).ConfigureAwait(false);
-                    if (result.State == DownloadState.Cancelled) throw new InstallCancelledException(id);
+                    if (result.State == DownloadState.Canceled) throw new InstallCanceledException(id);
                     if (result.State != DownloadState.Done) throw DownloadFailure(repo, result);
                 }
                 finally
@@ -513,7 +513,7 @@ public sealed partial class ModelServices : IAsyncDisposable
         catch (OperationCanceledException)
         {
             await AbandonAsync(id, session.Job, fetched).ConfigureAwait(false);
-            throw new InstallCancelledException(id);
+            throw new InstallCanceledException(id);
         }
         finally
         {
@@ -529,7 +529,7 @@ public sealed partial class ModelServices : IAsyncDisposable
         return new IOException(error);
     }
 
-    /// <summary>A cancelled install leaves nothing behind: the running job goes (and its partial file), and so do shards this install had finished.</summary>
+    /// <summary>A canceled install leaves nothing behind: the running job goes (and its partial file), and so do shards this install had finished.</summary>
     private async Task AbandonAsync(string id, string? job, List<string> fetched)
     {
         if (job is not null) await Downloads.CancelAsync(job).ConfigureAwait(false);
@@ -550,7 +550,7 @@ public sealed partial class ModelServices : IAsyncDisposable
             RemoveEmptyFolders(path, Store.Root);
         }
 
-        Log.Info($"Install of {id} cancelled");
+        Log.Info($"Install of {id} canceled");
     }
 
     private static void RemoveEmptyFolders(string folder, string stop)

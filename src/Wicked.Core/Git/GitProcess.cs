@@ -160,7 +160,7 @@ public static class GitProcess
         }
         catch (OperationCanceledException)
         {
-            env.Log.Append(new GitLogEntry(DateTimeOffset.Now, workingDirectory, command, -1, started.Elapsed, "cancelled"));
+            env.Log.Append(new GitLogEntry(DateTimeOffset.Now, workingDirectory, command, -1, started.Elapsed, "canceled"));
             throw;
         }
         catch (System.ComponentModel.Win32Exception ex)

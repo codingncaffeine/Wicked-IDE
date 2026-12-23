@@ -33,7 +33,7 @@ smoke_one() {
     case $artifact in
         *.tar.gz|*.pkg.tar.zst|*.pkg.tar.xz) bsdtar -xf "$artifact" -C "$tmp" 2>/dev/null || tar -xf "$artifact" -C "$tmp" ;;
         *.deb) dpkg-deb -x "$artifact" "$tmp" ;;
-        *) fail "unrecognised artifact type"; return 1 ;;
+        *) fail "unrecognized artifact type"; return 1 ;;
     esac || { fail "could not unpack"; return 1; }
 
     payload=$(find "$tmp" -name wicked -type f -perm -u+x -printf '%h\n' | grep -v '/usr/bin$' | head -1)

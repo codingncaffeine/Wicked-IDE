@@ -141,7 +141,7 @@ public sealed class RunControlWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
-    public async Task TheControlGivesWayWhenTheTitleBarIsNarrowAndNeverCoversTheCommandCentre()
+    public async Task TheControlGivesWayWhenTheTitleBarIsNarrowAndNeverCoversTheCommandCenter()
     {
         using var profile = new TempProfile();
         using var box = new Sandbox();
@@ -150,12 +150,12 @@ public sealed class RunControlWindowTests
         {
             var (window, _) = WorkbenchWindowTests.OpenWorkbench(profile, box.Root);
             var controls = Named<Grid>(window, "RunControls");
-            var centre = Named<Button>(window, "CommandCentre");
+            var center = Named<Button>(window, "CommandCenter");
             var buttons = Named<StackPanel>(window, "TitleButtons");
             Assert.True(controls.IsEffectivelyVisible && Named<Button>(window, "RunTarget").IsEffectivelyVisible, "hidden at the usual width");
             var left = controls.TranslatePoint(default, window)!.Value.X;
             var right = left + controls.Bounds.Width;
-            Assert.True(left >= centre.TranslatePoint(default, window)!.Value.X + centre.Bounds.Width, "over the command centre");
+            Assert.True(left >= center.TranslatePoint(default, window)!.Value.X + center.Bounds.Width, "over the command center");
             Assert.True(right <= buttons.TranslatePoint(default, window)!.Value.X + 0.5, "over the window buttons");
             // "Current File" is read in full at the usual width, not cut short.
             var name = Named<TextBlock>(window, "RunTargetText");

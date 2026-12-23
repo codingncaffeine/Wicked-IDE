@@ -42,9 +42,9 @@ public sealed class CliApp(WickedPaths paths, TextWriter stdout, TextWriter stde
           serve --stop               Ask the running daemon to stop.
           status                     Say whether the daemon is running, and which build.
           paths                      Print the folders Wicked uses for this profile.
-          --version                  Print the version and licence, then exit.
+          --version                  Print the version and license, then exit.
 
-        pull accepts --accept-licence to agree to a model's terms without being asked.
+        pull accepts --accept-license to agree to a model's terms without being asked.
         """;
 
     public async Task<int> RunAsync(IReadOnlyList<string> args, CancellationToken ct)
@@ -64,7 +64,7 @@ public sealed class CliApp(WickedPaths paths, TextWriter stdout, TextWriter stde
         if (args.Any(a => a is "--version" or "-V"))
         {
             await stdout.WriteLineAsync($"wicked-cli {BuildInfo.Stamp}").ConfigureAwait(false);
-            await stdout.WriteLineAsync(BuildInfo.Licence).ConfigureAwait(false);
+            await stdout.WriteLineAsync(BuildInfo.License).ConfigureAwait(false);
             return 0;
         }
 
@@ -269,14 +269,15 @@ public sealed class CliApp(WickedPaths paths, TextWriter stdout, TextWriter stde
                 {
                     if (lineOpen) await stdout.WriteLineAsync().ConfigureAwait(false);
                     lineOpen = false;
-                    if (ev.Phase != "licence") await (ev.Phase == "error" ? stderr : stdout).WriteLineAsync(ev.Message).ConfigureAwait(false);
+                    if (ev.Phase is not ("license" or "licence")) await (ev.Phase == "error" ? stderr : stdout).WriteLineAsync(ev.Message).ConfigureAwait(false);
                 }
             }
 
             if (lineOpen) await stdout.WriteLineAsync().ConfigureAwait(false);
-            if (last is { Phase: "licence" } licence)
+            // "licence" is how a daemon from 0.0.6 or older, still running after an upgrade, spells the phase.
+            if (last is { Phase: "license" or "licence" } license)
             {
-                await stdout.WriteLineAsync(licence.Message).ConfigureAwait(false);
+                await stdout.WriteLineAsync(license.Message).ConfigureAwait(false);
                 await stdout.WriteAsync("Accept and install? [y/N] ").ConfigureAwait(false);
                 var answer = await stdin.ReadLineAsync(ct).ConfigureAwait(false);
                 if (answer is not null && answer.Trim().StartsWith('y')) accept = true;

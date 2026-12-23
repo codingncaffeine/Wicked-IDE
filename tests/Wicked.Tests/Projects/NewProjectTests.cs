@@ -154,7 +154,7 @@ public sealed class NewProjectBrowseTests
 
     [Trait("Tier", "Window")]
     [Fact]
-    public async Task BrowseNeverGreysOutWhenAPickerNeverAnswersAndAFailedPickerSaysSo()
+    public async Task BrowseNeverGraysOutWhenAPickerNeverAnswersAndAFailedPickerSaysSo()
     {
         using var profile = new TempProfile();
         await Ui.Run(() =>
@@ -167,13 +167,13 @@ public sealed class NewProjectBrowseTests
             Input.Click(window, window.GetVisualDescendants().OfType<Button>().First(b => b.Name == "WelcomeNewProject" && b.IsEffectivelyVisible));
             Assert.True(Ui.PumpUntil(() => shell.NewProject.IsOpen && shell.NewProject.Templates.Count > 0, 10), "New Project did not open");
             var browse = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "BrowseLocation");
-            Assert.True(browse.IsEffectivelyEnabled, "greyed out before anything was clicked");
+            Assert.True(browse.IsEffectivelyEnabled, "grayed out before anything was clicked");
 
             // The first picker never answers: Browse stays usable, and a second click asks again and is answered.
             Input.Click(window, browse);
             Ui.Pump(0.2);
             Assert.Equal(1, dialogs.Asked);
-            Assert.True(browse.IsEffectivelyEnabled, "greyed out while a picker hangs");
+            Assert.True(browse.IsEffectivelyEnabled, "grayed out while a picker hangs");
             Input.Click(window, browse);
             Assert.True(Ui.PumpUntil(() => shell.NewProject.Location == "/home/u/elsewhere", 5), shell.NewProject.Location);
 

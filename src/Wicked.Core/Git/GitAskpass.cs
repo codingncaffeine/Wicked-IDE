@@ -57,7 +57,7 @@ public sealed class AskpassRelay : IDisposable
     /// <summary>Whether this platform can relay (a Unix with named pipes); on Windows git uses the credential manager it ships with.</summary>
     public static bool IsSupported => !OperatingSystem.IsWindows();
 
-    /// <summary>Answers a question: the reply, or null when the user cancelled. Called on a pool thread.</summary>
+    /// <summary>Answers a question: the reply, or null when the user canceled. Called on a pool thread.</summary>
     public Func<AskpassRequest, Task<string?>>? Handler { get; set; }
 
     public string ScriptPath { get; }

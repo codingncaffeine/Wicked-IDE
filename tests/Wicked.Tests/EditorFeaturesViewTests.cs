@@ -9,7 +9,7 @@ namespace Wicked.Tests;
 public sealed class EditorFeaturesViewTests
 {
     [Fact]
-    public void AnOverrideColoursExactlyOneCharacter()
+    public void AnOverrideColorsExactlyOneCharacter()
     {
         var segments = LineShaper.Segments("f(a)", null, null, 0xFF111111, new ColorOverrides([1, 3], [0xFFFFD700, 0xFFFFD700]));
         Assert.Equal([(0, 1, 0xFF111111u), (1, 2, 0xFFFFD700u), (2, 3, 0xFF111111u), (3, 4, 0xFFFFD700u)], segments.Select(s => (s.Start, s.End, s.Color)));

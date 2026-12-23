@@ -56,7 +56,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             if (e.PropertyName != nameof(Workbench.Root)) return;
             OnPropertyChanged(nameof(Title));
             OnPropertyChanged(nameof(WorkspaceName));
-            OnPropertyChanged(nameof(CommandCentreText));
+            OnPropertyChanged(nameof(CommandCenterText));
         };
         Output = new OutputLog();
         Language = new LanguageFeatures(Workbench, paths, Output, Notices);
@@ -253,7 +253,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             }),
             new("workbench.actions.view.problems", "View", "Show Problems", null, () => Sync(() => BottomPanel.Toggle(PanelIds.Problems))),
             new("workbench.action.output.toggleOutput", "View", "Show Output", "Ctrl+Shift+U", () => Sync(() => BottomPanel.Toggle(PanelIds.Output))),
-            new("workbench.action.toggleMaximizedPanel", "View", "Maximise Panel", null, () => Sync(() => BottomPanel.IsMaximized = !BottomPanel.IsMaximized)),
+            new("workbench.action.toggleMaximizedPanel", "View", "Maximize Panel", null, () => Sync(() => BottomPanel.IsMaximized = !BottomPanel.IsMaximized)),
             new("wicked.toggleAssistant", "View", "Toggle Assistant", "Ctrl+L", () => Sync(ToggleAssistant)),
             new("workbench.view.explorer", "View", "Show Explorer", "Ctrl+Shift+E", () => Sync(() => Navigate(ShellRoutes.Explorer))),
             new("workbench.view.search", "View", "Show Search", "Ctrl+Shift+F", () => Sync(ShowSearch)),
@@ -277,7 +277,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             new("workbench.action.openSettings", "Preferences", "Open Settings", "Ctrl+OemComma", () => Sync(() => SettingsOpen = true)),
             new("workbench.action.openSettingsJson", "Preferences", "Open Settings (JSON)", null, OpenSettingsJsonAsync),
             new("workbench.action.selectTheme", "Preferences", "Color Theme", "Ctrl+K Ctrl+T", () => Sync(PickTheme)),
-            new("wicked.selectCodeColours", "Preferences", "Code Colours", null, () => Sync(PickCodeColours)),
+            new("wicked.selectCodeColors", "Preferences", "Code Colors", null, () => Sync(PickCodeColors)),
             new("wicked.openStylePack", "Preferences", "Open Style Pack (AXAML)", null, OpenStylePackAsync),
             new("workbench.action.focusNextPart", "View", "Focus Next Part", "F6", () => Sync(() => FocusPartRequested?.Invoke(1))),
             new("workbench.action.focusPreviousPart", "View", "Focus Previous Part", "Shift+F6", () => Sync(() => FocusPartRequested?.Invoke(-1))),
@@ -333,7 +333,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private DispatcherTimer? _settingsSettle;
     private DispatcherTimer? _keysSettle;
 
-    /// <summary>Puts settings in force everywhere: the editor services (fonts, code colours), every editor, the workbench.</summary>
+    /// <summary>Puts settings in force everywhere: the editor services (fonts, code colors), every editor, the workbench.</summary>
     public async Task ApplySettingsAsync(WickedSettings settings)
     {
         var keymapChanged = Settings.Keymap != settings.Keymap;
@@ -354,7 +354,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         var services = await EditorServices.Ready;
         ApplyTheme(EffectiveTheme(settings), services);
         services.Apply(settings);
-        Language.ApplySettings(settings); // again, now the code colours are known: the semantic colours follow them
+        Language.ApplySettings(settings); // again, now the code colors are known: the semantic colors follow them
         foreach (var tab in Workbench.AllTabs) tab.Editor?.ApplySettings(settings);
     }
 
@@ -516,8 +516,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         await Workbench.OpenAsync(path);
     }
 
-    /// <summary>Code colours: the code colour palettes, each previewed as the selection moves, kept on Enter, undone on Escape.</summary>
-    private void PickCodeColours()
+    /// <summary>Code colors: the code color palettes, each previewed as the selection moves, kept on Enter, undone on Escape.</summary>
+    private void PickCodeColors()
     {
         var before = Settings;
         var names = new List<(string Value, string Label)> { ("", "Wicked Dark (the theme's own)") };
@@ -526,7 +526,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             () => UpdateSettingsAsync(s => s with { CodeColorTheme = n.Value }),
             () => _ = ApplySettingsAsync(Settings with { CodeColorTheme = n.Value }))).ToList();
         var current = Math.Max(0, names.FindIndex(n => n.Value == before.CodeColorTheme));
-        QuickInput.OpenList("Select a colour theme for code (arrows preview it)", items, current, () => _ = ApplySettingsAsync(before));
+        QuickInput.OpenList("Select a color theme for code (arrows preview it)", items, current, () => _ = ApplySettingsAsync(before));
         PaletteRequested?.Invoke("");
     }
 
@@ -732,7 +732,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public string WorkspaceName => Workbench.Root is { } root ? Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar)) : "";
 
-    public string CommandCentreText => Workbench.Root is null ? "Search files, commands and models" : $"Search {WorkspaceName}";
+    public string CommandCenterText => Workbench.Root is null ? "Search files, commands and models" : $"Search {WorkspaceName}";
 
     public string VersionText { get; } = "Wicked " + BuildInfo.Version.Split('+')[0];
 

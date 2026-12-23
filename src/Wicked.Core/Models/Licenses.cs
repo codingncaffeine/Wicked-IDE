@@ -1,8 +1,8 @@
 namespace Wicked.Core.Models;
 
 /// <summary>
-/// Which licences install without asking (D8). MIT, Apache-2.0, BSD and the other permissive ones are accepted by the
-/// user's choosing to install; any other licence (a community or "open weights" licence with terms of use, or none stated)
+/// Which licenses install without asking (D8). MIT, Apache-2.0, BSD and the other permissive ones are accepted by the
+/// user's choosing to install; any other license (a community or "open weights" license with terms of use, or none stated)
 /// is shown first and accepted on purpose.
 /// </summary>
 public static class Licenses
@@ -19,7 +19,7 @@ public static class Licenses
         return Permissive.Contains(key) || key.StartsWith("bsd", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>The licence text to read: the catalog's own link, else the SPDX page for an SPDX id, else the model's page on the Hub.</summary>
+    /// <summary>The license text to read: the catalog's own link, else the SPDX page for an SPDX id, else the model's page on the Hub.</summary>
     public static string LinkFor(string? id, string? explicitUrl, string? hubRepo)
     {
         if (!string.IsNullOrWhiteSpace(explicitUrl)) return explicitUrl;
@@ -27,6 +27,6 @@ public static class Licenses
         return !string.IsNullOrWhiteSpace(id) ? $"https://spdx.org/licenses/{Uri.EscapeDataString(id)}.html" : "https://huggingface.co/";
     }
 
-    /// <summary>The licence as people write it: <c>apache-2.0</c> becomes <c>Apache-2.0</c>, <c>llama4</c> stays as the author named it.</summary>
-    public static string Display(string? id) => string.IsNullOrWhiteSpace(id) ? "no licence stated" : id.Trim();
+    /// <summary>The license as people write it: <c>apache-2.0</c> becomes <c>Apache-2.0</c>, <c>llama4</c> stays as the author named it.</summary>
+    public static string Display(string? id) => string.IsNullOrWhiteSpace(id) ? "no license stated" : id.Trim();
 }

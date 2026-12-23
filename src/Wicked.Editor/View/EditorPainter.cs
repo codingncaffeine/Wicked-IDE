@@ -232,7 +232,7 @@ public static class EditorPainter
     }
 
     /// <summary>
-    /// VS Code's "blocks" minimap: each line two pixels tall, each run of text a block in its colour (a column a pixel
+    /// VS Code's "blocks" minimap: each line two pixels tall, each run of text a block in its color (a column a pixel
     /// wide), and the slider over the lines in view.
     /// </summary>
     private static void DrawMinimap(SKCanvas canvas, SKPaint paint, EditorFrame frame, MinimapFrame minimap)
@@ -442,7 +442,7 @@ public static class EditorPainter
         paint.Style = SKPaintStyle.Fill;
     }
 
-    /// <summary>A line without its shaped form: each token's text drawn in its colour, tabs to their stops.</summary>
+    /// <summary>A line without its shaped form: each token's text drawn in its color, tabs to their stops.</summary>
     private static void DrawPlain(SKCanvas canvas, SKPaint paint, EditorFrame frame, FrameLine line, float origin, float baseline)
     {
         var text = line.Text;

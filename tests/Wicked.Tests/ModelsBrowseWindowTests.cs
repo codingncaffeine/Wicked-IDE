@@ -100,7 +100,7 @@ public sealed class ModelsBrowseWindowTests
             // Install the smaller quant from the page: the row follows the download and ends Installed; the card (another quant) still offers Install.
             chat = Row(window, "Tiny Chat"); // the rows were rebuilt by the filters; the chosen quant is remembered
             Assert.Equal(chatRow.Tiers[1], chat.GetVisualDescendants().OfType<ComboBox>().Single().SelectedItem);
-            Input.Click(window, ModelsUi.Labelled(chat, "Install")!);
+            Input.Click(window, ModelsUi.Labeled(chat, "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(ModelWorld.Chat).Busy, 30), "the install did not finish");
             Assert.True(Ui.PumpUntil(() => chatRow.Installed && chat.GetVisualDescendantsText().Contains("Installed"), 5));
             var files = Directory.GetFiles(Path.Combine(profile.Paths.Data, "models", "test", "Tiny-Chat-GGUF"), "*.gguf");
@@ -112,7 +112,7 @@ public sealed class ModelsBrowseWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
-    public async Task ADownloadFromTheCatalogCanBePausedResumedAndCancelledOnItsRow()
+    public async Task ADownloadFromTheCatalogCanBePausedResumedAndCanceledOnItsRow()
     {
         Assert.SkipUnless(StandIns.CanRunEngine, "the stand-in engine is a shell script");
         using var profile = new TempProfile();
@@ -124,7 +124,7 @@ public sealed class ModelsBrowseWindowTests
             world.Hub.ChunkDelay = TimeSpan.FromMilliseconds(40);
             var row = Row(window, "Tiny Chat");
             var item = shell.Models.Item(ModelWorld.Chat);
-            Input.Click(window, ModelsUi.Labelled(row, "Install")!);
+            Input.Click(window, ModelsUi.Labeled(row, "Install")!);
             Assert.True(Ui.PumpUntil(() => item.Busy && item.Progress > 0.05 && ModelsUi.Named(row, "Pause") is not null, 20), "the download did not start");
 
             Input.Click(window, ModelsUi.Named(row, "Pause")!);
@@ -135,7 +135,7 @@ public sealed class ModelsBrowseWindowTests
             Input.Click(window, ModelsUi.Named(row, "Resume")!);
             Assert.True(Ui.PumpUntil(() => !item.Paused && item.Progress > frozen, 10));
             Input.Click(window, ModelsUi.Named(row, "Cancel")!);
-            Assert.True(Ui.PumpUntil(() => !item.Busy && ModelsUi.Labelled(row, "Install") is not null, 15), "the row did not return to Install");
+            Assert.True(Ui.PumpUntil(() => !item.Busy && ModelsUi.Labeled(row, "Install") is not null, 15), "the row did not return to Install");
             Assert.True(Ui.PumpUntil(() => !Directory.Exists(Path.Combine(profile.Paths.Data, "models")) || Directory.GetFiles(Path.Combine(profile.Paths.Data, "models"), "*", SearchOption.AllDirectories).Length == 0, 5), "files were left behind");
             window.Close();
             return 0;
@@ -159,7 +159,7 @@ public sealed class ModelsBrowseWindowTests
             var gated = Row(window, "Tiny Gated");
 
             // No token: a warning notice that leads to Settings → Models.
-            Input.Click(window, ModelsUi.Labelled(gated, "Install")!);
+            Input.Click(window, ModelsUi.Labeled(gated, "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Notice?.Kind == NoticeKind.Warning, 10), shell.Notice?.Text);
             Assert.Contains("token", shell.Notice!.Text, StringComparison.Ordinal);
             Assert.Equal("settings/models", shell.Notice.Route);
@@ -179,7 +179,7 @@ public sealed class ModelsBrowseWindowTests
             Ui.Pump(0.1);
             Input.Click(window, Control<Button>(window, "BrowseAll"));
             Assert.True(Ui.PumpUntil(() => Rows(window).Any(), 5));
-            Input.Click(window, ModelsUi.Labelled(Row(window, "Tiny Gated"), "Install")!);
+            Input.Click(window, ModelsUi.Labeled(Row(window, "Tiny Gated"), "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Notice?.Text.Contains("not given your account access", StringComparison.Ordinal) == true, 15), shell.Notice?.Text);
             Assert.Equal("settings/models", shell.Notice!.Route);
 
@@ -197,7 +197,7 @@ public sealed class ModelsBrowseWindowTests
             Input.Click(window, Control<Button>(window, "BrowseAll"));
             Assert.True(Ui.PumpUntil(() => Rows(window).Any(), 5));
             gated = Row(window, "Tiny Gated");
-            Input.Click(window, ModelsUi.Labelled(gated, "Install")!);
+            Input.Click(window, ModelsUi.Labeled(gated, "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(ModelWorld.Gated).Busy, 30), "the gated model did not install");
             Assert.Contains("Bearer hf_good", world.Hub.Authorizations);
             window.Close();
@@ -249,16 +249,16 @@ public sealed class ModelsBrowseWindowTests
             Assert.True(Ui.PumpUntil(() => browse.Detail is { Loading: false, Variants.Count: 1 } d && d.Repo == "someone/Odd-GGUF", 15));
             Assert.Equal("Fit unknown", browse.Detail.Variants[0].Fit.Text);
 
-            // Back to Fresh: its licence is a community one, so Install asks first, then installs the chosen quant.
+            // Back to Fresh: its license is a community one, so Install asks first, then installs the chosen quant.
             Type(window, Control<TextBox>(window, "HubSearch"), "fresh");
             Assert.True(Ui.PumpUntil(() => browse.HubResults.Count == 1 && browse.HubResults[0].Name == "Fresh-7B-GGUF", 10));
             Input.Click(window, Control<ListBox>(window, "HubResultList").GetVisualDescendants().OfType<ListBoxItem>().Single());
             Assert.True(Ui.PumpUntil(() => browse.Detail is { Loading: false, Variants.Count: 2 }, 15));
             var variant = Control<ItemsControl>(window, "VariantList").GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("modelrow"));
-            Input.Click(window, ModelsUi.Labelled(variant, "Install")!);
+            Input.Click(window, ModelsUi.Labeled(variant, "Install")!);
             var prompt = window.FindControl<Border>("PromptLayer")!;
-            Assert.True(Ui.PumpUntil(() => prompt.IsVisible, 10), "the licence was not asked about");
-            Assert.Equal("Accept the llama3 licence?", Control<TextBlock>(window, "PromptTitle").Text);
+            Assert.True(Ui.PumpUntil(() => prompt.IsVisible, 10), "the license was not asked about");
+            Assert.Equal("Accept the llama3 license?", Control<TextBlock>(window, "PromptTitle").Text);
             Input.Click(window, Control<Button>(window, "PromptConfirm"));
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item("someone/Fresh-7B-GGUF").Busy, 30), "the install did not finish");
             Assert.True(Ui.PumpUntil(() => browse.Detail!.Variants[0].Installed && !browse.Detail.Variants[1].Installed, 5));

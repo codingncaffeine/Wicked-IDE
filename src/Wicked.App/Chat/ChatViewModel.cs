@@ -483,7 +483,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         }
         catch (OperationCanceledException)
         {
-            reason = "cancelled";
+            reason = "canceled";
         }
         catch (ChatException ex)
         {
@@ -511,7 +511,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
             parts.Add($"{usage.CompletionTokens.ToString(CultureInfo.InvariantCulture)} tokens");
         }
 
-        if (result.Reason == "cancelled") parts.Add("stopped");
+        if (result.Reason == "canceled") parts.Add("stopped");
         else if (result.Reason == "length") parts.Add("cut off at the length limit");
         return string.Join(" · ", parts);
     }
@@ -854,7 +854,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
     private IReadOnlyList<PromptPreset> _presets = [];
     private string _defaultPrompt = "";
 
-    /// <summary>Settings changed: the system prompt presets and the code colours.</summary>
+    /// <summary>Settings changed: the system prompt presets and the code colors.</summary>
     public void ApplySettings(WickedSettings settings)
     {
         ChatHighlighter.Theme = Wicked.App.Editor.EditorServices.CodeTheme(settings.CodeColorTheme);

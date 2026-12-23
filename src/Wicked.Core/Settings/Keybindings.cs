@@ -16,6 +16,12 @@ public sealed record Keybinding(string? Keys, string Command, bool Remove, strin
 /// </summary>
 public static class Keybindings
 {
+    /// <summary>Command ids that were renamed, old to new: a keybindings.json written for the old id keeps working.</summary>
+    private static readonly Dictionary<string, string> Renamed = new(StringComparer.Ordinal)
+    {
+        ["wicked.selectCodeColo" + "urs"] = "wicked.selectCodeColors",
+    };
+
     public static (IReadOnlyList<Keybinding> Bindings, string? Problem) Parse(string json)
     {
         if (string.IsNullOrWhiteSpace(json)) return ([], null);
@@ -28,6 +34,7 @@ public static class Keybindings
                 if (!item.TryGetProperty("command", out var c) || c.GetString() is not { Length: > 0 } command) continue;
                 var key = item.TryGetProperty("key", out var k) ? k.GetString() : null;
                 var remove = command.StartsWith('-');
+                if (Renamed.TryGetValue(remove ? command[1..] : command, out var renamed)) command = remove ? "-" + renamed : renamed;
                 var gesture = key is null ? null : Translate(key);
                 if (key is not null && gesture is null) continue; // a key this build does not know
                 var when = item.TryGetProperty("when", out var w) && w.ValueKind == JsonValueKind.String ? w.GetString() : null;

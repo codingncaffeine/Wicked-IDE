@@ -24,17 +24,17 @@ public sealed class InlineCompletions
     private readonly CodeEditor _editor;
     private readonly IInfillEngine _engine;
     private readonly Func<string?> _model;
-    private readonly Func<IReadOnlyList<InfillContext>> _neighbours;
+    private readonly Func<IReadOnlyList<InfillContext>> _neighbors;
     private readonly Func<Wicked.Core.Settings.WickedSettings> _settings;
     private readonly DispatcherTimer _pause;
     private CancellationTokenSource? _cts;
 
-    public InlineCompletions(CodeEditor editor, IInfillEngine engine, Func<string?> model, Func<IReadOnlyList<InfillContext>> neighbours, Func<Wicked.Core.Settings.WickedSettings> settings)
+    public InlineCompletions(CodeEditor editor, IInfillEngine engine, Func<string?> model, Func<IReadOnlyList<InfillContext>> neighbors, Func<Wicked.Core.Settings.WickedSettings> settings)
     {
         _editor = editor;
         _engine = engine;
         _model = model;
-        _neighbours = neighbours;
+        _neighbors = neighbors;
         _settings = settings;
         _pause = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(50, settings().InlineSuggestDelay)) };
         _pause.Tick += (_, _) =>
@@ -103,7 +103,7 @@ public sealed class InlineCompletions
 
         var cts = _cts = new CancellationTokenSource();
         var version = doc.Version;
-        var extra = _neighbours();
+        var extra = _neighbors();
         InfillResult? result = null;
         var suffixText = "";
         try

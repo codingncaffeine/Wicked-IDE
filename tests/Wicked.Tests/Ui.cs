@@ -118,10 +118,10 @@ internal static class Input
 {
     public static void Click(Avalonia.Controls.Window window, Avalonia.Controls.Control control)
     {
-        var centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
+        var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)
             ?? throw new InvalidOperationException($"{control.Name} is not in the window");
-        window.MouseDown(centre, Avalonia.Input.MouseButton.Left);
-        window.MouseUp(centre, Avalonia.Input.MouseButton.Left);
+        window.MouseDown(center, Avalonia.Input.MouseButton.Left);
+        window.MouseUp(center, Avalonia.Input.MouseButton.Left);
         Ui.Pump(0.1);
     }
 

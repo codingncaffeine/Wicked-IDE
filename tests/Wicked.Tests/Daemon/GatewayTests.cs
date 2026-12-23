@@ -56,7 +56,7 @@ public sealed class GatewayTests
     }
 
     [Fact(Timeout = 90_000)]
-    public async Task AStreamedReplyReachesTheClientAsItIsProducedNotAfterwards()
+    public async Task AStreamedReplyReachesTheClientAsItIsProducedNotAfterward()
     {
         await using var rig = await GatewayRig.StartAsync();
         rig.Script(new { reply = "one two three four five six", streamGapMs = 250 });

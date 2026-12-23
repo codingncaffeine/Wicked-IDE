@@ -5,7 +5,7 @@ using Wicked.Editor.View;
 
 namespace Wicked.App.Language;
 
-/// <summary>The protocol's semantic tokens (five integers each, positions relative to the token before) as colours by line.</summary>
+/// <summary>The protocol's semantic tokens (five integers each, positions relative to the token before) as colors by line.</summary>
 public static class SemanticDecoder
 {
     public static SemanticColors Decode(int[] data, SemanticTokensLegend legend, SemanticPalette palette, Rope text, long version)

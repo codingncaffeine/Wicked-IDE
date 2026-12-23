@@ -35,8 +35,8 @@ public sealed class SourceControlWindowTests
 
     private static void Hover(Window window, Control control)
     {
-        var centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window) ?? throw new InvalidOperationException("the row is not in the window");
-        window.MouseMove(centre, RawInputModifiers.None);
+        var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window) ?? throw new InvalidOperationException("the row is not in the window");
+        window.MouseMove(center, RawInputModifiers.None);
         Ui.Pump(0.1);
     }
 

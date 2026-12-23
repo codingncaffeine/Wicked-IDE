@@ -5,7 +5,7 @@ namespace Wicked.Core.Hardware;
 
 /// <summary>
 /// NVIDIA's management library, bound at run time with <see cref="NativeLibrary.TryLoad(string, out nint)"/> so a machine
-/// without an NVIDIA driver simply has no NVML and nothing throws. The library is initialised, read and shut down within
+/// without an NVIDIA driver simply has no NVML and nothing throws. The library is initialized, read and shut down within
 /// one <see cref="Query"/> call; nothing stays loaded.
 /// </summary>
 internal static class Nvml
@@ -77,7 +77,7 @@ internal static class Nvml
 
         if (lib == 0) return [];
 
-        var initialised = false;
+        var initialized = false;
         T? Bind<T>(string symbol)
             where T : Delegate => NativeLibrary.TryGetExport(lib, symbol, out var p) ? Marshal.GetDelegateForFunctionPointer<T>(p) : null;
 
@@ -102,7 +102,7 @@ internal static class Nvml
                 return [];
             }
 
-            initialised = true;
+            initialized = true;
             string? driver = null;
             if (Bind<StringFn>("nvmlSystemGetDriverVersion") is { } driverFn)
             {
@@ -150,7 +150,7 @@ internal static class Nvml
         }
         finally
         {
-            if (initialised) shutdown?.Invoke();
+            if (initialized) shutdown?.Invoke();
             NativeLibrary.Free(lib);
         }
     }

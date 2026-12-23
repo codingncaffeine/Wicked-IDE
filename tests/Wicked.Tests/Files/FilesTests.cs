@@ -6,7 +6,7 @@ namespace Wicked.Tests.Files;
 public sealed class TextFileTests
 {
     [Fact]
-    public void EncodingsAreRecognisedByTheirMarksAndUtf8ByItsRules()
+    public void EncodingsAreRecognizedByTheirMarksAndUtf8ByItsRules()
     {
         Assert.Equal(("é", "utf-8", false), Decoded([0xC3, 0xA9]));
         Assert.Equal(("é", "utf-8", true), Decoded([0xEF, 0xBB, 0xBF, 0xC3, 0xA9]));

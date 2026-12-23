@@ -32,7 +32,7 @@ public sealed record TierChoice(QuantTier Tier)
     public override string ToString() => Label;
 }
 
-/// <summary>A fit badge's words and colour for one file on this machine: judged by the same arithmetic the recommender uses.</summary>
+/// <summary>A fit badge's words and color for one file on this machine: judged by the same arithmetic the recommender uses.</summary>
 public sealed record FitBadge(string Text, bool Ok, bool Offload, bool No, string Tip)
 {
     public static FitBadge Of(FitResult? fit, string unknownTip = "") => fit is null

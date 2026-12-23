@@ -151,7 +151,7 @@ public sealed class HotExit
             if (backup.Path is null && backup.Language is { } language) _bench.ChangeLanguage(tab, Languages.ForName(language));
             tab.Encoding = new FileEncoding(backup.Encoding, backup.Bom);
             tab.Document.LineBreak = backup.LineBreak;
-            var (rope, _) = await Task.Run(() => Wicked.Editor.Text.TextLoading.Normalise(backup.Text));
+            var (rope, _) = await Task.Run(() => Wicked.Editor.Text.TextLoading.Normalize(backup.Text));
             tab.Document.ReplaceAll(rope);
             _ = Task.Run(() => File.Delete(file));
         }

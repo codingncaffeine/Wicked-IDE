@@ -442,7 +442,7 @@ public sealed partial class SourceControlViewModel
         }
         catch (GitException ex)
         {
-            ErrorText = Summarise(ex.Details);
+            ErrorText = Summarize(ex.Details);
             return;
         }
         catch (OperationCanceledException)
@@ -456,7 +456,7 @@ public sealed partial class SourceControlViewModel
             return;
         }
 
-        var (rope, _) = await Task.Run(() => Wicked.Editor.Text.TextLoading.Normalise(text));
+        var (rope, _) = await Task.Run(() => Wicked.Editor.Text.TextLoading.Normalize(text));
         var document = new Wicked.Editor.Model.Document(rope);
         document.MarkSaved();
         var tab = new Workbench.EditorTab(null, document, Wicked.Editor.Syntax.Languages.ForName("diff"), Core.Files.FileEncoding.Utf8, default) { Label = request.Title };

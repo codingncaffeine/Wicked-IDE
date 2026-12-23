@@ -136,7 +136,7 @@ public sealed class ProblemCollector
         foreach (var s in _states) s.Reset();
     }
 
-    /// <summary>Reads a line (colour codes already removed); a problem found, or a watching cycle beginning or ending.</summary>
+    /// <summary>Reads a line (color codes already removed); a problem found, or a watching cycle beginning or ending.</summary>
     public MatcherEvent Feed(string line)
     {
         TaskProblem? found = null;

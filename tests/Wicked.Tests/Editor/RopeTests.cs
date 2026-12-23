@@ -169,9 +169,9 @@ public sealed class RopeTests
     [InlineData("a\nb\nc\r\n", "\n", "a\nb\nc\n")]
     [InlineData("a\rb\rc", "\r", "a\nb\nc")]
     [InlineData("no breaks", "\n", "no breaks")]
-    public void LoadingNormalisesBreaksAndRemembersTheDominantOne(string file, string style, string kept)
+    public void LoadingNormalizesBreaksAndRemembersTheDominantOne(string file, string style, string kept)
     {
-        var (text, lineBreak) = TextLoading.Normalise(file);
+        var (text, lineBreak) = TextLoading.Normalize(file);
         Assert.Equal(kept, text.ToString());
         Assert.Equal(style, lineBreak);
     }

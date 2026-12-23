@@ -36,7 +36,7 @@ public static class JsonRpcErrors
 /// <summary>
 /// JSON-RPC 2.0 with the Language Server Protocol's framing (a <c>Content-Length</c> header, a blank line, the JSON) over a
 /// pair of streams — a language server's stdout and stdin. One reader task parses frames and dispatches them; one writer task
-/// sends queued frames in order, so callers never block on the pipe. Requests are matched to answers by id; cancelling a
+/// sends queued frames in order, so callers never block on the pipe. Requests are matched to answers by id; canceling a
 /// request's token sends <c>$/cancelRequest</c> and ends the wait at once.
 /// </summary>
 /// <remarks>
@@ -252,9 +252,9 @@ public sealed class JsonRpcConnection : IAsyncDisposable
         var method = methodElement.GetString()!;
         if (!hasId)
         {
-            if (method == "$/cancelRequest" && parameters.ValueKind == JsonValueKind.Object && parameters.TryGetProperty("id", out var cancelled))
+            if (method == "$/cancelRequest" && parameters.ValueKind == JsonValueKind.Object && parameters.TryGetProperty("id", out var canceled))
             {
-                if (_incoming.TryRemove(cancelled.ToString(), out var cts)) cts.Cancel();
+                if (_incoming.TryRemove(canceled.ToString(), out var cts)) cts.Cancel();
                 return;
             }
 
@@ -302,7 +302,7 @@ public sealed class JsonRpcConnection : IAsyncDisposable
             var (code, text) = ex switch
             {
                 JsonRpcException rpc => (rpc.Code, rpc.Message),
-                OperationCanceledException => (JsonRpcErrors.RequestCancelled, "Cancelled"),
+                OperationCanceledException => (JsonRpcErrors.RequestCancelled, "Canceled"),
                 _ => (JsonRpcErrors.InternalError, ex.Message),
             };
             reply = Frame(w =>

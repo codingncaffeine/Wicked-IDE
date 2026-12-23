@@ -32,7 +32,7 @@ public sealed class EditorFonts
         Ascent = -metrics.Ascent;
         Descent = metrics.Descent;
         LineHeight = MathF.Round(settings.Size * settings.LineHeight);
-        // The baseline sits so the text is centred in its line, on a whole pixel for crisp glyphs.
+        // The baseline sits so the text is centered in its line, on a whole pixel for crisp glyphs.
         Baseline = MathF.Round((LineHeight - (Ascent + Descent)) / 2 + Ascent);
         SpaceAdvance = font.MeasureText(" ");
         CharAdvance = font.MeasureText("M");

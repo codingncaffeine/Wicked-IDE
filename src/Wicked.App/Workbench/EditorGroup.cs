@@ -67,7 +67,7 @@ public sealed partial class EditorGroup(Workbench workbench) : ObservableObject
         Activate(tab);
     }
 
-    /// <summary>Removes a tab (the caller has dealt with unsaved changes); the neighbour to its right, else left, becomes active.</summary>
+    /// <summary>Removes a tab (the caller has dealt with unsaved changes); the neighbor to its right, else left, becomes active.</summary>
     public void Remove(EditorTab tab)
     {
         var at = Tabs.IndexOf(tab);

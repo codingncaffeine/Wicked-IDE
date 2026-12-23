@@ -28,7 +28,7 @@ Everything is self-contained: .NET ships inside.
 
 - Models failed to load, or crashed on their first answer, on a graphics card already busy with other programs: the
   engine now sizes the model to the memory that is actually free.
-- New Project's Browse… button could stay greyed out when the desktop's folder picker did not answer.
+- New Project's Browse… button could stay grayed out when the desktop's folder picker did not answer.
 - The Coding recommendation no longer installs a completion model along with the chat model.
 
 ## Known limits

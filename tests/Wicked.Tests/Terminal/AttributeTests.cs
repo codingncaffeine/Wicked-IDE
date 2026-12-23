@@ -32,7 +32,7 @@ public sealed class AttributeTests
     [InlineData("\e[38;2;10;20;30mX")]
     [InlineData("\e[38:2:10:20:30mX")]
     [InlineData("\e[38:2::10:20:30mX")]
-    public void TrueColourInEveryForm(string input)
+    public void TrueColorInEveryForm(string input)
     {
         var cell = new VtScreen().Feed(input).Cell(0, 0);
         Assert.True(CellColor.IsRgb(cell.Fg));
@@ -40,7 +40,7 @@ public sealed class AttributeTests
     }
 
     [Fact]
-    public void TrueColourBackgroundAndTheColoursAfterIt()
+    public void TrueColorBackgroundAndTheColorsAfterIt()
     {
         var cell = new VtScreen().Feed("\e[48;2;1;2;3;31mX").Cell(0, 0);
         Assert.Equal(0xFF010203u, CellColor.ToArgb(cell.Bg));
@@ -80,7 +80,7 @@ public sealed class AttributeTests
         Assert.Equal(CellFlags.None, new VtScreen().Feed(input).Cell(0, 0).Flags & CellFlags.Pen);
 
     [Fact]
-    public void ColoursResetToTheDefault()
+    public void ColorsResetToTheDefault()
     {
         var cell = new VtScreen().Feed("\e[31;42m\e[39;49mX").Cell(0, 0);
         Assert.Equal(0u, cell.Fg);
@@ -88,7 +88,7 @@ public sealed class AttributeTests
     }
 
     [Fact]
-    public void AnUnderlineColourIsReadAndIgnored()
+    public void AnUnderlineColorIsReadAndIgnored()
     {
         var cell = new VtScreen().Feed("\e[58;2;1;2;3;1mX\e[58:2::9:9:9;4mY").Cell(0, 0);
         Assert.Equal(CellFlags.Bold, cell.Flags & CellFlags.Pen);

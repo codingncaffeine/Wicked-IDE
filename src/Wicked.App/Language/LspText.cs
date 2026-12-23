@@ -71,7 +71,7 @@ public static class LspText
     /// <summary>The selections after <paramref name="changes"/>, each end carried through them.</summary>
     public static List<Selection> MapSelections(IEnumerable<Selection> selections, IReadOnlyList<TextChange> changes)
     {
-        var set = ChangeSet.Normalise(changes);
+        var set = ChangeSet.Normalize(changes);
         return [.. selections.Select(s => s with { Anchor = ChangeSet.Map(s.Anchor, set), Active = ChangeSet.Map(s.Active, set) })];
     }
 }

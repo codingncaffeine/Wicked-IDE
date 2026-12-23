@@ -128,7 +128,7 @@ internal sealed class LineShaper : IDisposable
     }
 
     /// <summary>
-    /// The line's coloured stretches: one per token, with each overridden character (a bracket coloured by its depth)
+    /// The line's colored stretches: one per token, with each overridden character (a bracket colored by its depth)
     /// split out as a stretch of its own.
     /// </summary>
     internal static List<(int Start, int End, uint Color, TokenStyle Style)> Segments(string text, LineTokens? tokens, ColorTable? colors, uint defaultColor, ColorOverrides overrides)

@@ -1,4 +1,4 @@
-<!-- The Source Control panel's own tokens: the colours of the commit graph's lanes and of the names on a commit. A theme replaces
+<!-- The Source Control panel's own tokens: the colors of the commit graph's lanes and of the names on a commit. A theme replaces
      this dictionary together with Tokens.axaml. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">

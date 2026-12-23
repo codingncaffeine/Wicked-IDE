@@ -4,18 +4,18 @@ using Wicked.Editor.Text;
 
 namespace Wicked.Editor.Features;
 
-/// <summary>One drawn block of the minimap: a run of non-blank characters of one colour, in visual columns.</summary>
+/// <summary>One drawn block of the minimap: a run of non-blank characters of one color, in visual columns.</summary>
 public readonly record struct MinimapRun(int StartColumn, int Length, int ColorId);
 
 /// <summary>
 /// What a VS Code "blocks" minimap needs from the text, per line: the indentation in columns and a run-length list of
-/// non-blank character runs with their colour ids (a rectangle each, no glyphs). Columns are visual (tabs expanded) and
-/// clipped at <see cref="MaxColumns"/> (VS Code's <c>minimap.maxColumn</c>, 120). Colour ids index
+/// non-blank character runs with their color ids (a rectangle each, no glyphs). Columns are visual (tabs expanded) and
+/// clipped at <see cref="MaxColumns"/> (VS Code's <c>minimap.maxColumn</c>, 120). Color ids index
 /// <see cref="Colors"/>, the syntax snapshot's table, so a theme change only swaps that table.
 /// <para>
 /// Storage is two flat arrays (a line's runs are a slice of one int array, each run packed in a single int), so 100,000
 /// lines cost a few megabytes and the painter reads a line without allocating. Built on a worker; immutable and tagged
-/// with a version. <see cref="Update"/> re-summarises only the edited lines; <see cref="UpdateLines"/> does the same for
+/// with a version. <see cref="Update"/> re-summarizes only the edited lines; <see cref="UpdateLines"/> does the same for
 /// a line range when the syntax snapshot catches up.
 /// </para>
 /// </summary>
@@ -24,7 +24,7 @@ public sealed class MinimapModel
     private const int DefaultColorId = 1;
 
     private readonly int[] _lineOffsets; // _lineOffsets[l]..[l+1] bounds line l's runs in _runs
-    private readonly int[] _runs;        // start (8 bits) | length (8 bits) | colour id (16 bits)
+    private readonly int[] _runs;        // start (8 bits) | length (8 bits) | color id (16 bits)
     private readonly byte[] _indents;
 
     private MinimapModel(long version, int tabSize, int maxColumns, ColorTable? colors, int[] lineOffsets, int[] runs, byte[] indents)
@@ -44,7 +44,7 @@ public sealed class MinimapModel
 
     public int MaxColumns { get; }
 
-    /// <summary>The colour table the run colour ids refer to; null when built without highlighting (every run is the default colour).</summary>
+    /// <summary>The color table the run color ids refer to; null when built without highlighting (every run is the default color).</summary>
     public ColorTable? Colors { get; }
 
     public int LineCount => _indents.Length;
@@ -60,7 +60,7 @@ public sealed class MinimapModel
         return new MinimapRun(packed & 0xFF, (packed >> 8) & 0xFF, (packed >>> 16) & 0xFFFF);
     }
 
-    /// <summary>The ARGB colour of a run's colour id.</summary>
+    /// <summary>The ARGB color of a run's color id.</summary>
     public uint ColorOf(int colorId) => Colors?[colorId] ?? 0xFFD4D4D4;
 
     // ── Building (worker) ────────────────────────────────────────────────────────────────────────
@@ -76,14 +76,14 @@ public sealed class MinimapModel
         for (var line = 0; line < table.Count; line++)
         {
             offsets[line] = runs.Count;
-            indents[line] = Summarise(table.Span(line), syntax?[line], tabSize, maxColumns, runs);
+            indents[line] = Summarize(table.Span(line), syntax?[line], tabSize, maxColumns, runs);
         }
 
         offsets[table.Count] = runs.Count;
         return new MinimapModel(version, tabSize, maxColumns, syntax?.Colors, offsets, [.. runs], indents);
     }
 
-    /// <summary>The model after an edit: lines the change touched are summarised again; the rest are carried over.</summary>
+    /// <summary>The model after an edit: lines the change touched are summarized again; the rest are carried over.</summary>
     public MinimapModel Update(DocumentChange change, SyntaxSnapshot? syntax)
     {
         if (change.Changes.IsDefaultOrEmpty) return With(change.Version, syntax, this);
@@ -94,7 +94,7 @@ public sealed class MinimapModel
     }
 
     /// <summary>
-    /// The model with lines <paramref name="first"/>..<paramref name="last"/> summarised again from the same text, for
+    /// The model with lines <paramref name="first"/>..<paramref name="last"/> summarized again from the same text, for
     /// when new highlighting arrives for them. <paramref name="text"/> must have the line count this model has.
     /// </summary>
     public MinimapModel UpdateLines(Rope text, long version, SyntaxSnapshot? syntax, int first, int last)
@@ -119,7 +119,7 @@ public sealed class MinimapModel
             middleOffsets[line - firstOld] = middle.Count;
             var start = after.LineStart(line);
             var span = after.Substring(start, after.LineLength(line));
-            middleIndents[line - firstOld] = Summarise(span, syntax?[line], TabSize, MaxColumns, middle);
+            middleIndents[line - firstOld] = Summarize(span, syntax?[line], TabSize, MaxColumns, middle);
         }
 
         var headRuns = _lineOffsets[firstOld];
@@ -144,7 +144,7 @@ public sealed class MinimapModel
     }
 
     /// <summary>Appends the packed runs of one line to <paramref name="into"/> and returns its indentation.</summary>
-    private static byte Summarise(ReadOnlySpan<char> line, LineTokens? tokens, int tabSize, int maxColumns, List<int> into)
+    private static byte Summarize(ReadOnlySpan<char> line, LineTokens? tokens, int tabSize, int maxColumns, List<int> into)
     {
         var column = 0;
         var indent = -1;

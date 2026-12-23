@@ -150,7 +150,7 @@ public sealed partial class ChatViewModel
                 }
 
                 // No calls: the model has answered.
-                if (calls.Count == 0 || reason == "cancelled") break;
+                if (calls.Count == 0 || reason == "canceled") break;
                 // A call whose arguments are not a JSON object is not run, and is kept as an empty one: the engine refuses a
                 // conversation that shows it a call it cannot parse, which would end every later turn of this chat.
                 var broken = new HashSet<string>(StringComparer.Ordinal);
@@ -205,7 +205,7 @@ public sealed partial class ChatViewModel
         }
         catch (OperationCanceledException)
         {
-            reason = "cancelled";
+            reason = "canceled";
         }
         catch (ChatException ex)
         {

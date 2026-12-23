@@ -86,4 +86,16 @@ public sealed class KeybindingsTests
             EditorKeymap.Apply([]);
         }
     }
+
+    [Fact]
+    public void ACommandThatWasRenamedIsStillFoundUnderItsOldId()
+    {
+        // The command was spelled the British way until 0.0.6; a keybindings.json from then keeps working.
+        var old = "wicked.selectCodeColo" + "urs";
+        var (bindings, problem) = Keybindings.Parse($$"""[{ "key": "ctrl+alt+c", "command": "{{old}}" }, { "key": "ctrl+k ctrl+t", "command": "-{{old}}" }]""");
+
+        Assert.Null(problem);
+        Assert.Equal(["wicked.selectCodeColors", "wicked.selectCodeColors"], bindings.Select(b => b.Command));
+        Assert.Equal([false, true], bindings.Select(b => b.Remove));
+    }
 }

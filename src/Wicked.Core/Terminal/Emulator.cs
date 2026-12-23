@@ -748,10 +748,10 @@ public sealed partial class TerminalEmulator
     }
 }
 
-/// <summary>The 256-colour palette programs address by number.</summary>
+/// <summary>The 256-color palette programs address by number.</summary>
 public static class Palette
 {
-    /// <summary>The standard xterm colours (0xAARRGGBB); the first 16 replaced by <paramref name="ansi"/> when given.</summary>
+    /// <summary>The standard xterm colors (0xAARRGGBB); the first 16 replaced by <paramref name="ansi"/> when given.</summary>
     public static uint[] Build(uint[]? ansi)
     {
         var p = new uint[256];

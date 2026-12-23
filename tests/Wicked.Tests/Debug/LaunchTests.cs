@@ -159,7 +159,7 @@ public sealed class LaunchTests
     }
 
     [Fact]
-    public async Task AnInputIsAskedOncePerStartEvenWhenUsedTwiceAndCancellingStopsTheStart()
+    public async Task AnInputIsAskedOncePerStartEvenWhenUsedTwiceAndCancelingStopsTheStart()
     {
         var asked = new List<string>();
         var context = Context(ask: (input, _) =>
@@ -169,12 +169,12 @@ public sealed class LaunchTests
         }) with { Inputs = [new LaunchInput("a", "promptString", null, null, [], false)] };
 
         var value = await LaunchVariables.ResolveAsync("${input:a}-${input:a}", context, Ct);
-        var cancelled = context with { Ask = (_, _) => Task.FromResult<string?>(null) };
-        var ex = await Assert.ThrowsAsync<LaunchException>(() => LaunchVariables.ResolveAsync("${input:a}", cancelled, Ct));
+        var canceled = context with { Ask = (_, _) => Task.FromResult<string?>(null) };
+        var ex = await Assert.ThrowsAsync<LaunchException>(() => LaunchVariables.ResolveAsync("${input:a}", canceled, Ct));
 
         Assert.Equal("v-v", value);
         Assert.Equal(["a"], asked);
-        Assert.Contains("cancelled", ex.Message);
+        Assert.Contains("canceled", ex.Message);
         await Assert.ThrowsAsync<LaunchException>(() => LaunchVariables.ResolveAsync("${input:undeclared}", context, Ct));
     }
 

@@ -124,7 +124,7 @@
 
           <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Disabled">
             <Panel>
-              <TextBlock Classes="muted" Text="Pick a repo to see its quantisations and how they fit this PC." TextWrapping="Wrap" Margin="0,40,0,0" HorizontalAlignment="Center"
+              <TextBlock Classes="muted" Text="Pick a repo to see its quantizations and how they fit this PC." TextWrapping="Wrap" Margin="0,40,0,0" HorizontalAlignment="Center"
                          IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNull}}" />
               <StackPanel Name="HubDetail" DataContext="{Binding Detail}" x:DataType="vm:HubDetailView" Spacing="8" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <TextBlock Name="HubDetailTitle" Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

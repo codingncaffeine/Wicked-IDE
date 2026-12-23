@@ -110,7 +110,7 @@ public static class TerminalPainter
         _ = cw;
     }
 
-    // ── Colours ──────────────────────────────────────────────────────────────────────────────────
+    // ── Colors ──────────────────────────────────────────────────────────────────────────────────
 
     private static uint DefaultForeground(TerminalFrame f, TerminalTheme t)
     {
@@ -138,7 +138,7 @@ public static class TerminalPainter
         return fallback;
     }
 
-    /// <summary>The colours a cell is drawn in, inverse and dim applied.</summary>
+    /// <summary>The colors a cell is drawn in, inverse and dim applied.</summary>
     private static (uint Fg, uint Bg) Colors(in Cell cell, TerminalFrame frame, TerminalTheme theme, uint defaultFg, uint defaultBg)
     {
         var fg = Resolve(cell.Fg, frame, theme, defaultFg);
@@ -389,19 +389,19 @@ public static class TerminalPainter
     private static void PaintCommandMark(SKCanvas canvas, SKPaint paint, TerminalPaintState s, CommandRecord command, float y)
     {
         if (s.Gutter <= 0 || !command.OutputStarted) return;
-        var centre = new SKPoint(s.Gutter / 2, y + s.Metrics.Height / 2);
+        var center = new SKPoint(s.Gutter / 2, y + s.Metrics.Height / 2);
         if (command.Finished)
         {
             paint.Style = SKPaintStyle.Fill;
             paint.Color = new SKColor(command.ExitCode is null or 0 ? s.Theme.CommandSuccess : s.Theme.CommandFailure);
-            canvas.DrawCircle(centre, 3.5f, paint);
+            canvas.DrawCircle(center, 3.5f, paint);
         }
         else
         {
             paint.Style = SKPaintStyle.Stroke;
             paint.StrokeWidth = 1.2f;
             paint.Color = new SKColor(s.Theme.CommandRunning);
-            canvas.DrawCircle(centre, 3f, paint);
+            canvas.DrawCircle(center, 3f, paint);
             paint.Style = SKPaintStyle.Fill;
         }
     }
@@ -454,7 +454,7 @@ public static class TerminalPainter
                 break;
             default:
                 Fill(canvas, paint, new SKRect(x, y, x + width, y + ch), color);
-                // The character under a block cursor is drawn again in the surface colour so it stays readable.
+                // The character under a block cursor is drawn again in the surface color so it stays readable.
                 if ((cell.Rune != 0 || (cell.Flags & CellFlags.Cluster) != 0) && (cell.Flags & CellFlags.WideTail) == 0)
                 {
                     var style = cell.Flags & (CellFlags.Bold | CellFlags.Italic);

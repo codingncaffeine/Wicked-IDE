@@ -25,7 +25,7 @@ public sealed record LaunchContext
     /// <summary>Asks the user for an <c>${input:id}</c> (a prompt, or a pick); null when they cancel. Runs on the UI's terms, never blocking it.</summary>
     public Func<LaunchInput, CancellationToken, Task<string?>>? Ask { get; init; }
 
-    /// <summary>Runs a <c>${command:name}</c> (<c>pickProcess</c>, an extension's command); null when it was cancelled or is unknown.</summary>
+    /// <summary>Runs a <c>${command:name}</c> (<c>pickProcess</c>, an extension's command); null when it was canceled or is unknown.</summary>
     public Func<string, CancellationToken, Task<string?>>? Command { get; init; }
 
     public string UserHome { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -130,10 +130,10 @@ public static partial class LaunchVariables
                 var asked = input.Type == "command" && input.Command is { } command
                     ? await Run(command).ConfigureAwait(false)
                     : context.Ask is { } ask ? await ask(input, ct).ConfigureAwait(false) : input.Default;
-                answers[argument] = asked ?? throw new LaunchException("Starting was cancelled");
+                answers[argument] = asked ?? throw new LaunchException("Starting was canceled");
                 return answers[argument];
             case "command":
-                return await Run(argument).ConfigureAwait(false) ?? throw new LaunchException("Starting was cancelled");
+                return await Run(argument).ConfigureAwait(false) ?? throw new LaunchException("Starting was canceled");
             default:
                 throw new LaunchException($"The variable ${{{name}}} is not known");
         }

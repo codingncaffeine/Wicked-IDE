@@ -7,7 +7,7 @@ using Wicked.Tests.Models;
 
 namespace Wicked.Tests;
 
-/// <summary>The licence step before a download, and the installed list's menu, delete and update flags.</summary>
+/// <summary>The license step before a download, and the installed list's menu, delete and update flags.</summary>
 public sealed class ModelsInstalledWindowTests
 {
     private static T Control<T>(Window window, string name) where T : Control
@@ -29,7 +29,7 @@ public sealed class ModelsInstalledWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
-    public async Task AModelUnderACommunityLicenceAsksBeforeItDownloads()
+    public async Task AModelUnderACommunityLicenseAsksBeforeItDownloads()
     {
         Assert.SkipUnless(StandIns.CanRunEngine, "the stand-in engine is a shell script");
         using var profile = new TempProfile();
@@ -40,20 +40,20 @@ public sealed class ModelsInstalledWindowTests
             var opened = new List<string>();
             shell.Models.OpenPath = opened.Add;
             OpenModels(window, shell);
-            var card = ModelsUi.Card(window, "Tiny Quick"); // under the gemma licence
+            var card = ModelsUi.Card(window, "Tiny Quick"); // under the gemma license
             var prompt = window.FindControl<Border>("PromptLayer")!;
             Assert.False(prompt.IsVisible);
 
             // Install asks first, and nothing has been fetched.
-            Input.Click(window, ModelsUi.Labelled(card, "Install")!);
-            Assert.True(Ui.PumpUntil(() => prompt.IsVisible, 10), "the licence was not asked about");
-            Assert.Equal("Accept the gemma licence?", Control<TextBlock>(window, "PromptTitle").Text);
-            Assert.Contains("not one of the permissive licences", Control<TextBlock>(window, "PromptBody").Text, StringComparison.Ordinal);
+            Input.Click(window, ModelsUi.Labeled(card, "Install")!);
+            Assert.True(Ui.PumpUntil(() => prompt.IsVisible, 10), "the license was not asked about");
+            Assert.Equal("Accept the gemma license?", Control<TextBlock>(window, "PromptTitle").Text);
+            Assert.Contains("not one of the permissive licenses", Control<TextBlock>(window, "PromptBody").Text, StringComparison.Ordinal);
             Assert.DoesNotContain(world.Hub.Requests, r => r.Contains("/resolve/", StringComparison.Ordinal));
             Assert.Equal("", StoreFiles(profile.Paths));
-            ModelsUi.Shot(window, "licence-prompt");
+            ModelsUi.Shot(window, "license-prompt");
 
-            // The link goes to the licence text; No installs nothing.
+            // The link goes to the license text; No installs nothing.
             Input.Click(window, Control<Button>(window, "PromptLink"));
             Assert.True(Ui.PumpUntil(() => opened.Count == 1, 5));
             Assert.Equal("https://example.test/gemma-terms", opened[0]);
@@ -61,10 +61,10 @@ public sealed class ModelsInstalledWindowTests
             Assert.False(prompt.IsVisible);
             Ui.Pump(0.3);
             Assert.Empty(shell.Models.Installed);
-            Assert.NotNull(ModelsUi.Labelled(card, "Install"));
+            Assert.NotNull(ModelsUi.Labeled(card, "Install"));
 
             // Accept and install: the download runs and the manifest records the acceptance.
-            Input.Click(window, ModelsUi.Labelled(card, "Install")!);
+            Input.Click(window, ModelsUi.Labeled(card, "Install")!);
             Assert.True(Ui.PumpUntil(() => prompt.IsVisible, 10));
             Input.Click(window, Control<Button>(window, "PromptConfirm"));
             Assert.False(prompt.IsVisible);
@@ -91,7 +91,7 @@ public sealed class ModelsInstalledWindowTests
             shell.Models.OpenPath = opened.Add;
             OpenModels(window, shell);
 
-            Input.Click(window, ModelsUi.Labelled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
+            Input.Click(window, ModelsUi.Labeled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(ModelWorld.Coder).Busy, 30), "the install did not finish");
             var row = shell.Models.Installed.Single();
             Assert.Equal("Tiny-Coder-GGUF", row.Name);
@@ -141,7 +141,7 @@ public sealed class ModelsInstalledWindowTests
             Input.Click(window, Control<Button>(window, "PromptConfirm"));
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 0, 10), "the model was not deleted");
             Assert.Equal("", StoreFiles(profile.Paths));
-            Assert.True(Ui.PumpUntil(() => ModelsUi.Labelled(ModelsUi.Card(window, "Tiny Coder"), "Install") is not null, 5));
+            Assert.True(Ui.PumpUntil(() => ModelsUi.Labeled(ModelsUi.Card(window, "Tiny Coder"), "Install") is not null, 5));
             window.Close();
             return 0;
         });

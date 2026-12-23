@@ -214,8 +214,8 @@ public sealed class MenuTests
             OpenByClicks(window, shell, "a.txt");
             // A user rests the pointer on the item, its tip opens, then they click: the tip must not be under the pointer.
             var item = window.FindControl<Button>("LanguageModeStatus")!;
-            var centre = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value;
-            window.MouseMove(centre);
+            var center = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(center);
             ToolTip.SetIsOpen(item, true);
             Assert.True(Ui.PumpUntil(() => ToolTip.GetIsOpen(item), 5), "the tip never opened");
             Ui.Pump(0.2);
@@ -227,7 +227,7 @@ public sealed class MenuTests
             // Wherever a tip lands, even right under the pointer (as at the pointer by the bottom edge), it never takes the click.
             ToolTip.SetPlacement(item, PlacementMode.Pointer);
             ToolTip.SetVerticalOffset(item, 20);
-            window.MouseMove(centre);
+            window.MouseMove(center);
             ToolTip.SetIsOpen(item, true);
             Assert.True(Ui.PumpUntil(() => ToolTip.GetIsOpen(item), 5), "the tip never opened again");
             Ui.Pump(0.2);

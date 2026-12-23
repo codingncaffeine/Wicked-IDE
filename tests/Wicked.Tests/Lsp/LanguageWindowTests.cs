@@ -197,7 +197,7 @@ public sealed class LanguageWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
-    public async Task NamesTakeTheServersSemanticColoursOverTheGrammars()
+    public async Task NamesTakeTheServersSemanticColorsOverTheGrammars()
     {
         Assert.SkipUnless(Clangd is not null, "clangd is not installed");
         using var profile = new TempProfile();
@@ -206,15 +206,15 @@ public sealed class LanguageWindowTests
             var (window, _, tab, editor) = Open(profile);
             var doc = tab.Document;
             var column = doc.Text.Line(2).IndexOf("twice", StringComparison.Ordinal);
-            bool Coloured() => editor.Semantic is { } s && s.Lines.TryGetValue(2, out var line)
+            bool Colored() => editor.Semantic is { } s && s.Lines.TryGetValue(2, out var line)
                 && Enumerable.Range(0, line.Starts.Length).Any(i => line.Starts[i] == column && line.Ends[i] == column + 5);
-            Assert.True(Ui.PumpUntil(Coloured, 30), "no semantic colour on twice");
+            Assert.True(Ui.PumpUntil(Colored, 30), "no semantic color on twice");
 
             // An edit on another line keeps them; a fresh set follows the edit.
             doc.SetSelections([Selection.Caret(0)]);
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             Ui.Pump(0.05);
-            Assert.True(Ui.PumpUntil(() => editor.Semantic is { } s && s.Version == doc.Version && s.Lines.ContainsKey(3), 15), "the colours were not asked for again");
+            Assert.True(Ui.PumpUntil(() => editor.Semantic is { } s && s.Version == doc.Version && s.Lines.ContainsKey(3), 15), "the colors were not asked for again");
             window.Close();
             return 0;
         });
@@ -285,16 +285,16 @@ public sealed class LanguageWindowTests
     }
 }
 
-/// <summary>Semantic tokens: the protocol's relative integers decoded into colours by line, against a real theme.</summary>
+/// <summary>Semantic tokens: the protocol's relative integers decoded into colors by line, against a real theme.</summary>
 public sealed class SemanticDecoderTests
 {
     [Fact]
-    public void RelativeTokensBecomeStretchesOnTheirLinesInTheThemesColours()
+    public void RelativeTokensBecomeStretchesOnTheirLinesInTheThemesColors()
     {
         var text = new Wicked.Editor.Model.Document("int twice(int value);\nint main(void) { return twice(2); }").Text;
         var legend = new Wicked.Core.Lsp.SemanticTokensLegend(["function", "parameter", "unknownType"], ["declaration", "readonly"]);
         // twice (line 0, column 4, 5 long, a function's declaration); value (same line, 10 on, a parameter); twice on the
-        // next line at 24; a token of a type the theme has no colour for.
+        // next line at 24; a token of a type the theme has no color for.
         int[] data = [0, 4, 5, 0, 1, 0, 10, 5, 1, 0, 1, 24, 5, 0, 0, 0, 6, 1, 2, 0];
         var palette = Wicked.Editor.Syntax.SemanticPalette.For(TextMateSharp.Grammars.ThemeName.DarkPlus);
         var colors = SemanticDecoder.Decode(data, legend, palette, text, 7);
@@ -305,8 +305,8 @@ public sealed class SemanticDecoderTests
         var function = palette.ColorFor("function", []);
         Assert.NotEqual(0u, function);
         Assert.Equal(function, first.Colors[0]);
-        Assert.NotEqual(function, first.Colors[1]);                     // a parameter is coloured as one
-        Assert.Equal([24], colors.Lines[1].Starts);                    // the unknown type got no colour: the grammar's stays
+        Assert.NotEqual(function, first.Colors[1]);                     // a parameter is colored as one
+        Assert.Equal([24], colors.Lines[1].Starts);                    // the unknown type got no color: the grammar's stays
         Assert.Equal("int main(void) { return twice(2); }", colors.Lines[1].Text);
     }
 }

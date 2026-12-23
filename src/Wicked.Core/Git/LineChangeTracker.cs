@@ -5,7 +5,7 @@ namespace Wicked.Core.Git;
 /// <summary>
 /// The gutter marks of one open file. It keeps the file as the index holds it (read once, again when the index changes) and,
 /// each time the editor reports a change, diffs the working text against it on a worker after a short pause, so typing is never
-/// held up and a burst of keystrokes costs one diff. The newest request wins; an older diff still running is cancelled.
+/// held up and a burst of keystrokes costs one diff. The newest request wins; an older diff still running is canceled.
 ///
 /// The editor side: when a document opens, make a tracker for its path, call <see cref="TextChanged"/> from the document's
 /// change event with a function returning the text (a captured immutable snapshot, converted on the worker), call

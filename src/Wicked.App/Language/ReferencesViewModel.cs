@@ -48,7 +48,7 @@ public sealed partial class CallRow(CallHierarchyItem item, int depth, string wh
 
 /// <summary>
 /// The References panel (Shift+F12's list, and Show Call Hierarchy): what the language server found, by file, each line
-/// with the place marked, a click opening it. Lines are read on a worker; the list virtualises.
+/// with the place marked, a click opening it. Lines are read on a worker; the list virtualizes.
 /// </summary>
 public sealed partial class ReferencesViewModel : ObservableObject
 {

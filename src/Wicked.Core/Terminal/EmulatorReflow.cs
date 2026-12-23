@@ -97,7 +97,7 @@ public sealed partial class TerminalEmulator
         var screen = _screens[0];
         var scrollbackCount = _scrollback.Count;
 
-        // Rows below the cursor that are blank are not content: they come back as blank rows afterwards.
+        // Rows below the cursor that are blank are not content: they come back as blank rows afterward.
         var lastUsed = oldRows - 1;
         while (lastUsed > cursor.Row && screen[lastUsed].Command is null && screen[lastUsed].IsBlankRow()) lastUsed--;
         var total = scrollbackCount + lastUsed + 1;

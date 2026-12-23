@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Wicked.Core.Catalog;
 
-/// <summary>What a model can do. Serialised as lower-case words.</summary>
+/// <summary>What a model can do. Serialized as lower-case words.</summary>
 public enum Capability
 {
     Chat,
@@ -27,7 +27,7 @@ public enum Role
 public sealed record CatalogFile(string Path, long Size, string? Sha256);
 
 /// <summary>
-/// A downloadable quantisation: the files to fetch (several for a split model) and a 0-100 <c>Quality</c> estimate of how
+/// A downloadable quantization: the files to fetch (several for a split model) and a 0-100 <c>Quality</c> estimate of how
 /// close it is to the full-precision weights (Q8_0 about 99, Q4_K_M about 90), used to pick the best tier that fits.
 /// </summary>
 public sealed record QuantTier(string Quant, IReadOnlyList<CatalogFile> Files, int Quality)
@@ -43,7 +43,7 @@ public sealed record ParameterCount(double Total, double? Active = null)
     public bool IsMoe => Active is { } a && a < Total * 0.6;
 }
 
-/// <summary>Per-role quality scores, 0-100, null when the model is not meant for that role. These are editorial judgements from public benchmarks (see the notes beside the catalog).</summary>
+/// <summary>Per-role quality scores, 0-100, null when the model is not meant for that role. These are editorial judgments from public benchmarks (see the notes beside the catalog).</summary>
 public sealed record RoleScores(int? Everyday = null, int? Coding = null, int? Fast = null, int? Fim = null)
 {
     public int? For(Role role) => role switch

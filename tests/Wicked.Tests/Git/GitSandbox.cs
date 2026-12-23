@@ -56,7 +56,7 @@ internal sealed class GitSandbox : IDisposable
         return scratch;
     }
 
-    /// <summary>A sandbox with an initialised, empty repository.</summary>
+    /// <summary>A sandbox with an initialized, empty repository.</summary>
     public static async Task<(GitSandbox Sandbox, GitRepository Repo)> CreateAsync()
     {
         var sandbox = new GitSandbox(Path.Combine(ScratchRoot(), Guid.NewGuid().ToString("N")[..10]));

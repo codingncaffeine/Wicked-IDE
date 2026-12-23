@@ -41,7 +41,7 @@ public sealed record ApiLogEntry(
 /// <summary>An installed model and whether it is in memory. <c>State</c> is unloaded, loading, loaded, sleeping or failed.</summary>
 public sealed record ModelInfo(string Id, string Name, string State, long SizeBytes, string? CatalogId, int? Context, string? Error);
 
-/// <summary>One step of a pull, streamed to the client as it happens. <c>Phase</c> is start, engine, download, licence, done or error.</summary>
+/// <summary>One step of a pull, streamed to the client as it happens. <c>Phase</c> is start, engine, download, license, done or error.</summary>
 public sealed record PullEvent(string Phase, string Message, double? Fraction, bool Done, string? Error);
 
 /// <summary>A model with something newer.</summary>
@@ -57,8 +57,8 @@ public sealed record LoadRequest(string Id);
 
 public sealed record UnloadRequest(string? Id);
 
-/// <summary>Install a catalog id or a Hugging Face repo, optionally as <c>name:QUANT</c>. A licence with terms is accepted only when <c>AcceptLicence</c> is set.</summary>
-public sealed record PullRequest(string Id, bool AcceptLicence = false);
+/// <summary>Install a catalog id or a Hugging Face repo, optionally as <c>name:QUANT</c>. A license with terms is accepted only when <c>AcceptLicense</c> is set.</summary>
+public sealed record PullRequest(string Id, bool AcceptLicense = false);
 
 /// <summary>Update <c>Model</c>, or every model with an update when <c>All</c> is set.</summary>
 public sealed record UpdateRequest(string? Model, bool All);

@@ -33,7 +33,7 @@ public interface IWorkbenchDialogs
     /// <summary>A yes-or-cancel question with the action named on its button ("Move to Trash").</summary>
     Task<bool> ConfirmAsync(string message, string detail, string confirm);
 
-    /// <summary>A name typed by the user (a new file's, a rename's), or null when cancelled.</summary>
+    /// <summary>A name typed by the user (a new file's, a rename's), or null when canceled.</summary>
     Task<string?> AskNameAsync(string prompt, string initial);
 }
 
@@ -368,7 +368,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
 
         var loaded = await TextFile.ReadAsync(path, true, CancellationToken.None);
         if (loaded.Kind != FileKind.Text) return;
-        var (rope, lineBreak) = await Task.Run(() => TextLoading.Normalise(loaded.Text));
+        var (rope, lineBreak) = await Task.Run(() => TextLoading.Normalize(loaded.Text));
         tab.Document.LineBreak = lineBreak;
         tab.Document.ReplaceAll(rope);
         tab.Document.MarkSaved();
@@ -425,7 +425,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
 
         var (document, language, config, indentation) = await Task.Run(() =>
         {
-            var (rope, lineBreak) = TextLoading.Normalise(loaded.Text);
+            var (rope, lineBreak) = TextLoading.Normalize(loaded.Text);
             var config = EditorConfigResolver.Disk.Resolve(path);
             // .editorconfig's end_of_line is how the file is written from now on (on its next save), as its plugins do.
             return (new Document(rope, config.LineBreak ?? lineBreak), Languages.ForFile(path), config, IndentationGuess.Guess(rope));
@@ -578,7 +578,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         return await SaveAsync(tab, settings);
     }
 
-    /// <summary>Closes a tab, asking about unsaved changes. Returns false when the user cancelled.</summary>
+    /// <summary>Closes a tab, asking about unsaved changes. Returns false when the user canceled.</summary>
     public async Task<bool> CloseAsync(EditorTab tab, EditorGroup group)
     {
         if (tab.IsDirty)
@@ -595,7 +595,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         return true;
     }
 
-    /// <summary>Before the window closes: one question for every unsaved tab. False when the user cancelled.</summary>
+    /// <summary>Before the window closes: one question for every unsaved tab. False when the user canceled.</summary>
     public async Task<bool> ConfirmCloseAllAsync()
     {
         var dirty = AllTabs.Where(t => t.IsDirty).ToList();

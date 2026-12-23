@@ -7,7 +7,7 @@ namespace Wicked.App.Views;
 
 /// <summary>
 /// The editor groups as the workbench's grid lays them out: rows and columns of groups with a draggable gap between
-/// neighbours, or one group alone when it is maximised. Rebuilt when the grid changes; the sizes dragged to are kept.
+/// neighbors, or one group alone when it is maximized. Rebuilt when the grid changes; the sizes dragged to are kept.
 /// </summary>
 public sealed class EditorAreaView : Grid
 {

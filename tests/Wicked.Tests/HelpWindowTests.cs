@@ -15,7 +15,7 @@ public sealed class HelpWindowTests
             ? panel.GetVisualDescendants().OfType<TextBlock>().First(t => t.Classes.Contains("heading")).Text
             : null;
 
-    private static Button Labelled(Window window, string label) =>
+    private static Button Labeled(Window window, string label) =>
         window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == label);
 
     [Trait("Tier", "Window")]
@@ -42,12 +42,12 @@ public sealed class HelpWindowTests
 
             // Opening a folder ticks its step; the step's buttons carry the keys that run them.
             var opened = shell.OpenFolderAndRememberAsync(root);
-            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && Step("Open a project").IsDone, 10), "the project step was not ticked");
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && Step("Open a project").IsDone, 10), "the project step was not checked off");
             Assert.False(Step("Choose a model").IsDone);
             Assert.Equal("Ctrl+Shift+P", Step("Learn the keys").Actions.Single(a => a.Label == "Show All Commands").Keys);
 
             // A button runs its command: Choose a model opens the Models panel.
-            Input.Click(window, Labelled(window, "Choose a model"));
+            Input.Click(window, Labeled(window, "Choose a model"));
             Assert.True(Ui.PumpUntil(() => PanelHeading(window) == "MODELS", 5), PanelHeading(window));
 
             // Help: Get Started again brings the open tab forward instead of a second one.
@@ -180,7 +180,7 @@ public sealed class HelpWindowTests
     }
 }
 
-/// <summary>How an install is recognised and what it is told to do; key names as people read them.</summary>
+/// <summary>How an install is recognized and what it is told to do; key names as people read them.</summary>
 public sealed class SystemInfoTests
 {
     [Theory]

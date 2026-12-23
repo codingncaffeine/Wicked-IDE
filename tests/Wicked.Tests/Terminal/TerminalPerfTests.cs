@@ -8,7 +8,7 @@ using Wicked.Core.Terminal;
 namespace Wicked.Tests.Terminal;
 
 /// <summary>
-/// The acceptance run: a hundred megabytes of coloured log text through a real pty (<c>cat</c>) into the emulator, with the
+/// The acceptance run: a hundred megabytes of colored log text through a real pty (<c>cat</c>) into the emulator, with the
 /// view attached in a headless window. The UI thread's work per frame is timed from the view's own instrument; its budget
 /// is 4 ms. WICKED_TERMINAL_PERF_MB changes the size (default 100).
 /// </summary>
@@ -17,7 +17,7 @@ public sealed class TerminalPerfTests
 {
     private static int Megabytes => int.TryParse(Environment.GetEnvironmentVariable("WICKED_TERMINAL_PERF_MB"), CultureInfo.InvariantCulture, out var mb) && mb > 0 ? mb : 100;
 
-    /// <summary>Log-like output: timestamps, levels, a colour or two per line, some long lines, some blank ones.</summary>
+    /// <summary>Log-like output: timestamps, levels, a color or two per line, some long lines, some blank ones.</summary>
     private static void WriteLog(string path, long bytes)
     {
         var random = new Random(42);

@@ -64,9 +64,9 @@ public sealed partial class LanguageFeatures
         try
         {
             var loaded = await TextFile.ReadAsync(path, true, CancellationToken.None).ConfigureAwait(false);
-            var (rope, lineBreak) = TextLoading.Normalise(loaded.Text);
+            var (rope, lineBreak) = TextLoading.Normalize(loaded.Text);
             var changes = LspText.ChangesFrom(rope, edits);
-            var after = ChangeSet.Apply(rope, ChangeSet.Normalise(changes));
+            var after = ChangeSet.Apply(rope, ChangeSet.Normalize(changes));
             var text = after.ToString();
             if (lineBreak != "\n") text = text.Replace("\n", lineBreak, StringComparison.Ordinal);
             await TextFile.WriteAsync(path, text, loaded.Encoding, CancellationToken.None).ConfigureAwait(false);

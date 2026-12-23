@@ -61,7 +61,7 @@ internal sealed class GatewayRig : IAsyncDisposable
             if (install)
             {
                 var model = rig.World.Catalog.Models.First(m => m.Repo == ModelWorld.Coder);
-                await rig.Daemon.Services.InstallModelAsync(model, model.Tiers.First(t => t.Quant == "Q8_0"), licenceAccepted: true);
+                await rig.Daemon.Services.InstallModelAsync(model, model.Tiers.First(t => t.Quant == "Q8_0"), licenseAccepted: true);
                 await RuntimeRig.WaitUntilAsync(() => rig.Daemon.Services.Runtime.Models.Count > 0);
             }
 

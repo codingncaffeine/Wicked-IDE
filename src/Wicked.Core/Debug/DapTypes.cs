@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Wicked.Core.Debug;
 
 // The subset of the Debug Adapter Protocol the client speaks, as records. Names follow the specification (camelCase on the
-// wire); lines and columns start at 1, which the client asks for when it initialises.
+// wire); lines and columns start at 1, which the client asks for when it initializes.
 
 /// <summary>A source file: a path on disk, or (without one) a reference the adapter serves the text for.</summary>
 public sealed record DapSource(string? Name = null, string? Path = null, int? SourceReference = null, string? PresentationHint = null);

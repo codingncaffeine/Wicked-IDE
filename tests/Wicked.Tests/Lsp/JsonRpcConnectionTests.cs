@@ -93,7 +93,7 @@ public sealed class JsonRpcConnectionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CancellingEndsTheWaitAtOnceAndTellsTheServer()
+    public async Task CancelingEndsTheWaitAtOnceAndTellsTheServer()
     {
         var serverSawCancel = new TaskCompletionSource();
         _server.OnRequest("slow", async (_, ct) =>

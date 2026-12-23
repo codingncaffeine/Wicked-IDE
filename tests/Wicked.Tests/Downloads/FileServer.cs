@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Http;
 namespace Wicked.Tests;
 
 /// <summary>
-/// Serves one generated file at <c>/file</c> with the behaviours a download manager has to survive: Range and If-Range
+/// Serves one generated file at <c>/file</c> with the behaviors a download manager has to survive: Range and If-Range
 /// support (switchable off), a connection cut after N bytes, transient error statuses, and a slow mode for pause tests.
 /// Every request is recorded.
 /// </summary>
@@ -30,7 +30,7 @@ internal sealed class FileServer : IAsyncDisposable
 
     public string ETag { get; set; } = "\"v1\"";
 
-    public bool HonourRange { get; set; } = true;
+    public bool HonorRange { get; set; } = true;
 
     /// <summary>Cut the connection after this many body bytes, once; null serves normally.</summary>
     public long? CutAfter { get; set; }
@@ -80,7 +80,7 @@ internal sealed class FileServer : IAsyncDisposable
 
             long start = 0;
             var partial = false;
-            if (HonourRange && range.Length > 0 && RangeHeaderValue.TryParse(range, out var parsed) && parsed.Ranges.FirstOrDefault() is { From: { } from }
+            if (HonorRange && range.Length > 0 && RangeHeaderValue.TryParse(range, out var parsed) && parsed.Ranges.FirstOrDefault() is { From: { } from }
                 && (ifRange.Length == 0 || ifRange == ETag))
             {
                 start = from;

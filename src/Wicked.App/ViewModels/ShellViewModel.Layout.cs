@@ -129,7 +129,7 @@ public sealed partial class ShellViewModel
     }
 }
 
-/// <summary>The editor grid's commands, with VS Code's ids and keys: split any way, focus and move editors by direction, maximise.</summary>
+/// <summary>The editor grid's commands, with VS Code's ids and keys: split any way, focus and move editors by direction, maximize.</summary>
 public sealed partial class ShellViewModel
 {
     private IEnumerable<WorkbenchCommand> GridCommands()

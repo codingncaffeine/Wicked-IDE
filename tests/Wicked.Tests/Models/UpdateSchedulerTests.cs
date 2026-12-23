@@ -42,7 +42,7 @@ public sealed class UpdateSchedulerTests
         public async Task InstallAsync(string repo, string quant)
         {
             var model = World.Catalog.Models.First(m => m.Repo == repo);
-            await Services.InstallModelAsync(model, model.Tiers.First(t => t.Quant == quant), licenceAccepted: true, Ct);
+            await Services.InstallModelAsync(model, model.Tiers.First(t => t.Quant == quant), licenseAccepted: true, Ct);
         }
 
         public int InfoRequests => World.Hub.CountOf(CoderInfo);

@@ -12,7 +12,7 @@ internal static class Program
         if (args.Any(a => a is "--version" or "-V"))
         {
             Console.WriteLine($"Wicked {BuildInfo.Stamp}");
-            Console.WriteLine(BuildInfo.Licence);
+            Console.WriteLine(BuildInfo.License);
             return 0;
         }
 
@@ -27,7 +27,7 @@ internal static class Program
                                       Open the file at a line and column.
                   -n, --new-window    Open a new window, whatever is running.
                   -w, --wait          Wait until the files are closed (for git commit and other tools).
-                  --version           Print the version and licence, then exit.
+                  --version           Print the version and license, then exit.
 
                 {WickedPaths.HomeVariable}=DIR keeps every setting, model and log under DIR instead of the usual folders.
                 WICKED_UI_TRACE=1 logs every moment the window's thread was busy for more than 4 ms.

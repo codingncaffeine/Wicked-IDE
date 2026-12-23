@@ -149,7 +149,7 @@ public sealed class MarkdownTests
         lock (results) first = results[^1];
         Assert.Equal(2, first.Count);
         Assert.NotEmpty(first[0].Spans);
-        Assert.True(first[0].Spans.Select(s => s.Color).Distinct().Count() > 1, "one colour: the grammar did nothing");
+        Assert.True(first[0].Spans.Select(s => s.Color).Distinct().Count() > 1, "one color: the grammar did nothing");
         Assert.DoesNotContain(Environment.CurrentManagedThreadId, threads);
 
         session.Update(["int x = 1; // note", "string s = \"a\";", "return x;"]);

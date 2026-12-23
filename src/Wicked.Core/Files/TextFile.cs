@@ -44,7 +44,7 @@ public sealed record LoadedText(string Text, FileEncoding Encoding, FileKind Kin
 
 /// <summary>
 /// Reads and writes text files the way an editor must: the encoding detected (BOM, then strict UTF-8, then Latin-1),
-/// binary files recognised and refused, saves written to a temporary file and moved over the original so a crash never
+/// binary files recognized and refused, saves written to a temporary file and moved over the original so a crash never
 /// leaves half a file. Every method touches the disk: call them off the UI thread.
 /// </summary>
 public static class TextFile

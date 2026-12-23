@@ -7,7 +7,7 @@ namespace Wicked.App.Shell;
 
 /// <summary>
 /// A line icon: a 24-unit outline (the <c>Icon.*</c> geometries) stroked at <see cref="StrokeWidth"/> units in the
-/// foreground it inherits, so a button's hover and disabled colours reach its icon with no extra styling.
+/// foreground it inherits, so a button's hover and disabled colors reach its icon with no extra styling.
 /// </summary>
 public sealed class Icon : Control
 {

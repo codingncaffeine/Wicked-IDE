@@ -10,7 +10,7 @@ public enum DownloadState
     Verifying,
     Done,
     Failed,
-    Cancelled,
+    Canceled,
 }
 
 /// <summary>
@@ -42,7 +42,7 @@ public sealed record DownloadSnapshot(
     int Attempt,
     string? Sha256)
 {
-    public bool IsFinished => State is DownloadState.Done or DownloadState.Failed or DownloadState.Cancelled;
+    public bool IsFinished => State is DownloadState.Done or DownloadState.Failed or DownloadState.Canceled;
 }
 
 /// <summary>The knobs of a <see cref="DownloadManager"/>; the defaults are what the app uses, tests shrink the delays.</summary>

@@ -47,7 +47,7 @@ public sealed class GraphLanes : Control
         _palette = null;
     }
 
-    private IBrush Colour(int index)
+    private IBrush Color(int index)
     {
         if (_palette is null)
         {
@@ -71,7 +71,7 @@ public sealed class GraphLanes : Control
         var node = X(row.Lane);
         foreach (var edge in row.Edges)
         {
-            var pen = new Pen(Colour(edge.Color), 1.6, lineCap: PenLineCap.Round);
+            var pen = new Pen(Color(edge.Color), 1.6, lineCap: PenLineCap.Round);
             double x1, y1, x2, y2;
             switch (edge.Span)
             {
@@ -112,7 +112,7 @@ public sealed class GraphLanes : Control
             context.DrawGeometry(null, pen, curve);
         }
 
-        var dot = Colour(row.Color);
+        var dot = Color(row.Color);
         if (row.Commit.IsMerge) context.DrawEllipse(null, new Pen(dot, 2), new Point(node, mid), 4, 4);
         else context.DrawEllipse(dot, null, new Point(node, mid), 4.2, 4.2);
     }

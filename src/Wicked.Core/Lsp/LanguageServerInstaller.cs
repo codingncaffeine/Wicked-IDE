@@ -14,7 +14,7 @@ public sealed class ServerInstallException(string message, Exception? inner = nu
 /// <summary>
 /// Installs language servers into Wicked's own servers folder, never system-wide (D14): a GitHub release asset for this
 /// platform, checked against the sha256 GitHub publishes for it and unpacked; or the server's own package manager (npm,
-/// dotnet tool, go install) pointed at the same folder. Afterwards <c>servers/&lt;id&gt;/bin/&lt;program&gt;</c> runs it, which
+/// dotnet tool, go install) pointed at the same folder. Afterward <c>servers/&lt;id&gt;/bin/&lt;program&gt;</c> runs it, which
 /// is where <see cref="ServerLocator"/> looks first. Everything runs on workers; progress is reported as lines.
 /// </summary>
 public sealed class LanguageServerInstaller(HttpClient http, string serversFolder, Uri? githubApi = null)

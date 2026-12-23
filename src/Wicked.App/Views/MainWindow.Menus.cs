@@ -8,7 +8,7 @@ namespace Wicked.App.Views;
 
 /// <summary>
 /// The menu bar in the title bar, as VS Code draws it: File, Edit, Selection, View, Go, Run, Terminal, Help left of the
-/// command centre, one ☰ menu holding them when the bar is too narrow or window.menuBarVisibility is compact, shown only
+/// command center, one ☰ menu holding them when the bar is too narrow or window.menuBarVisibility is compact, shown only
 /// while open when it is toggle (Alt opens it), never when hidden. Alt alone opens it and Alt+F (and the other underlined
 /// letters) open a menu: Avalonia's main-menu handling. Items are made as a menu opens, so ticks and keys are current.
 /// </summary>
@@ -44,7 +44,7 @@ public partial class MainWindow
             _menuFullWidth = MenuBar.DesiredSize.Width;
         }
 
-        // The room left of the command centre, less the logo, the gaps and a little air.
+        // The room left of the command center, less the logo, the gaps and a little air.
         var room = TitleBar.ColumnDefinitions[0].ActualWidth - 14 - 22 - 9 - 24;
         var full = mode != "compact" && (room <= 0 || _menuFullWidth <= room); // not laid out yet: as if it fits
         if (full != _menuFull) ShowMenus(full);

@@ -1,11 +1,11 @@
 namespace Wicked.Editor.View;
 
-/// <summary>The editor's own colours (0xAARRGGBB), apart from the code's, which come from the syntax theme.</summary>
+/// <summary>The editor's own colors (0xAARRGGBB), apart from the code's, which come from the syntax theme.</summary>
 public sealed record EditorTheme
 {
     public uint Background { get; init; } = 0xFF111216;
 
-    /// <summary>Text the syntax theme gives no colour.</summary>
+    /// <summary>Text the syntax theme gives no color.</summary>
     public uint Foreground { get; init; } = 0xFFD4D4D4;
 
     public uint CurrentLine { get; init; } = 0xFF181A20;
@@ -30,7 +30,7 @@ public sealed record EditorTheme
     /// <summary>Spaces and tabs made visible (in a selection, by default).</summary>
     public uint Whitespace { get; init; } = 0x66A2A8B4;
 
-    /// <summary>Bracket-pair colours by depth (VS Code's defaults), and the colour of a bracket with no partner.</summary>
+    /// <summary>Bracket-pair colors by depth (VS Code's defaults), and the color of a bracket with no partner.</summary>
     public uint[] BracketColors { get; init; } = [0xFFFFD700, 0xFFDA70D6, 0xFF179FFF];
 
     public uint BracketUnmatched { get; init; } = 0xFFFF1212;
@@ -63,7 +63,7 @@ public sealed record EditorTheme
 
     public uint DiffRemoved { get; init; } = 0x40F85149;
 
-    /// <summary>A merge conflict's sides (VS Code's merge colours), and its base.</summary>
+    /// <summary>A merge conflict's sides (VS Code's merge colors), and its base.</summary>
     public uint ConflictCurrent { get; init; } = 0x3340C8AE;
 
     public uint ConflictIncoming { get; init; } = 0x3340A6FF;
@@ -152,7 +152,7 @@ public sealed record EditorTheme
 
     /// <summary>
     /// This theme with the editor surface a code palette defines (background, text, selection, current line, line
-    /// numbers, caret), so a light palette reads on its own light background. Colours the palette leaves out stay.
+    /// numbers, caret), so a light palette reads on its own light background. Colors the palette leaves out stay.
     /// </summary>
     public EditorTheme WithPalette(IReadOnlyDictionary<string, uint> gui)
     {

@@ -95,7 +95,7 @@ public sealed class ModelsSettingsWindowTests
             Assert.False(shell.SettingsOpen);
             Input.Click(window, Control<Button>(window, "RailModels"));
             Assert.True(Ui.PumpUntil(() => shell.Models.Picks.Count == 3 && ModelsUi.Cards(window).Count() == 3, 20), "no recommendations appeared");
-            Input.Click(window, ModelsUi.Labelled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
+            Input.Click(window, ModelsUi.Labeled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(ModelWorld.Coder).Busy, 30), "the install did not finish");
             Assert.True(Directory.GetFiles(Path.Combine(elsewhere, "test", "Tiny-Coder-GGUF"), "*.gguf").Length == 1);
             Assert.False(Directory.Exists(world.Store(profile.Paths)));

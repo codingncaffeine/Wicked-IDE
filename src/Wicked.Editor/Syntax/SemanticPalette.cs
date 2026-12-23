@@ -5,9 +5,9 @@ using TextMateSharp.Registry;
 namespace Wicked.Editor.Syntax;
 
 /// <summary>
-/// Colours for a language server's semantic tokens, from the code colour theme: each token type (and its modifiers) is
-/// read as the TextMate scopes VS Code maps it to, and the theme's colour for the first scope it has a rule for wins. A
-/// token whose scopes the theme says nothing about keeps the grammar's colour, as in VS Code.
+/// Colors for a language server's semantic tokens, from the code color theme: each token type (and its modifiers) is
+/// read as the TextMate scopes VS Code maps it to, and the theme's color for the first scope it has a rule for wins. A
+/// token whose scopes the theme says nothing about keeps the grammar's color, as in VS Code.
 /// </summary>
 public sealed class SemanticPalette
 {
@@ -65,7 +65,7 @@ public sealed class SemanticPalette
         return new SemanticPalette(name, registry.GetTheme());
     }
 
-    /// <summary>The colour (0xAARRGGBB) for a token of <paramref name="type"/> with <paramref name="modifiers"/>, or 0 for none.</summary>
+    /// <summary>The color (0xAARRGGBB) for a token of <paramref name="type"/> with <paramref name="modifiers"/>, or 0 for none.</summary>
     public uint ColorFor(string type, IReadOnlyList<string> modifiers)
     {
         var key = modifiers.Count == 0 ? type : type + "." + string.Join('.', modifiers);

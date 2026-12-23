@@ -127,7 +127,7 @@ internal sealed class FakeEngine : IChatEngine
         {
             if (ct.IsCancellationRequested)
             {
-                yield return new ChatFinished("cancelled");
+                yield return new ChatFinished("canceled");
                 yield break;
             }
 
@@ -139,7 +139,7 @@ internal sealed class FakeEngine : IChatEngine
         yield return new ChatFinished("stop");
     }
 
-    /// <summary>Words forever, a delta every <paramref name="delay"/>, until cancelled.</summary>
+    /// <summary>Words forever, a delta every <paramref name="delay"/>, until canceled.</summary>
     public static async IAsyncEnumerable<ChatChunk> Endless(TimeSpan delay, [EnumeratorCancellation] CancellationToken ct)
     {
         for (var i = 0; !ct.IsCancellationRequested; i++)
@@ -148,7 +148,7 @@ internal sealed class FakeEngine : IChatEngine
             await Task.Delay(delay);
         }
 
-        yield return new ChatFinished("cancelled");
+        yield return new ChatFinished("canceled");
     }
 }
 

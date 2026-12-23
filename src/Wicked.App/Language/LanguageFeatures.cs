@@ -68,10 +68,10 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
     public void ApplySettings(WickedSettings settings)
     {
         var serversChanged = !Equals(settings.Servers, _settings.Servers) || settings.LanguageServers != _settings.LanguageServers;
-        // Called after the editor services take the settings' code colours (and again by a theme preview).
-        var recolour = PaletteIsStale || settings.SemanticHighlighting != _settings.SemanticHighlighting;
+        // Called after the editor services take the settings' code colors (and again by a theme preview).
+        var recolor = PaletteIsStale || settings.SemanticHighlighting != _settings.SemanticHighlighting;
         _settings = settings;
-        if (recolour)
+        if (recolor)
         {
             foreach (var tab in _bench.AllTabs) _ = UiFor(tab.Editor)?.RefreshSemanticAsync();
         }

@@ -48,9 +48,9 @@ public sealed class NavigationHistoryTests
             Assert.Equal("b.txt", bench.ActiveTab!.Title);
 
             // The mouse's back button (XButton1) goes back too.
-            var centre = new Point(window.Bounds.Width / 2, window.Bounds.Height / 2);
-            window.MouseDown(centre, MouseButton.XButton1);
-            window.MouseUp(centre, MouseButton.XButton1);
+            var center = new Point(window.Bounds.Width / 2, window.Bounds.Height / 2);
+            window.MouseDown(center, MouseButton.XButton1);
+            window.MouseUp(center, MouseButton.XButton1);
             Assert.True(Ui.PumpUntil(() => bench.ActiveTab?.Title == "a.txt", 5), bench.ActiveTab?.Title);
 
             // An edit in a.txt (open again in a new tab: the preview of it was replaced), then b.txt: Go to Last Edit Location
@@ -92,12 +92,12 @@ public sealed class NavigationHistoryTests
     }
 }
 
-/// <summary>A jump (open at a line, go to definition) as VS Code reveals it: no scroll when the place is in sight, centred when not.</summary>
+/// <summary>A jump (open at a line, go to definition) as VS Code reveals it: no scroll when the place is in sight, centered when not.</summary>
 public sealed class JumpRevealTests
 {
     [Trait("Tier", "Window")]
     [Fact]
-    public async Task AJumpLeavesAPlaceInSightAloneAndCentresOneOutOfSight()
+    public async Task AJumpLeavesAPlaceInSightAloneAndCentersOneOutOfSight()
     {
         using var profile = new TempProfile();
         var root = Path.Combine(profile.Root, "project");

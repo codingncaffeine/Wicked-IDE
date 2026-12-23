@@ -179,7 +179,7 @@ public readonly record struct TextRange(int Start, int End)
 /// <param name="IsDirty">Whether the document has unsaved changes.</param>
 public sealed record EditorSnapshot(string Id, string? Path, string? LanguageId, long Version, string Text, IReadOnlyList<TextRange> Selections, bool IsDirty);
 
-/// <summary>How a range is drawn (the editor's own styles, so themes colour them).</summary>
+/// <summary>How a range is drawn (the editor's own styles, so themes color them).</summary>
 public enum MarkStyle
 {
     Error,

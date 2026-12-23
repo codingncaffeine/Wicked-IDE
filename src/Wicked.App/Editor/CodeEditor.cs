@@ -83,9 +83,9 @@ public sealed partial class CodeEditor : Control
 
         _syntax = services.Syntax.Open(document.Text, document.Version, language, snapshot => Dispatcher.UIThread.Post(() =>
         {
-            // A new colour theme highlights the same version again with the same lines: its colour table is what is new.
-            var recoloured = snapshot.Version >= (_view.Syntax?.Version ?? -1) && !ReferenceEquals(snapshot.Colors, _view.Syntax?.Colors);
-            if (snapshot.Version > (_view.Syntax?.Version ?? -1) || snapshot.ValidLines != _view.Syntax?.ValidLines || recoloured) _view.Syntax = snapshot;
+            // A new color theme highlights the same version again with the same lines: its color table is what is new.
+            var recolored = snapshot.Version >= (_view.Syntax?.Version ?? -1) && !ReferenceEquals(snapshot.Colors, _view.Syntax?.Colors);
+            if (snapshot.Version > (_view.Syntax?.Version ?? -1) || snapshot.ValidLines != _view.Syntax?.ValidLines || recolored) _view.Syntax = snapshot;
             // Strings and comments known: brackets inside them stop counting.
             if (snapshot.ValidLines == document.Text.LineCount && snapshot.Version == document.Version) RequestFeatures();
             InvalidateVisual();
@@ -211,7 +211,7 @@ public sealed partial class CodeEditor : Control
         _mirroring = true;
         try
         {
-            var set = ChangeSet.Normalise(mirrors);
+            var set = ChangeSet.Normalize(mirrors);
             var selections = Document.Selections.Select(s => s with { Anchor = ChangeSet.Map(s.Anchor, set), Active = ChangeSet.Map(s.Active, set) }).ToList();
             Document.Apply(set, selections, EditKind.Typing, Document.PrimaryIndex);
             session.OnChange(new DocumentChange(change.After, Document.Text, set, Document.Version));

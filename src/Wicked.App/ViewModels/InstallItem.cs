@@ -42,7 +42,7 @@ public sealed partial class InstallItem(string id, ModelsViewModel owner) : Obse
     private Task Cancel() => owner.CancelAsync(this);
 }
 
-/// <summary>A question the window asks before going on: the licence to accept, a delete to confirm.</summary>
+/// <summary>A question the window asks before going on: the license to accept, a delete to confirm.</summary>
 public sealed partial class ModelPrompt(
     ModelsViewModel owner, string title, string body, string confirmText, Func<Task> onConfirm,
     string? linkText = null, string? linkUrl = null, bool danger = false) : ObservableObject

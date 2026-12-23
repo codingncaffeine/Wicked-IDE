@@ -312,7 +312,7 @@ public sealed class EditorConfigTests
     public void WindowsStylePaths()
     {
         var files = new Dictionary<string, string> { [@"C:\proj"] = "[src/*.cs]\nindent_size = 7\n" };
-        // Path.GetDirectoryName only splits backslashes on Windows; the resolver itself normalises the separators it compares.
+        // Path.GetDirectoryName only splits backslashes on Windows; the resolver itself normalizes the separators it compares.
         if (OperatingSystem.IsWindows()) Assert.Equal(7, Fake(files).Resolve(@"C:\proj\src\a.cs").IndentSize);
     }
 

@@ -138,7 +138,7 @@ public sealed partial class DebugController
         return process?.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    /// <summary>A list of the running programs to choose from; null when cancelled.</summary>
+    /// <summary>A list of the running programs to choose from; null when canceled.</summary>
     public async Task<ProcessEntry?> PickProcessAsync()
     {
         var processes = await Task.Run(ProcessLister.List);

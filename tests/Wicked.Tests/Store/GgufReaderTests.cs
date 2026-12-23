@@ -33,7 +33,7 @@ public sealed class GgufReaderTests
     }
 
     [Fact]
-    public async Task SummarisesTheShapeForFitMath()
+    public async Task SummarizesTheShapeForFitMath()
     {
         var header = await GgufReader.ReadHeaderAsync(new MemoryStream(new GgufBuilder().Llama(context: 32768, layers: 40, embedding: 5120, heads: 40, kvHeads: 8).Build()), Ct);
 

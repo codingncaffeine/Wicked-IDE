@@ -8,7 +8,7 @@ namespace Wicked.Core.Debug;
 /// </summary>
 public sealed class DebugManager(BreakpointStore store, IDebugAdapterProvider adapters) : IAsyncDisposable
 {
-    /// <summary>How long a session may take to start (initialise, launch, breakpoints) before it is given up on.</summary>
+    /// <summary>How long a session may take to start (initialize, launch, breakpoints) before it is given up on.</summary>
     public static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(60);
 
     private readonly object _gate = new();

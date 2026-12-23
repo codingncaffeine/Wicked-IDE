@@ -71,7 +71,7 @@
                 <ComboBox Name="WindowThemeBox" ItemsSource="{Binding WindowThemes}" SelectedItem="{Binding WindowTheme}" Width="280" />
                 <Button Name="ImportThemeButton" Classes="secondary" Content="Import VS Code theme…" Command="{Binding ImportThemeCommand}" />
               </StackPanel>
-              <TextBlock Grid.Row="1" Text="Code colours" />
+              <TextBlock Grid.Row="1" Text="Code colors" />
               <ComboBox Grid.Row="1" Grid.Column="1" Name="CodeThemeBox" ItemsSource="{Binding CodeThemes}" SelectedItem="{Binding CodeTheme}" Width="280" />
             </Grid>
           </StackPanel>
@@ -103,7 +103,7 @@
               <ToggleSwitch Grid.Row="3" Grid.Column="1" IsChecked="{Binding Hover}" OnContent="" OffContent="" />
               <TextBlock Grid.Row="4" Text="Inlay hints" />
               <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding LanguageServers.InlayModes}" SelectedItem="{Binding InlayHints}" Width="180" />
-              <TextBlock Grid.Row="5" Text="Semantic colours" />
+              <TextBlock Grid.Row="5" Text="Semantic colors" />
               <ToggleSwitch Grid.Row="5" Grid.Column="1" IsChecked="{Binding SemanticHighlighting}" OnContent="" OffContent="" />
               <TextBlock Grid.Row="6" Text="Highlight other uses" />
               <ToggleSwitch Grid.Row="6" Grid.Column="1" IsChecked="{Binding OccurrencesHighlight}" OnContent="" OffContent="" />

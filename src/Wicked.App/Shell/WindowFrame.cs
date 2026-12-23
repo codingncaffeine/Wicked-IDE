@@ -9,7 +9,7 @@ namespace Wicked.App.Shell;
 
 /// <summary>
 /// What a window does for itself once the desktop's frame is off: resizes from its edges, moves from
-/// its title bar, and maximises on a double-click there (the pattern from the sibling apps).
+/// its title bar, and maximizes on a double-click there (the pattern from the sibling apps).
 /// </summary>
 internal static class WindowFrame
 {
@@ -33,7 +33,7 @@ internal static class WindowFrame
             };
         };
 
-        // Tunnelling, so a press on an edge starts a resize before whatever lies under the edge sees it.
+        // Tunneling, so a press on an edge starts a resize before whatever lies under the edge sees it.
         window.AddHandler(InputElement.PointerPressedEvent, (object? _, PointerPressedEventArgs e) =>
         {
             if (!e.GetCurrentPoint(window).Properties.IsLeftButtonPressed) return;
@@ -43,7 +43,7 @@ internal static class WindowFrame
         }, RoutingStrategies.Tunnel);
     }
 
-    /// <summary>Makes <paramref name="bar"/> move the window; a double-click toggles maximise.</summary>
+    /// <summary>Makes <paramref name="bar"/> move the window; a double-click toggles maximize.</summary>
     public static void Drags(Window window, Control bar)
     {
         bar.PointerPressed += (_, e) =>

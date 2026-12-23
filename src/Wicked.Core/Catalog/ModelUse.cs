@@ -44,7 +44,7 @@ public readonly record struct ModelUse(bool Chats, bool Completes)
     }
 
     /// <summary>
-    /// What the names say, the repo's and the one it was quantised from: Hugging Face has no field for it (a base model carries a
+    /// What the names say, the repo's and the one it was quantized from: Hugging Face has no field for it (a base model carries a
     /// chat template and the "conversational" tag as an instruct one does), so the convention of naming the chat-tuned release
     /// "-Instruct", "-Chat", "-it" or "-Thinking" and the raw one "-Base" is all there is. Either name saying chat wins.
     /// </summary>
@@ -57,7 +57,7 @@ public readonly record struct ModelUse(bool Chats, bool Completes)
         return words.Any(w => w.Contains("base")) ? NamedUse.Base : NamedUse.Unknown;
     }
 
-    /// <summary>The repo a Hugging Face GGUF repo was quantised from (its <c>base_model:quantized:</c> tag), or null.</summary>
+    /// <summary>The repo a Hugging Face GGUF repo was quantized from (its <c>base_model:quantized:</c> tag), or null.</summary>
     public static string? QuantizedFrom(IEnumerable<string> tags) =>
         tags.FirstOrDefault(t => t.StartsWith("base_model:quantized:", StringComparison.Ordinal)) is { } tag ? tag["base_model:quantized:".Length..] : null;
 

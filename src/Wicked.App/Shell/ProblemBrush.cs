@@ -5,7 +5,7 @@ using Avalonia.Media;
 
 namespace Wicked.App.Shell;
 
-/// <summary>The muted text colour, or the theme's danger colour when a line is describing a problem.</summary>
+/// <summary>The muted text color, or the theme's danger color when a line is describing a problem.</summary>
 public sealed class ProblemBrush : IValueConverter
 {
     public static readonly ProblemBrush Instance = new();

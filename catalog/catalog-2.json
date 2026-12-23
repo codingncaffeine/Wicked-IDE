@@ -959,7 +959,7 @@
       "id": "qwen3-coder",
       "name": "Qwen3-Coder",
       "publisher": "Qwen",
-      "description": "Coding-specialised Qwen models; the 30B-A3B also does fill-in-the-middle completion.",
+      "description": "Coding-specialized Qwen models; the 30B-A3B also does fill-in-the-middle completion.",
       "models": [
         {
           "id": "qwen3-coder-next",
@@ -1561,7 +1561,7 @@
       "id": "glm",
       "name": "GLM",
       "publisher": "Z.ai",
-      "description": "Zhipu\u0027s GLM Flash line: a 30B mixture-of-experts with reasoning and tool calls; MIT licence.",
+      "description": "Zhipu\u0027s GLM Flash line: a 30B mixture-of-experts with reasoning and tool calls; MIT license.",
       "models": [
         {
           "id": "glm-4.7-flash",
@@ -2163,7 +2163,7 @@
       "id": "phi",
       "name": "Phi",
       "publisher": "Microsoft",
-      "description": "Microsoft\u0027s small, efficient models; MIT licence.",
+      "description": "Microsoft\u0027s small, efficient models; MIT license.",
       "models": [
         {
           "id": "phi-4",
@@ -2331,7 +2331,7 @@
       "id": "deepseek-r1",
       "name": "DeepSeek R1",
       "publisher": "DeepSeek",
-      "description": "R1\u0027s reasoning distilled into a Qwen3 8B; MIT licence.",
+      "description": "R1\u0027s reasoning distilled into a Qwen3 8B; MIT license.",
       "models": [
         {
           "id": "deepseek-r1-0528-qwen3-8b",

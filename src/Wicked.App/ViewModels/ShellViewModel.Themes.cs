@@ -52,7 +52,7 @@ public sealed partial class ShellViewModel
         {
             const string Starter = """
                 <!-- A style pack: Avalonia styles over Wicked's own, applied the moment this file is saved.
-                     The tokens (Brush.Surface, Brush.Accent, Radius.Panel, …) are in Themes/Tokens.axaml; a theme sets their colours. -->
+                     The tokens (Brush.Surface, Brush.Accent, Radius.Panel, …) are in Themes/Tokens.axaml; a theme sets their colors. -->
                 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
                   <!-- For example, square panels:
                   <Style Selector="Border.panel">

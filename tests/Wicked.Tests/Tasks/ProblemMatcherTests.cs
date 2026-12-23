@@ -133,7 +133,7 @@ public sealed class ProblemMatcherTests
     }
 
     [Fact]
-    public void ColourCodesDoNotHideProblems()
+    public void ColorCodesDoNotHideProblems()
     {
         var found = Run("$gcc", "\u001b[1mmain.c:5:12:\u001b[0m \u001b[1;31merror:\u001b[0m 'x' undeclared");
         Assert.Equal("'x' undeclared", Assert.Single(found).Message);

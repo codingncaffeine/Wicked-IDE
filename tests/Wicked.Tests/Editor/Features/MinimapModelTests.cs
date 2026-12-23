@@ -29,9 +29,9 @@ public sealed class MinimapModelTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ColoursSplitRunsAndComeFromTokens()
+    public void ColorsSplitRunsAndComeFromTokens()
     {
-        // "foo(bar)" : foo colour 2, "(" colour 3, bar colour 2, ")" colour 3
+        // "foo(bar)" : foo color 2, "(" color 3, bar color 2, ")" color 3
         var syntax = FeatureSupport.Synthetic(1, _ => FeatureSupport.Tokens((0, 0, 2), (3, 0, 3), (4, 0, 2), (7, 0, 3)));
         var m = MinimapModel.Build(Rope.FromString("foo(bar)"), 0, syntax);
         Assert.Equal([new MinimapRun(0, 3, 2), new MinimapRun(3, 1, 3), new MinimapRun(4, 3, 2), new MinimapRun(7, 1, 3)], Runs(m, 0));
@@ -40,7 +40,7 @@ public sealed class MinimapModelTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ASameColourAcrossTokensMergesIntoOneRun()
+    public void ASameColorAcrossTokensMergesIntoOneRun()
     {
         var syntax = FeatureSupport.Synthetic(1, _ => FeatureSupport.Tokens((0, 0, 2), (3, 0, 2)));
         var m = MinimapModel.Build(Rope.FromString("foobar"), 0, syntax);
@@ -56,7 +56,7 @@ public sealed class MinimapModelTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ALineWithoutTokensUsesTheDefaultColour()
+    public void ALineWithoutTokensUsesTheDefaultColor()
     {
         var syntax = FeatureSupport.Synthetic(2, i => i == 0 ? FeatureSupport.Tokens((0, 0, 3)) : []) with { };
         var m = MinimapModel.Build(Rope.FromString("ab\ncd"), 0, syntax);
@@ -65,7 +65,7 @@ public sealed class MinimapModelTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void RealHighlightingGivesMoreThanOneColour()
+    public void RealHighlightingGivesMoreThanOneColor()
     {
         var code = "public class A\n{\n    int x = 42; // note\n}\n";
         var syntax = FeatureSupport.Highlight(code, "a.cs");
@@ -102,7 +102,7 @@ public sealed class MinimapModelTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void UpdateLinesRecolours()
+    public void UpdateLinesRecolors()
     {
         var rope = Rope.FromString("ab\ncd\nef");
         var plain = MinimapModel.Build(rope, 1, null);

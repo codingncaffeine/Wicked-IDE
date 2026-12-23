@@ -286,7 +286,7 @@ public static partial class Edits
         }
 
         if (changes.Count == 0) return false;
-        var set = ChangeSet.Normalise(changes);
+        var set = ChangeSet.Normalize(changes);
         return doc.Apply(set, doc.Selections.Select(s => s with { Anchor = ChangeSet.Map(s.Anchor, set), Active = ChangeSet.Map(s.Active, set) }).ToList(), EditKind.Other, doc.PrimaryIndex);
     }
 }

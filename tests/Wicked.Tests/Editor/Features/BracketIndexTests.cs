@@ -98,7 +98,7 @@ public sealed class BracketIndexTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void CustomPairsAreHonoured()
+    public void CustomPairsAreHonored()
     {
         var b = BracketIndex.Build(Rope.FromString("<a>(b)"), 0, null, [new BracketPair("<", ">")]);
         Assert.Equal(2, b.Count);

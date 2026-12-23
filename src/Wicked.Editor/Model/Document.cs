@@ -42,7 +42,7 @@ public sealed class Document
     }
 
     public Document(string text)
-        : this(TextLoading.Normalise(text).Text, TextLoading.Normalise(text).LineBreak)
+        : this(TextLoading.Normalize(text).Text, TextLoading.Normalize(text).LineBreak)
     {
     }
 
@@ -135,7 +135,7 @@ public sealed class Document
     /// </summary>
     public bool Apply(IEnumerable<TextChange> changes, IReadOnlyList<Selection> selectionsAfter, EditKind kind = EditKind.Other, int primary = -1)
     {
-        var set = ChangeSet.Normalise(changes);
+        var set = ChangeSet.Normalize(changes);
         if (IsReadOnly && !_writing) return false;
         if (set.IsEmpty)
         {

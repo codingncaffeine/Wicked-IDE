@@ -2,7 +2,7 @@ namespace Wicked.App.Workbench;
 
 /// <summary>
 /// The editor grid: splitting a group in any direction (the new group shows the same file, as VS Code's split does),
-/// focusing and moving editors between groups by direction, closing an empty group, and maximising one group.
+/// focusing and moving editors between groups by direction, closing an empty group, and maximizing one group.
 /// </summary>
 public sealed partial class Workbench
 {
@@ -11,7 +11,7 @@ public sealed partial class Workbench
     /// <summary>How the groups are laid out (rows and columns).</summary>
     public EditorLayout Layout => _layout ??= new EditorLayout(Groups[0]);
 
-    /// <summary>The groups' arrangement changed (a split, a closed group, a maximised one).</summary>
+    /// <summary>The groups' arrangement changed (a split, a closed group, a maximized one).</summary>
     public event Action? LayoutChanged;
 
     /// <summary>The group shown alone (Ctrl+K Ctrl+M), or null when every group shows.</summary>
@@ -36,14 +36,14 @@ public sealed partial class Workbench
     }
 
     /// <summary>The group to the right of the active one, made (empty) when there is none: where "to the side" opens.</summary>
-    public EditorGroup SideGroup() => Layout.Neighbour(ActiveGroup, SplitDirection.Right) ?? Split(SplitDirection.Right, copyActive: false);
+    public EditorGroup SideGroup() => Layout.Neighbor(ActiveGroup, SplitDirection.Right) ?? Split(SplitDirection.Right, copyActive: false);
 
     /// <summary>Takes an empty group out of the grid; the keyboard goes to the group that took its place.</summary>
     private void RemoveGroup(EditorGroup group)
     {
         if (Groups.Count < 2) return;
-        var next = Layout.Neighbour(group, SplitDirection.Left) ?? Layout.Neighbour(group, SplitDirection.Up)
-            ?? Layout.Neighbour(group, SplitDirection.Right) ?? Layout.Neighbour(group, SplitDirection.Down) ?? Groups.First(g => g != group);
+        var next = Layout.Neighbor(group, SplitDirection.Left) ?? Layout.Neighbor(group, SplitDirection.Up)
+            ?? Layout.Neighbor(group, SplitDirection.Right) ?? Layout.Neighbor(group, SplitDirection.Down) ?? Groups.First(g => g != group);
         Layout.Remove(group);
         if (MaximizedGroup == group) MaximizedGroup = null;
         SyncGroups();
@@ -67,7 +67,7 @@ public sealed partial class Workbench
     /// <summary>Ctrl+K Ctrl+Arrow: the keyboard to the group in that direction.</summary>
     public void FocusDirection(SplitDirection direction)
     {
-        if (Layout.Neighbour(ActiveGroup, direction) is not { } group) return;
+        if (Layout.Neighbor(ActiveGroup, direction) is not { } group) return;
         Focus(group);
         group.Reshow();
     }
@@ -77,7 +77,7 @@ public sealed partial class Workbench
     {
         if (ActiveTab is not { } tab) return;
         var from = ActiveGroup;
-        var to = Layout.Neighbour(from, direction);
+        var to = Layout.Neighbor(from, direction);
         if (to is null)
         {
             if (from.Tabs.Count < 2) return; // alone in its group: there is nothing to split away from

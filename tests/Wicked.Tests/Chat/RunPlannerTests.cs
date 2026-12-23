@@ -141,7 +141,7 @@ public sealed class RunPlannerTests
     }
 
     [Fact]
-    public void AQuantisedValueCacheTurnsFlashAttentionOnEvenWhereTheEngineWouldChoose()
+    public void AQuantizedValueCacheTurnsFlashAttentionOnEvenWhereTheEngineWouldChoose()
     {
         var text = Render([Model("a/chat", "Q4_K_M", 5 * Gib, Gguf())], Machine(0), EngineBackendKind.Vulkan, _ => new ModelRunSettings(KvCacheType: "q4_0"));
 

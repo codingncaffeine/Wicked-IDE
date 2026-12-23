@@ -3,7 +3,7 @@ using SkiaSharp;
 namespace Wicked.Editor.Layout;
 
 /// <summary>
-/// One line, shaped and ready to draw: glyph runs grouped by colour, the x of every caret position, its width. Built on
+/// One line, shaped and ready to draw: glyph runs grouped by color, the x of every caret position, its width. Built on
 /// the layout thread, read by the UI thread (positions) and drawn by the render thread (runs); never changed after.
 /// </summary>
 public sealed class ShapedLine
@@ -69,7 +69,7 @@ public sealed class ShapedLine
     }
 }
 
-/// <summary>Glyphs drawn in one colour.</summary>
+/// <summary>Glyphs drawn in one color.</summary>
 public readonly record struct ColoredRun(SKTextBlob Blob, uint Color);
 
 /// <summary>An underline or strikethrough, relative to the line's baseline.</summary>

@@ -9,8 +9,8 @@ namespace Wicked.Core.Chat;
 
 /// <summary>
 /// Streams chat replies from the router's OpenAI-compatible <c>/v1/chat/completions</c>. The reply is parsed event by event as it
-/// arrives. Cancelling closes the connection, which is what makes the engine stop generating, and ends the stream with
-/// <c>cancelled</c>. Every failure a person can act on becomes a <see cref="ChatException"/> with a sentence to show.
+/// arrives. Canceling closes the connection, which is what makes the engine stop generating, and ends the stream with
+/// <c>canceled</c>. Every failure a person can act on becomes a <see cref="ChatException"/> with a sentence to show.
 /// </summary>
 public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEngine
 {
@@ -24,12 +24,12 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // Cancelled while the model was loading: reported below, outside the catch.
+            // Canceled while the model was loading: reported below, outside the catch.
         }
 
         if (baseAddress is null)
         {
-            yield return new ChatFinished("cancelled");
+            yield return new ChatFinished("canceled");
             yield break;
         }
 
@@ -44,7 +44,7 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                // Cancelled before the first byte came back.
+                // Canceled before the first byte came back.
             }
             catch (HttpRequestException ex)
             {
@@ -53,7 +53,7 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
 
             if (response is null)
             {
-                yield return new ChatFinished("cancelled");
+                yield return new ChatFinished("canceled");
                 yield break;
             }
 
@@ -67,7 +67,7 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
             var contextSize = runtime.ContextSizeOf(request.Model);
             string? reason = null;
             ChatUsage? usage = null;
-            var cancelled = false;
+            var canceled = false;
             while (true)
             {
                 string? data = null;
@@ -77,14 +77,14 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
-                    cancelled = true;
+                    canceled = true;
                 }
                 catch (Exception ex) when (ex is IOException or HttpRequestException)
                 {
                     throw new ChatException($"The model engine stopped in the middle of the reply. {runtime.RouterHint()}", ex);
                 }
 
-                if (cancelled || data is null || data == "[DONE]") break;
+                if (canceled || data is null || data == "[DONE]") break;
                 var parsed = Parse(data, contextSize);
                 if (parsed.Delta is { } delta) yield return delta;
                 if (parsed.Tools is { } calls)
@@ -97,9 +97,9 @@ public sealed class ChatEngine(ModelRuntime runtime, HttpClient http) : IChatEng
                 usage = parsed.Usage ?? usage;
             }
 
-            if (cancelled)
+            if (canceled)
             {
-                yield return new ChatFinished("cancelled");
+                yield return new ChatFinished("canceled");
                 yield break;
             }
 

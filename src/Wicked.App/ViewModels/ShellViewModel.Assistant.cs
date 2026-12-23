@@ -173,7 +173,7 @@ public sealed partial class ShellViewModel
 
     /// <summary>
     /// The coding pack (D18): the Coding pick for this machine and the code completion model beside it, each on its own card in
-    /// the Models panel, installed one after the other (licences asked for first).
+    /// the Models panel, installed one after the other (licenses asked for first).
     /// </summary>
     private async Task InstallCodingPackAsync()
     {
@@ -220,7 +220,7 @@ public sealed partial class ShellViewModel
         }
 
         if (Assistant.Infill is not { } engine || _ghosts.TryGetValue(editor, out _)) return;
-        _ghosts.Add(editor, new InlineCompletions(editor, engine, CompletionModel, () => Neighbours(editor), () => Settings));
+        _ghosts.Add(editor, new InlineCompletions(editor, engine, CompletionModel, () => Neighbors(editor), () => Settings));
     }
 
     /// <summary>
@@ -237,7 +237,7 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>Up to three other open files as context, those of the same language first (their text read on the worker).</summary>
-    private IReadOnlyList<InfillContext> Neighbours(CodeEditor editor)
+    private IReadOnlyList<InfillContext> Neighbors(CodeEditor editor)
     {
         var language = editor.Language?.Id;
         return [.. Workbench.AllTabs

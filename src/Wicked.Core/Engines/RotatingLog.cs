@@ -4,7 +4,7 @@ namespace Wicked.Core.Engines;
 
 /// <summary>
 /// A size-capped log file for a child process's output: when it passes <c>maxBytes</c>, <c>name.log</c> becomes <c>name.1.log</c>
-/// (and so on, <c>keep</c> files). Appends are serialised and flushed per line, because the value of this file is the last
+/// (and so on, <c>keep</c> files). Appends are serialized and flushed per line, because the value of this file is the last
 /// lines before a crash. Used from the output-pump threads, never from a caller's thread.
 /// </summary>
 internal sealed class RotatingLog : IDisposable

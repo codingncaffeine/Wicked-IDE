@@ -119,7 +119,7 @@ public sealed partial class CodeEditor
 
     public DecorationLayers Decorations => _view.Decorations;
 
-    /// <summary>A language server's colours for names, for the text they were worked out on (null clears them).</summary>
+    /// <summary>A language server's colors for names, for the text they were worked out on (null clears them).</summary>
     public void SetSemantic(Wicked.Editor.View.SemanticColors? colors)
     {
         _view.Semantic = colors;

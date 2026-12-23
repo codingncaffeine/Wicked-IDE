@@ -93,7 +93,7 @@ wicked.Commands.Register("init.upper", "Upper-case the Selection", async ct =>
 
 ## Marks in the editor: decorations
 
-An extension colours text by putting **marks** in a named **layer** of a document. Setting a layer replaces only your
+An extension colors text by putting **marks** in a named **layer** of a document. Setting a layer replaces only your
 layer of that document; marks follow their text through edits until you set the layer again; other extensions' layers and
 the language servers' diagnostics are never touched.
 

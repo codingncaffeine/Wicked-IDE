@@ -11,7 +11,7 @@ namespace Wicked.Core.Tasks;
 /// <summary>A program to start: what to run, its arguments, where, and the variables added to its environment.</summary>
 public sealed record ProcessSpec(string FileName, ImmutableArray<string> Args, string WorkingDirectory, IReadOnlyDictionary<string, string> Environment);
 
-/// <summary>Colour and cursor codes in a line of output, which the Output panel does not show.</summary>
+/// <summary>Color and cursor codes in a line of output, which the Output panel does not show.</summary>
 public static partial class AnsiText
 {
     [GeneratedRegex(@"\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[@-Z\\-_]", RegexOptions.CultureInvariant)]
@@ -208,7 +208,7 @@ public sealed class TaskProcess : IDisposable
             {
             }
 
-            // The leader may be gone while its children are not: the group is signalled either way.
+            // The leader may be gone while its children are not: the group is signaled either way.
             Signal(9);
         });
     }

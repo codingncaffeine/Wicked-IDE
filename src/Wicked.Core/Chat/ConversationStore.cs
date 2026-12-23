@@ -5,7 +5,7 @@ namespace Wicked.Core.Chat;
 /// <summary>
 /// Saved conversations in one SQLite file (WAL mode) in the profile's data folder. A conversation is a row, its messages are rows
 /// in order, and attached images are blobs in their own table. The schema is versioned in <c>schema_version</c> and upgraded
-/// step by step on open. Every call runs on a worker; writes are serialised so a save is never seen half done.
+/// step by step on open. Every call runs on a worker; writes are serialized so a save is never seen half done.
 /// </summary>
 public sealed class ConversationStore : IConversationStore, IDisposable
 {

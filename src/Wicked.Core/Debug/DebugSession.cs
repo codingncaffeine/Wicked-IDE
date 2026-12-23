@@ -6,7 +6,7 @@ namespace Wicked.Core.Debug;
 
 public enum DebugSessionState
 {
-    /// <summary>Initialising, launching or attaching.</summary>
+    /// <summary>Initializing, launching or attaching.</summary>
     Starting,
 
     Running,
@@ -28,7 +28,7 @@ public sealed record RunInTerminalArguments(string Kind, string? Title, string C
 public sealed record RunInTerminalResult(int? ProcessId, IDisposable? Handle = null);
 
 /// <summary>
-/// One debug adapter and the program it debugs: the protocol's flow (initialise, launch or attach, send the breakpoints,
+/// One debug adapter and the program it debugs: the protocol's flow (initialize, launch or attach, send the breakpoints,
 /// configuration done), the program's state as the adapter reports it (running, stopped on which threads), and the requests the
 /// views make while it is stopped (stack, scopes, variables, evaluate). Its events fire on the adapter's reader task or a
 /// worker, never on the UI thread; whoever shows them marshals them.
@@ -436,7 +436,7 @@ public sealed class DebugSession : IAsyncDisposable
 
     /// <summary>
     /// Stops debugging: a launched program is terminated (politely when the adapter has <c>terminate</c>, then <c>disconnect</c>), an
-    /// attached one is let go. Whatever the adapter says, the connection and its process are gone afterwards.
+    /// attached one is let go. Whatever the adapter says, the connection and its process are gone afterward.
     /// </summary>
     public async Task StopAsync(CancellationToken ct = default)
     {

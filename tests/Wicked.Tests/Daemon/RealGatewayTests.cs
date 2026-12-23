@@ -61,7 +61,7 @@ public sealed class RealGatewayTests
                 var model = new CatalogModel(
                     CatalogId, "SmolLM2 135M", Repo, detail.Model.Sha, "apache-2.0", null, false, [Capability.Chat], 8192, new ParameterCount(0.135), new DateOnly(2024, 11, 1),
                     new RoleScores(Fast: 10), [], new ModelShape(30, 30, 0, 0, 3, 64, 64, 64, 64), [tier]);
-                await services.InstallModelAsync(model, tier, licenceAccepted: true, Ct);
+                await services.InstallModelAsync(model, tier, licenseAccepted: true, Ct);
             }
 
             for (var i = 0; i < 100 && services.Runtime.Models.All(m => m.Id != Repo + ":Q4_0"); i++) await Task.Delay(50, Ct);
@@ -84,18 +84,18 @@ public sealed class RealGatewayTests
             }
 
             var streamed = await CurlAsync("-N", $"{gateway}/v1/chat/completions", "-H", "Content-Type: application/json",
-                "-d", $$"""{"model": "{{CatalogId}}", "stream": true, "max_tokens": 16, "messages": [{"role": "user", "content": "Name a colour."}]}""");
+                "-d", $$"""{"model": "{{CatalogId}}", "stream": true, "max_tokens": 16, "messages": [{"role": "user", "content": "Name a color."}]}""");
             Say("POST /v1/chat/completions (stream)\n" + streamed.Output);
             Assert.Contains("data: [DONE]", streamed.Output, StringComparison.Ordinal);
 
             var anthropic = await CurlAsync($"{gateway}/v1/messages", "-H", "Content-Type: application/json", "-H", "anthropic-version: 2023-06-01",
-                "-d", $$"""{"model": "{{CatalogId}}", "max_tokens": 16, "messages": [{"role": "user", "content": "Name a colour."}]}""");
+                "-d", $$"""{"model": "{{CatalogId}}", "max_tokens": 16, "messages": [{"role": "user", "content": "Name a color."}]}""");
             Say("POST /v1/messages (Anthropic)\n" + anthropic.Output);
             Assert.EndsWith("[http 200]", anthropic.Output, StringComparison.Ordinal);
             Assert.Contains("\"type\":\"message\"", anthropic.Output, StringComparison.Ordinal);
 
             var anthropicStream = await CurlAsync("-N", $"{gateway}/v1/messages", "-H", "Content-Type: application/json", "-H", "anthropic-version: 2023-06-01",
-                "-d", $$"""{"model": "{{CatalogId}}", "max_tokens": 16, "stream": true, "messages": [{"role": "user", "content": "Name a colour."}]}""");
+                "-d", $$"""{"model": "{{CatalogId}}", "max_tokens": 16, "stream": true, "messages": [{"role": "user", "content": "Name a color."}]}""");
             Say("POST /v1/messages (Anthropic, stream)\n" + anthropicStream.Output);
             Assert.Contains("message_stop", anthropicStream.Output, StringComparison.Ordinal);
 

@@ -1,6 +1,6 @@
 namespace Wicked.Core.Hub;
 
-/// <summary>How a repo is gated: not at all, approved automatically after accepting the licence, or approved by the owner.</summary>
+/// <summary>How a repo is gated: not at all, approved automatically after accepting the license, or approved by the owner.</summary>
 public enum Gating
 {
     None,
@@ -48,8 +48,8 @@ public abstract class HubException(string message, Exception? inner = null) : IO
 /// <summary>401: the request needs a token (a gated or private repo asked without one, or a bad token).</summary>
 public sealed class AuthRequiredException(string repo) : HubException($"Hugging Face needs a token for {repo} (401)");
 
-/// <summary>403: the token is valid but the account has not been granted this repo (accept its licence on the website first).</summary>
-public sealed class GatedRepoException(string repo) : HubException($"Access to {repo} is gated: accept its licence on huggingface.co (403)")
+/// <summary>403: the token is valid but the account has not been granted this repo (accept its license on the website first).</summary>
+public sealed class GatedRepoException(string repo) : HubException($"Access to {repo} is gated: accept its license on huggingface.co (403)")
 {
     public string Repo { get; } = repo;
 }

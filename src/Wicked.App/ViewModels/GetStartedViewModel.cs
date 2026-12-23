@@ -15,7 +15,7 @@ public sealed class GetStartedAction(string label, string keys, IAsyncRelayComma
     public IAsyncRelayCommand Run { get; } = run;
 }
 
-/// <summary>One step of the walkthrough. A step whose state Wicked can see is ticked when it is done.</summary>
+/// <summary>One step of the walkthrough. A step whose state Wicked can see is checked off when it is done.</summary>
 public sealed partial class GetStartedStep(string title, string text, IReadOnlyList<GetStartedAction> actions, Func<bool>? done) : ObservableObject
 {
     public string Title { get; } = title;

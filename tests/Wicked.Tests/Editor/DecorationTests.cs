@@ -153,7 +153,7 @@ public sealed class DecorationTests(FontsFixture fixture) : IClassFixture<FontsF
     }
 
     [Fact]
-    public async Task SemanticColoursAreDrawnKeptThroughEditsElsewhereAndDroppedFromAnEditedLine()
+    public async Task SemanticColorsAreDrawnKeptThroughEditsElsewhereAndDroppedFromAnEditedLine()
     {
         using var layout = new LayoutService(_fonts);
         var ready = new SemaphoreSlim(0);
@@ -181,14 +181,14 @@ public sealed class DecorationTests(FontsFixture fixture) : IClassFixture<FontsF
         Assert.True(PinkOn(frame, "alpha beta"));
         Assert.True(PinkOn(frame, "gamma delta"));
 
-        // A new line above both: they move down and keep their colours.
+        // A new line above both: they move down and keep their colors.
         doc.Apply([new TextChange(0, 0, "top\n")], [Selection.Caret(4)]);
         frame = await Frame();
         Assert.True(PinkOn(frame, "alpha beta"));
         Assert.True(PinkOn(frame, "gamma delta"));
         Assert.False(PinkOn(frame, "top"));
 
-        // An edited line shows the grammar's colours until fresh tokens come.
+        // An edited line shows the grammar's colors until fresh tokens come.
         doc.Apply([new TextChange(doc.Text.LineStart(2), 0, "x")], [Selection.Caret(0)]);
         frame = await Frame();
         Assert.False(PinkOn(frame, "xgamma delta"));

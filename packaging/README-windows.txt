@@ -13,7 +13,7 @@ Your code never leaves your machine. The app only talks to huggingface.co (model
 model catalog and app releases) and nothing else; set WICKED_OFFLINE=1 to turn even that off.
 
 Options
-  wicked.exe --version            print the version and licence
+  wicked.exe --version            print the version and license
   set WICKED_HOME=DIR             keep every setting, model and log under DIR (a portable copy on a USB stick)
   wicked-cli.exe status           the command-line tools; wickedd.exe is the background service they talk to
 

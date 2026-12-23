@@ -218,7 +218,7 @@ public static class ScmRowBuilder
     }
 }
 
-/// <summary>A change's letter colour, taken from the theme's tokens.</summary>
+/// <summary>A change's letter color, taken from the theme's tokens.</summary>
 public sealed class ScmToneBrush : IValueConverter
 {
     public static readonly ScmToneBrush Instance = new();

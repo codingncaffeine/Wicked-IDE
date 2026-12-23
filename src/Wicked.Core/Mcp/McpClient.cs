@@ -178,7 +178,7 @@ public sealed class McpClient : IAsyncDisposable
         using var reg = ct.Register(() =>
         {
             if (_pending.TryRemove(id, out var w)) w.TrySetCanceled(ct);
-            _ = NotifyAsync("notifications/cancelled", new JsonObject { ["requestId"] = id }, CancellationToken.None);
+            _ = NotifyAsync("notifications/canceled", new JsonObject { ["requestId"] = id }, CancellationToken.None);
         });
         return await waiting.Task.WaitAsync(TimeSpan.FromMinutes(5), ct).ConfigureAwait(false);
     }

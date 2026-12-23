@@ -13,9 +13,9 @@ using Wicked.Editor.View;
 namespace Wicked.App.Themes;
 
 /// <summary>
-/// The window's themes (D16, D17): six built in, and every theme.json in the profile's config/themes (a VS Code colour
-/// theme copied there imports as is). Applying one replaces every token brush the views take their colours from, sets
-/// the controls' light or dark look, the editor's surface and the code colours, and the terminal's palette — at once, no
+/// The window's themes (D16, D17): six built in, and every theme.json in the profile's config/themes (a VS Code color
+/// theme copied there imports as is). Applying one replaces every token brush the views take their colors from, sets
+/// the controls' light or dark look, the editor's surface and the code colors, and the terminal's palette — at once, no
 /// restart. Files are read on a worker; a change to the theme in use is applied again (hot reload).
 /// </summary>
 public sealed class ThemeService : IDisposable
@@ -117,7 +117,7 @@ public sealed class ThemeService : IDisposable
         return theme.Tokens(floor);
     }
 
-    /// <summary>Puts a theme in force (UI thread): the token brushes, the controls' look, the editor's colours, the code colours.</summary>
+    /// <summary>Puts a theme in force (UI thread): the token brushes, the controls' look, the editor's colors, the code colors.</summary>
     public void Apply(WickedTheme theme, EditorServices? editor)
     {
         if (Application.Current is not { } app) return;
@@ -155,7 +155,7 @@ public sealed class ThemeService : IDisposable
         }
     }
 
-    /// <summary>Import: a VS Code colour theme (or a Wicked one) copied into config/themes; its name, once read.</summary>
+    /// <summary>Import: a VS Code color theme (or a Wicked one) copied into config/themes; its name, once read.</summary>
     public async Task<string?> ImportAsync(string file)
     {
         var text = await File.ReadAllTextAsync(file);

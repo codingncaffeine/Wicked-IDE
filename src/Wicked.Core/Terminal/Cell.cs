@@ -30,7 +30,7 @@ public enum CellFlags : ushort
 }
 
 /// <summary>
-/// A colour a cell asks for: the terminal's default, one of the 256 palette entries, or a 24-bit value. Packed into a
+/// A color a cell asks for: the terminal's default, one of the 256 palette entries, or a 24-bit value. Packed into a
 /// <see cref="uint"/> so a cell stays 16 bytes.
 /// </summary>
 public static class CellColor
@@ -51,7 +51,7 @@ public static class CellColor
 
     public static int PaletteIndex(uint color) => (int)(color & 0xFF);
 
-    /// <summary>The 0xAARRGGBB of an RGB colour.</summary>
+    /// <summary>The 0xAARRGGBB of an RGB color.</summary>
     public static uint ToArgb(uint color) => 0xFF000000 | (color & 0xFFFFFF);
 }
 

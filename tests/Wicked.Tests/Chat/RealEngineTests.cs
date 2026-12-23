@@ -38,13 +38,13 @@ public sealed class RealEngineTests
         if (services.State.Installed.All(m => m.Id != Repo))
         {
             var detail = await services.GetHubRepoAsync(Repo, Ct);
-            await services.InstallFromHubAsync(Repo, detail.Variants.Single(v => v.Quant == "Q4_0"), detail.Model, licenceAccepted: true, Ct);
+            await services.InstallFromHubAsync(Repo, detail.Variants.Single(v => v.Quant == "Q4_0"), detail.Model, licenseAccepted: true, Ct);
         }
 
         if (withDraft && services.State.Installed.SelectMany(m => m.Variants).All(v => v.Id != DraftId))
         {
             var detail = await services.GetHubRepoAsync(Repo, Ct);
-            await services.InstallFromHubAsync(Repo, detail.Variants.Single(v => v.Quant == "Q2_K"), detail.Model, licenceAccepted: true, Ct);
+            await services.InstallFromHubAsync(Repo, detail.Variants.Single(v => v.Quant == "Q2_K"), detail.Model, licenseAccepted: true, Ct);
         }
 
         for (var i = 0; i < 100 && services.Runtime.Models.All(m => m.Id != Id || withDraft && services.Runtime.Models.All(d => d.Id != DraftId)); i++) await Task.Delay(50, Ct); // the list follows the store on a worker
@@ -128,7 +128,7 @@ public sealed class RealEngineTests
         {
             await runtime.LoadAsync(Id, Ct);
             var loaded = runtime.Models.Single(m => m.Id == Id);
-            var (content, _, usage, _) = await AskAsync(services, "Name a colour.", maxTokens: 8);
+            var (content, _, usage, _) = await AskAsync(services, "Name a color.", maxTokens: 8);
 
             Say($"preset:\n{await File.ReadAllTextAsync(runtime.PresetPath, Ct)}");
             Say($"reply: {content}; usage {usage}; context {loaded.ContextSize}");

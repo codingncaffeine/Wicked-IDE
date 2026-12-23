@@ -6,7 +6,7 @@ using Wicked.Editor.Syntax;
 
 namespace Wicked.Tests.Chat;
 
-/// <summary>A chat code block's lines: shaped on a worker, never blank while a block grows or is recoloured.</summary>
+/// <summary>A chat code block's lines: shaped on a worker, never blank while a block grows or is recolored.</summary>
 public sealed class CodeTextTests
 {
     private static HighlightedLine Line(string text, uint color = 0xFF569CD6) => new(text, [new ColoredSpan(0, Math.Min(6, text.Length), color, TokenStyle.None)]);
@@ -45,12 +45,12 @@ public sealed class CodeTextTests
                 Assert.True(Ui.PumpUntil(() => InkInRow(window, 0) > 20 && InkInRow(window, 1) > 20, 5), "the first lines were never drawn");
 
                 // The worker is held. The block grows (new line objects, as the highlighter hands back) and its first line is
-                // recoloured: frames go on being drawn, the lines it had keep their old shapes, and the new line waits for the
+                // recolored: frames go on being drawn, the lines it had keep their old shapes, and the new line waits for the
                 // worker: the UI thread shapes nothing.
                 CodeText.ShapingGate = gate.Task;
                 code.SetLines([Line("public int Total = 1;", 0xFFCE9178), Line("return Total;"), Line("// one more line")]);
                 Ui.Pump(0.3);
-                Assert.True(InkInRow(window, 0) > 20, "a recoloured line went blank until its new shape was ready");
+                Assert.True(InkInRow(window, 0) > 20, "a recolored line went blank until its new shape was ready");
                 Assert.True(InkInRow(window, 1) > 20, "a line that did not change went blank while the block grew");
                 Assert.Equal(0, InkInRow(window, 2));
 

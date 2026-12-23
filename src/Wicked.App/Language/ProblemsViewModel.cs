@@ -51,7 +51,7 @@ public sealed partial class ProblemsViewModel : ObservableObject
 
     public ObservableCollection<FileProblems> Files { get; } = [];
 
-    /// <summary>What the list shows, flat so it virtualises: each file's header, then its problems unless collapsed.</summary>
+    /// <summary>What the list shows, flat so it virtualizes: each file's header, then its problems unless collapsed.</summary>
     public ObservableCollection<object> Rows { get; } = [];
 
     [ObservableProperty]

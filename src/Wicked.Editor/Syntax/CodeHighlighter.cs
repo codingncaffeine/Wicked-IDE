@@ -5,7 +5,7 @@ using Wicked.Core;
 
 namespace Wicked.Editor.Syntax;
 
-/// <summary>A run of one line's text drawn in one colour (0xAARRGGBB) and style.</summary>
+/// <summary>A run of one line's text drawn in one color (0xAARRGGBB) and style.</summary>
 public readonly record struct ColoredSpan(int Start, int Length, uint Color, TokenStyle Style);
 
 /// <summary>One line of highlighted code. Immutable.</summary>
@@ -38,7 +38,7 @@ public sealed class CodeHighlighter : IDisposable
         _thread.Start();
     }
 
-    /// <summary>The code colour theme; open sessions are highlighted again in the new colours.</summary>
+    /// <summary>The code color theme; open sessions are highlighted again in the new colors.</summary>
     public ThemeName Theme
     {
         get => _theme;

@@ -214,7 +214,7 @@ public partial class MainWindow : Window, IWorkbenchDialogs
 
     /// <summary>
     /// window.titleBarStyle: the desktop's own frame (its title bar and buttons; Wicked's bar stays as a toolbar with the
-    /// command centre, without the caption buttons), or Wicked's drawn one.
+    /// command center, without the caption buttons), or Wicked's drawn one.
     /// </summary>
     private void ApplyChrome(bool native)
     {
@@ -229,7 +229,7 @@ public partial class MainWindow : Window, IWorkbenchDialogs
 
     /// <summary>
     /// The panel beside the editors (workbench.panel.defaultLocation): below them, or to their left or right. Hidden it takes
-    /// no room, shown it has the size it was left at, maximised all of it.
+    /// no room, shown it has the size it was left at, maximized all of it.
     /// </summary>
     private void ApplyPanelRows()
     {
@@ -333,7 +333,7 @@ public partial class MainWindow : Window, IWorkbenchDialogs
 
     private void OnPaletteRequested(string prefix) => Avalonia.Threading.Dispatcher.UIThread.Post(Palette.FocusQuery);
 
-    private void OnCommandCentre(object? sender, RoutedEventArgs e) => _shell?.OpenPalette("");
+    private void OnCommandCenter(object? sender, RoutedEventArgs e) => _shell?.OpenPalette("");
 
     /// <summary>A status bar item that runs a command (its Tag): Ln/Col goes to a line, the encoding item picks one...</summary>
     private void OnStatusCommand(object? sender, RoutedEventArgs e)
@@ -404,7 +404,7 @@ public partial class MainWindow : Window, IWorkbenchDialogs
 
         Log.Info($"Folder picker: asking {storage.GetType().Name}");
         var picked = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Open Folder", AllowMultiple = false });
-        Log.Info(picked.Count > 0 ? "Folder picker: a folder was chosen" : "Folder picker: cancelled");
+        Log.Info(picked.Count > 0 ? "Folder picker: a folder was chosen" : "Folder picker: canceled");
         return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
     }
 
@@ -457,7 +457,7 @@ public partial class MainWindow : Window, IWorkbenchDialogs
     {
         base.OnPropertyChanged(change);
 
-        // A maximised window has no edge to resize from and no border to show.
+        // A maximized window has no edge to resize from and no border to show.
         if (change.Property == WindowStateProperty && WindowDecorations == WindowDecorations.None)
         {
             Frame.BorderThickness = new Thickness(WindowState == WindowState.Normal ? 1 : 0);
@@ -478,7 +478,7 @@ public partial class MainWindow : Window, IWorkbenchDialogs
 
     /// <summary>
     /// A window larger than the screen's working area (1440 × 900 on a 1080p laptop at 150%, 1280 × 720) is made to fit it,
-    /// as VS Code's first window is, never smaller than the window's minimum. A maximised or full-screen window is left alone.
+    /// as VS Code's first window is, never smaller than the window's minimum. A maximized or full-screen window is left alone.
     /// </summary>
     internal void FitToScreen()
     {
@@ -493,7 +493,7 @@ public partial class MainWindow : Window, IWorkbenchDialogs
         if (Fit(new Size(Width, Height), new Size(MinWidth, MinHeight), screen.WorkingArea, screen.Scaling) is not { } fit) return;
         Log.Info($"Window: {Width} × {Height} does not fit the screen ({screen.WorkingArea} at scale {screen.Scaling}): {fit.Size.Width:0} × {fit.Size.Height:0}");
         // A Wayland window is not resized once it is on screen (the compositor owns its size): the compositor is asked to
-        // maximise it, which always fits.
+        // maximize it, which always fits.
         if (WindowingBackend.Name == "native Wayland")
         {
             WindowState = WindowState.Maximized;

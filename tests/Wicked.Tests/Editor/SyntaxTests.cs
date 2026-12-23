@@ -41,8 +41,8 @@ public sealed class SyntaxTests : IDisposable
         }
     }
 
-    /// <summary>The colour of the token that covers <paramref name="column"/> of <paramref name="line"/>.</summary>
-    private static uint ColourAt(SyntaxSnapshot s, int line, int column)
+    /// <summary>The color of the token that covers <paramref name="column"/> of <paramref name="line"/>.</summary>
+    private static uint ColorAt(SyntaxSnapshot s, int line, int column)
     {
         var tokens = s[line] ?? throw new InvalidOperationException($"line {line} has no tokens");
         var index = 0;
@@ -68,44 +68,44 @@ public sealed class SyntaxTests : IDisposable
     }
 
     [Fact]
-    public void KeywordsAndNamesGetDifferentColours()
+    public void KeywordsAndNamesGetDifferentColors()
     {
         var h = new Highlighted(_service, "public class Foo\n{\n    int x = 42; // note\n}\n", "a.cs");
         var s = h.Settled();
         Assert.All(Enumerable.Range(0, 4), line => Assert.NotNull(s[line]));
-        Assert.NotEqual(ColourAt(s, 0, 0), ColourAt(s, 0, 13));   // "public" against "Foo"
-        Assert.NotEqual(ColourAt(s, 2, 12), ColourAt(s, 2, 18));  // "42" against the comment
+        Assert.NotEqual(ColorAt(s, 0, 0), ColorAt(s, 0, 13));   // "public" against "Foo"
+        Assert.NotEqual(ColorAt(s, 2, 12), ColorAt(s, 2, 18));  // "42" against the comment
     }
 
     [Fact]
-    public void TheColoursAreTheThemesOwn()
+    public void TheColorsAreTheThemesOwn()
     {
         // Dark+ draws keywords #569CD6, numbers #B5CEA8 and plain text in its editor foreground #D4D4D4.
         var h = new Highlighted(_service, "public int x = 42;", "a.cs");
         var s = h.Settled();
-        Assert.Equal(0xFF569CD6u, ColourAt(s, 0, 0));
-        Assert.Equal(0xFFB5CEA8u, ColourAt(s, 0, 16));
-        Assert.Equal(0xFFD4D4D4u, ColourAt(s, 0, 6));
+        Assert.Equal(0xFF569CD6u, ColorAt(s, 0, 0));
+        Assert.Equal(0xFFB5CEA8u, ColorAt(s, 0, 16));
+        Assert.Equal(0xFFD4D4D4u, ColorAt(s, 0, 6));
     }
 
     [Fact]
-    public void OpeningACommentRecoloursEverythingBelowAndClosingItRestoresIt()
+    public void OpeningACommentRecolorsEverythingBelowAndClosingItRestoresIt()
     {
         var code = string.Join('\n', Enumerable.Range(0, 300).Select(i => $"int v{i} = {i};"));
         var h = new Highlighted(_service, code, "a.cs");
         var plain = h.Settled();
-        var keyword = ColourAt(plain, 299, 0);
+        var keyword = ColorAt(plain, 299, 0);
 
         h.Doc.SetSelections([Selection.Caret(0)]);
         Edits.Type(h.Doc, "/*", EditOptions.Default with { AutoClosePairs = false });
         var commented = h.Settled();
-        var comment = ColourAt(commented, 299, 0);
+        var comment = ColorAt(commented, 299, 0);
         Assert.NotEqual(keyword, comment);
-        Assert.All(new[] { 1, 150, 299 }, line => Assert.Equal(comment, ColourAt(commented, line, 0)));
+        Assert.All(new[] { 1, 150, 299 }, line => Assert.Equal(comment, ColorAt(commented, line, 0)));
 
         h.Doc.Undo();
         var restored = h.Settled();
-        Assert.Equal(keyword, ColourAt(restored, 299, 0));
+        Assert.Equal(keyword, ColorAt(restored, 299, 0));
     }
 
     [Fact]

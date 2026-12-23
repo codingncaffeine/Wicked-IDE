@@ -113,7 +113,7 @@ public sealed class ConformanceTests
     public void RunsOfTextAndSingleCharactersLandIdentically()
     {
         // The fast path for runs of ASCII and the general path must agree, wherever a chunk boundary falls.
-        var text = "plain text with \e[31mcolour\e[0m and a tab\there and wrapping " + new string('z', 30) + "\r\nend";
+        var text = "plain text with \e[31mcolor\e[0m and a tab\there and wrapping " + new string('z', 30) + "\r\nend";
         var whole = new VtScreen().Feed(text);
         var bytes = System.Text.Encoding.UTF8.GetBytes(text);
         var piecemeal = new VtScreen();

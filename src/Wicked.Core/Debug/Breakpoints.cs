@@ -70,7 +70,7 @@ public sealed class BreakpointStore
 
     public event Action<BreakpointsChanged>? Changed;
 
-    /// <summary>Paths compare as written but with the separator and dot segments normalised.</summary>
+    /// <summary>Paths compare as written but with the separator and dot segments normalized.</summary>
     public static string Normalize(string path) => System.IO.Path.GetFullPath(path);
 
     public IReadOnlyList<SourceBreakpoint> Source

@@ -62,7 +62,7 @@ public sealed class WickedHostBridge : IHostBridge, IDisposable
 
     public IDisposable AddCommand(string id, string category, string title, string? keys, Func<Task> run)
     {
-        var gestures = NormaliseKeys(keys);
+        var gestures = NormalizeKeys(keys);
         if (keys is not null && gestures is null) WriteOutput(WickedApi.ErrorChannel, $"The keys \"{keys}\" for {id} are not understood; the command has none");
         var command = new WorkbenchCommand(id, category, title, gestures, run);
         var undo = _shell.AddExtensionCommand(command);
@@ -71,12 +71,12 @@ public sealed class WickedHostBridge : IHostBridge, IDisposable
 
     public IDisposable AddKeybinding(string commandId, string keys)
     {
-        var gestures = NormaliseKeys(keys) ?? throw new ArgumentException($"The keys \"{keys}\" are not understood", nameof(keys));
+        var gestures = NormalizeKeys(keys) ?? throw new ArgumentException($"The keys \"{keys}\" are not understood", nameof(keys));
         return _shell.AddExtensionBinding(commandId, gestures);
     }
 
     /// <summary>Keys written as VS Code writes them ("ctrl+alt+h") or as Avalonia does ("Ctrl+Alt+H"), as Avalonia's, or null when they do not parse.</summary>
-    internal static string? NormaliseKeys(string? keys)
+    internal static string? NormalizeKeys(string? keys)
     {
         if (string.IsNullOrWhiteSpace(keys)) return null;
         var candidate = Keybindings.Translate(keys) ?? keys;
@@ -195,7 +195,7 @@ public sealed class WickedHostBridge : IHostBridge, IDisposable
         return capture is { } c ? await Task.Run(() => Build(c)).ConfigureAwait(false) : null;
     }
 
-    private static string Normalise(string text) => text.Contains('\r', StringComparison.Ordinal) ? text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') : text;
+    private static string Normalize(string text) => text.Contains('\r', StringComparison.Ordinal) ? text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') : text;
 
     public Task<bool> ReplaceAsync(string documentId, TextRange range, string text, long? expectedVersion) => Ui(() =>
     {
@@ -204,7 +204,7 @@ public sealed class WickedHostBridge : IHostBridge, IDisposable
         if (doc.IsReadOnly || (expectedVersion is { } v && v != doc.Version)) return false;
         var start = Math.Clamp(Math.Min(range.Start, range.End), 0, doc.Text.Length);
         var end = Math.Clamp(Math.Max(range.Start, range.End), start, doc.Text.Length);
-        var inserted = Normalise(text);
+        var inserted = Normalize(text);
         int Map(int offset) => offset <= start ? offset : offset >= end ? offset - (end - start) + inserted.Length : start + inserted.Length;
         var after = doc.Selections.Select(s => s with { Anchor = Map(s.Anchor), Active = Map(s.Active), Column = -1 }).ToList();
         doc.BreakUndoGroup();
@@ -216,7 +216,7 @@ public sealed class WickedHostBridge : IHostBridge, IDisposable
     public Task<bool> InsertAtCaretsAsync(string text) => Ui(() =>
     {
         if (_shell.Workbench.ActiveTab?.Document is not { IsReadOnly: false } doc) return false;
-        var inserted = Normalise(text);
+        var inserted = Normalize(text);
         var changes = new List<TextChange>();
         var after = new List<Selection>();
         var shift = 0;

@@ -8,7 +8,7 @@ using Wicked.Core.Tasks;
 namespace Wicked.App.Tasks;
 
 /// <summary>
-/// A task's output in a channel of the Output panel, one channel per task. Lines arrive from the task's worker, colour
+/// A task's output in a channel of the Output panel, one channel per task. Lines arrive from the task's worker, color
 /// codes are removed here (a terminal would keep them), and the panel is brought forward as the task's presentation says.
 /// This is the one place that decides where task output goes: when the terminal lands, an <see cref="ITaskOutput"/> that
 /// opens a terminal session replaces this class where the shell makes it.

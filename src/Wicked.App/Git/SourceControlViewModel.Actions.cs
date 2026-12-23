@@ -135,7 +135,7 @@ public sealed partial class SourceControlViewModel
 
         if (!result.Ok)
         {
-            var text = Summarise(result);
+            var text = Summarize(result);
             ErrorText = text;
             _notices.Post(new Notice("git", "Git: " + text.Split('\n')[0], NoticeKind.Error, ShellRoutes.SourceControl));
             await RefreshSlotAsync(slot);
@@ -150,7 +150,7 @@ public sealed partial class SourceControlViewModel
     }
 
     /// <summary>What went wrong, from git's own words: stderr (or stdout), the first few lines.</summary>
-    private static string Summarise(GitResult result)
+    private static string Summarize(GitResult result)
     {
         var text = (result.Error.Trim().Length > 0 ? result.Error : result.Output).Trim();
         if (text.Length == 0) text = $"git exited with code {result.ExitCode}";
@@ -399,7 +399,7 @@ public sealed partial class SourceControlViewModel
         }
         catch (GitException ex)
         {
-            ErrorText = Summarise(ex.Details);
+            ErrorText = Summarize(ex.Details);
             return;
         }
         finally

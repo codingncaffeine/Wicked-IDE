@@ -113,17 +113,17 @@ public sealed record UpdateCheck(int Checked, int Failed, IReadOnlyList<ModelUpd
     public TimeSpan? RetryAfter { get; init; }
 }
 
-/// <summary>A licence the user has to accept before the first download of a model (D8).</summary>
-public sealed record LicenceRequest(string ModelName, string LicenseId, string Url);
+/// <summary>A license the user has to accept before the first download of a model (D8).</summary>
+public sealed record LicenseRequest(string ModelName, string LicenseId, string Url);
 
-/// <summary>Raised instead of downloading a model whose licence has not been accepted.</summary>
-public sealed class LicenceNotAcceptedException(LicenceRequest request) : InvalidOperationException($"{request.ModelName} is under the {request.LicenseId} licence, which has to be accepted first")
+/// <summary>Raised instead of downloading a model whose license has not been accepted.</summary>
+public sealed class LicenseNotAcceptedException(LicenseRequest request) : InvalidOperationException($"{request.ModelName} is under the {request.LicenseId} license, which has to be accepted first")
 {
-    public LicenceRequest Request { get; } = request;
+    public LicenseRequest Request { get; } = request;
 }
 
-/// <summary>The install was cancelled by the user; nothing is left on disk.</summary>
-public sealed class InstallCancelledException(string modelId) : OperationCanceledException($"The install of {modelId} was cancelled")
+/// <summary>The install was canceled by the user; nothing is left on disk.</summary>
+public sealed class InstallCanceledException(string modelId) : OperationCanceledException($"The install of {modelId} was canceled")
 {
     public string ModelId { get; } = modelId;
 }

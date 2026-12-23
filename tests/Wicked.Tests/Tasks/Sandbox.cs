@@ -6,7 +6,7 @@ namespace Wicked.Tests.Tasks;
 
 /// <summary>
 /// A throwaway folder under the checkout's <c>scratch/</c> (never the system temp folder, never the real profile): a
-/// workspace the tests plant files in, removed afterwards.
+/// workspace the tests plant files in, removed afterward.
 /// </summary>
 internal sealed class Sandbox : IDisposable
 {

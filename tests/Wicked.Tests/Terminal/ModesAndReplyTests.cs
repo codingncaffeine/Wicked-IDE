@@ -288,7 +288,7 @@ public sealed class ModesAndReplyTests
     }
 
     [Fact]
-    public void TheDefaultColoursAreReportedToProgramsThatAsk()
+    public void TheDefaultColorsAreReportedToProgramsThatAsk()
     {
         var screen = new VtScreen(20, 6, new TerminalOptions { Foreground = 0xFFAABBCC, Background = 0xFF102030 }).Feed("\e]10;?\a\e]11;?\a");
         Assert.Equal("\e]10;rgb:aaaa/bbbb/cccc\e\\\e]11;rgb:1010/2020/3030\e\\", screen.Replies.ToString());
@@ -309,14 +309,14 @@ public sealed class ModesAndReplyTests
     [InlineData("rgb:f/8/0", 0xFFFF8800u)]
     [InlineData("rgb:ffff/8080/0000", 0xFFFF8000u)]
     [InlineData("#ff8000", 0xFFFF8000u)]
-    public void ColourSpecsAreRead(string spec, uint argb) => Assert.Equal(argb, TerminalEmulator.ParseColor(spec));
+    public void ColorSpecsAreRead(string spec, uint argb) => Assert.Equal(argb, TerminalEmulator.ParseColor(spec));
 
     [Theory]
     [InlineData("red")]
     [InlineData("rgb:zz/00/00")]
     [InlineData("rgb:ff/00")]
     [InlineData("#fff")]
-    public void BadColourSpecsAreRefused(string spec) => Assert.Null(TerminalEmulator.ParseColor(spec));
+    public void BadColorSpecsAreRefused(string spec) => Assert.Null(TerminalEmulator.ParseColor(spec));
 
     [Fact]
     public void ProgressIsReported()

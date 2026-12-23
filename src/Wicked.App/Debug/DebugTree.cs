@@ -4,7 +4,7 @@ using Wicked.Core.Debug;
 namespace Wicked.App.Debug;
 
 /// <summary>
-/// A tree of <see cref="DebugNode"/>s shown as a flat list (so a long list of variables virtualises): opening a row inserts
+/// A tree of <see cref="DebugNode"/>s shown as a flat list (so a long list of variables virtualizes): opening a row inserts
 /// its children after it, closing removes them. Rows that were open stay open after the next stop, and rows whose value
 /// changed are marked. Runs on the UI thread; the children come from a loader that works on a worker.
 /// </summary>

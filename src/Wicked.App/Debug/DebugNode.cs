@@ -85,7 +85,7 @@ public sealed partial class DebugNode : ObservableObject
     [ObservableProperty]
     private bool _isLoading;
 
-    /// <summary>The value differs from the last stop's: drawn in another colour, as VS Code does.</summary>
+    /// <summary>The value differs from the last stop's: drawn in another color, as VS Code does.</summary>
     [ObservableProperty]
     private bool _changed;
 

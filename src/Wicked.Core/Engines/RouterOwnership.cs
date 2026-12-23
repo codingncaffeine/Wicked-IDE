@@ -105,7 +105,7 @@ public sealed class RouterOwnership : IDisposable
 
     /// <summary>
     /// True when <paramref name="pid"/> is a router this build starts (its command line carries <c>--models-preset</c>), so a pid
-    /// left in a stale file that the system has since given to another program is never signalled. Only answerable on Linux;
+    /// left in a stale file that the system has since given to another program is never signaled. Only answerable on Linux;
     /// elsewhere it says no, and an orphaned router is left alone.
     /// </summary>
     public static bool LooksLikeARouter(int pid)

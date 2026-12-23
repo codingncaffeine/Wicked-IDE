@@ -38,7 +38,7 @@ public sealed record WickedSettings
     [JsonPropertyName("editor.autoClosingBrackets")]
     public bool AutoClosingBrackets { get; init; } = true;
 
-    [Setting("Matching brackets share a colour, a different one for each level.")]
+    [Setting("Matching brackets share a color, a different one for each level.")]
     [JsonPropertyName("editor.bracketPairColorization.enabled")]
     public bool BracketPairColorization { get; init; } = true;
 
@@ -138,8 +138,8 @@ public sealed record WickedSettings
     [JsonPropertyName("files.insertFinalNewline")]
     public bool InsertFinalNewline { get; init; }
 
-    /// <summary>The title bar: "custom" (Wicked draws it, with the command centre) or "native" (the desktop's frame).</summary>
-    [Setting("Wicked draws the title bar (with the menus, the command centre and the run controls), or the desktop draws its own.", Values = new[] { "custom", "native" })]
+    /// <summary>The title bar: "custom" (Wicked draws it, with the command center) or "native" (the desktop's frame).</summary>
+    [Setting("Wicked draws the title bar (with the menus, the command center and the run controls), or the desktop draws its own.", Values = new[] { "custom", "native" })]
     [JsonPropertyName("window.titleBarStyle")]
     public string TitleBarStyle { get; init; } = "custom";
 
@@ -167,8 +167,8 @@ public sealed record WickedSettings
     [JsonPropertyName("workbench.colorTheme")]
     public string ColorTheme { get; init; } = "Wicked Dark";
 
-    /// <summary>The code's colours, chosen apart from the window's theme (D28); empty means the theme's own.</summary>
-    [Setting("The code's colours, chosen apart from the window's theme; empty uses the theme's own.")]
+    /// <summary>The code's colors, chosen apart from the window's theme (D28); empty means the theme's own.</summary>
+    [Setting("The code's colors, chosen apart from the window's theme; empty uses the theme's own.")]
     [JsonPropertyName("workbench.codeColorTheme")]
     public string CodeColorTheme { get; init; } = "";
 
@@ -264,7 +264,7 @@ public sealed record WickedSettings
     [JsonPropertyName("editor.inlayHints.enabled")]
     public string InlayHints { get; init; } = "on";
 
-    [Setting("The language server's colours (what is a type, a parameter, a field) on top of the grammar's.")]
+    [Setting("The language server's colors (what is a type, a parameter, a field) on top of the grammar's.")]
     [JsonPropertyName("editor.semanticHighlighting.enabled")]
     public bool SemanticHighlighting { get; init; } = true;
 

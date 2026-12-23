@@ -155,7 +155,7 @@ public sealed class ConversationStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task ACancelledCallDoesNothing()
+    public async Task ACanceledCallDoesNothing()
     {
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();

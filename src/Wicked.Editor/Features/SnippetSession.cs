@@ -46,7 +46,7 @@ public sealed class SnippetSession
         if (IsActive && _stops[0].Index == 0) IsActive = false; // only a final stop: nothing to tab through
     }
 
-    /// <summary>False once the session ended: the last stop was reached, the user edited outside it, or it was cancelled.</summary>
+    /// <summary>False once the session ended: the last stop was reached, the user edited outside it, or it was canceled.</summary>
     public bool IsActive { get; private set; }
 
     /// <summary>The document offsets the snippet's text occupies now.</summary>

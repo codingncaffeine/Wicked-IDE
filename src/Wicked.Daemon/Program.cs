@@ -4,7 +4,7 @@ using Wicked.Daemon;
 if (args.Any(a => a is "--version" or "-V"))
 {
     Console.WriteLine($"wickedd {BuildInfo.Stamp}");
-    Console.WriteLine(BuildInfo.Licence);
+    Console.WriteLine(BuildInfo.License);
     return 0;
 }
 
@@ -19,7 +19,7 @@ if (args.Any(a => a is "--help" or "-h"))
 
           --port N    Serve the API on port N for this run.
           --serve     Serve the API even if settings.json has it switched off.
-          --version   Print the version and licence, then exit.
+          --version   Print the version and license, then exit.
         """);
     return 0;
 }

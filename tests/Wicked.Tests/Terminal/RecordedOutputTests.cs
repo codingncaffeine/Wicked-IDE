@@ -54,7 +54,7 @@ public sealed class RecordedOutputTests
     }
 
     [Fact]
-    public void TheDialogBoxIsDrawnWithLineDrawingAndColour()
+    public void TheDialogBoxIsDrawnWithLineDrawingAndColor()
     {
         var screen = new VtScreen(80, 24).Feed(File.ReadAllBytes(Path.Combine(Dir, "dialog.vt")));
         var text = screen.Screen;
@@ -76,11 +76,11 @@ public sealed class RecordedOutputTests
     }
 
     [Fact]
-    public void TrueColourAndBackgroundsInTheLsRecordingArePreserved()
+    public void TrueColorAndBackgroundsInTheLsRecordingArePreserved()
     {
         var screen = new VtScreen(80, 24).Feed(File.ReadAllBytes(Path.Combine(Dir, "ls.vt")));
-        var row = Enumerable.Range(0, 24).First(r => screen.Row(r).Contains("true colour", StringComparison.Ordinal));
-        var column = screen.Row(row).IndexOf("true colour", StringComparison.Ordinal);
+        var row = Enumerable.Range(0, 24).First(r => screen.Row(r).Contains("true color", StringComparison.Ordinal));
+        var column = screen.Row(row).IndexOf("true color", StringComparison.Ordinal);
         var cell = screen.Cell(row, column);
         Assert.Equal(0xFFFF6400u, CellColor.ToArgb(cell.Fg));
         Assert.Equal(CellFlags.Bold | CellFlags.Underline, cell.Flags & CellFlags.Pen);

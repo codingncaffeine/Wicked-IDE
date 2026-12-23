@@ -32,7 +32,7 @@ public sealed class RealInfillTests
         if (services.State.Installed.All(m => m.Id != Repo))
         {
             var detail = await services.GetHubRepoAsync(Repo, Ct);
-            await services.InstallFromHubAsync(Repo, detail.Variants.Single(v => v.Quant == "Q4_K_M"), detail.Model, licenceAccepted: true, Ct);
+            await services.InstallFromHubAsync(Repo, detail.Variants.Single(v => v.Quant == "Q4_K_M"), detail.Model, licenseAccepted: true, Ct);
         }
 
         for (var i = 0; i < 100 && services.Runtime.Models.All(m => m.Id != Id); i++) await Task.Delay(50, Ct);

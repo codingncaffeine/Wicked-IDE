@@ -87,7 +87,7 @@ public sealed class SettingsWindowTests
 
     [Trait("Tier", "Window")]
     [Fact]
-    public async Task TheColourPickerPreviewsAndEscapeTakesItBack()
+    public async Task TheColorPickerPreviewsAndEscapeTakesItBack()
     {
         using var profile = new TempProfile();
         var root = Folder(profile);
@@ -98,7 +98,7 @@ public sealed class SettingsWindowTests
             var syntax = EditorServices.Ready.Result.Syntax;
             var before = syntax.Theme;
 
-            shell.Commands.First(c => c.Id == "wicked.selectCodeColours").Run();
+            shell.Commands.First(c => c.Id == "wicked.selectCodeColors").Run();
             Assert.True(Ui.PumpUntil(() => shell.QuickInput.Items.Count > 5, 5));
             shell.QuickInput.Selected = shell.QuickInput.Items.ToList().FindIndex(i => i.Label == "Dracula");
             Assert.True(Ui.PumpUntil(() => syntax.Theme == TextMateSharp.Grammars.ThemeName.Dracula, 5), "no live preview");

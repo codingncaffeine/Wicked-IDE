@@ -56,7 +56,7 @@ public sealed class SyntaxService : IDisposable
 
     internal void Wake() => _wake.Set();
 
-    /// <summary>The colour theme for code. Every document is highlighted afresh in the new colours, the ones in sight first.</summary>
+    /// <summary>The color theme for code. Every document is highlighted afresh in the new colors, the ones in sight first.</summary>
     public ThemeName Theme
     {
         get => _theme;
@@ -72,8 +72,8 @@ public sealed class SyntaxService : IDisposable
     private string? _custom;
 
     /// <summary>
-    /// A VS Code theme's JSON (with its tokenColors) to colour code by instead of a bundled one — an imported window
-    /// theme's own code colours. Null goes back to <see cref="Theme"/>.
+    /// A VS Code theme's JSON (with its tokenColors) to color code by instead of a bundled one — an imported window
+    /// theme's own code colors. Null goes back to <see cref="Theme"/>.
     /// </summary>
     public string? CustomTheme
     {
@@ -99,14 +99,14 @@ public sealed class SyntaxService : IDisposable
             }
             catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidOperationException or ArgumentException)
             {
-                Log.Warn($"The theme's code colours could not be read: {ex.Message}");
+                Log.Warn($"The theme's code colors could not be read: {ex.Message}");
             }
         }
 
         return Languages.Registry.LoadTheme(name);
     }
 
-    /// <summary>The bundled code colour themes, for the theme picker.</summary>
+    /// <summary>The bundled code color themes, for the theme picker.</summary>
     public static IReadOnlyList<ThemeName> Themes { get; } = Enum.GetValues<ThemeName>();
 
     internal void Remove(SyntaxSession session)
@@ -262,7 +262,7 @@ public sealed class SyntaxSession
     }
 
     /// <summary>
-    /// Highlights from the top again (new colours): the old tokens stay until their lines are redone, and the lines in
+    /// Highlights from the top again (new colors): the old tokens stay until their lines are redone, and the lines in
     /// sight are done first through the viewport pass.
     /// </summary>
     internal void Restart()
@@ -422,7 +422,7 @@ public sealed class SyntaxSession
         for (var i = spans.Count - 1; i >= 0; i--)
         {
             var (first, oldCount, newCount) = spans[i];
-            // The first line keeps its old tokens until it is highlighted again: stale colours for a moment beat no colours.
+            // The first line keeps its old tokens until it is highlighted again: stale colors for a moment beat no colors.
             var keep = _lines[first];
             _lines.RemoveRange(first, oldCount);
             _endStates.RemoveRange(first, oldCount);

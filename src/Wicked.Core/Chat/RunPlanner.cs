@@ -101,10 +101,10 @@ internal static class RunPlanner
             extra["fit-ctx"] = floor.ToString(CultureInfo.InvariantCulture);
         }
 
-        var quantisedValue = settings.KvCacheType is { } t && t is not ("f16" or "f32" or "bf16");
+        var quantizedValue = settings.KvCacheType is { } t && t is not ("f16" or "f32" or "bf16");
         var flash = settings.FlashAttention ?? (backend is EngineBackendKind.Cuda or EngineBackendKind.Vulkan or EngineBackendKind.Metal ? true : null);
-        // A quantised value cache only works with flash attention, so it is not left to the engine's own choice.
-        if (quantisedValue && settings.FlashAttention is null) flash = true;
+        // A quantized value cache only works with flash attention, so it is not left to the engine's own choice.
+        if (quantizedValue && settings.FlashAttention is null) flash = true;
         if (flash is { } f) extra["flash-attn"] = f ? "on" : "off";
 
         if (settings.KvCacheType is { } cache)

@@ -1,4 +1,4 @@
-<!-- Wicked Dark: the default theme's tokens. Every surface takes its colour from a key here, never a literal, so a theme
+<!-- Wicked Dark: the default theme's tokens. Every surface takes its color from a key here, never a literal, so a theme
      replaces this one dictionary and the whole window follows. -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -36,7 +36,7 @@
   <SolidColorBrush x:Key="Brush.Match" Color="#40F2B84B" />
   <SolidColorBrush x:Key="Brush.Inserted" Color="#402EA043" />
 
-  <!-- Terminal: the 16 ANSI colours (VS Code's dark set), and the surface the text sits on -->
+  <!-- Terminal: the 16 ANSI colors (VS Code's dark set), and the surface the text sits on -->
   <SolidColorBrush x:Key="Brush.Terminal.Background" Color="#111216" />
   <SolidColorBrush x:Key="Brush.Terminal.Foreground" Color="#D4D4D4" />
   <SolidColorBrush x:Key="Brush.Terminal.Cursor" Color="#A194FA" />

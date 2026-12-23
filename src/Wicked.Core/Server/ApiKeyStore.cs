@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Wicked.Core.Server;
 
-/// <summary>An API key as listed: never the key itself (only its hash is kept), just enough to recognise it.</summary>
+/// <summary>An API key as listed: never the key itself (only its hash is kept), just enough to recognize it.</summary>
 public sealed record ApiKeyInfo(string Id, string Name, string Prefix, DateTimeOffset Created);
 
 /// <summary>

@@ -9,7 +9,7 @@ namespace Wicked.Editor.Model;
 /// </summary>
 public static partial class Edits
 {
-    /// <summary>One selection's share of an edit: its changes (in the old text) and its selection afterwards, counted as if
+    /// <summary>One selection's share of an edit: its changes (in the old text) and its selection afterward, counted as if
     /// only its own changes had been made.</summary>
     private readonly record struct Local(TextChange[] Changes, Selection After);
 
@@ -496,7 +496,7 @@ public static partial class Edits
 
         // Each caret is at the start of the line that took the block's place (or the end of the line above, for the last
         // line); it moves to its column there.
-        var after = ChangeSet.Apply(rope, ChangeSet.Normalise(changes));
+        var after = ChangeSet.Apply(rope, ChangeSet.Normalize(changes));
         var placed = carets.Select(c =>
         {
             var line = after.LineOf(Math.Min(c.Active, after.Length));
@@ -577,7 +577,7 @@ public static partial class Edits
         }
 
         if (changes.Count == 0) return false;
-        var set = ChangeSet.Normalise(changes);
+        var set = ChangeSet.Normalize(changes);
         // The start of a selection that begins at a line's start stays there when the line is indented (so the whole line
         // stays selected); every other edge, and every caret, moves with its text.
         var after = doc.Selections.Select(s => s with
@@ -660,7 +660,7 @@ public static partial class Edits
         }
 
         if (changes.Count == 0) return false;
-        var set = ChangeSet.Normalise(changes);
+        var set = ChangeSet.Normalize(changes);
         return doc.Apply(set, doc.Selections.Select(s => s with { Anchor = ChangeSet.Map(s.Anchor, set), Active = ChangeSet.Map(s.Active, set) }).ToList(), EditKind.Other, doc.PrimaryIndex);
     }
 

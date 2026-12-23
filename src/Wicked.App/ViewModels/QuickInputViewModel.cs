@@ -124,7 +124,7 @@ public sealed partial class QuickInputViewModel(ShellViewModel shell) : Observab
         index = index < 0 ? Selected : index;
         if (index < 0 || index >= Items.Count) return;
         var item = Items[index];
-        _onCancel = null; // chosen, not cancelled
+        _onCancel = null; // chosen, not canceled
         Close();
         await item.Choose();
     }

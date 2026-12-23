@@ -63,7 +63,7 @@ public sealed partial class PickCard : ObservableObject
         accepted => IsCompletion ? _owner.Services.InstallCatalogAsync(Pick.Model, Pick.Tier, accepted) : _owner.Services.InstallAsync(Pick, default, accepted)));
 }
 
-/// <summary>What to install, and how: the licence to check first, then the call that does the work.</summary>
+/// <summary>What to install, and how: the license to check first, then the call that does the work.</summary>
 public sealed record InstallJob(string Id, string Name, string? LicenseId, string? LicenseUrl, string? HubRepo, Func<bool, Task> Run);
 
 /// <summary>An installed model in the list, with its menu (show in folder, delete) and the update flag from the last check.</summary>
@@ -374,7 +374,7 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty]
     private bool _ready;
 
-    /// <summary>The question being asked (a licence to accept, a delete to confirm), or null.</summary>
+    /// <summary>The question being asked (a license to accept, a delete to confirm), or null.</summary>
     [ObservableProperty]
     private ModelPrompt? _prompt;
 
@@ -524,16 +524,16 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
 
     // ── Installing ───────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Asks for the licence first when the model's is not a permissive one, then installs.</summary>
+    /// <summary>Asks for the license first when the model's is not a permissive one, then installs.</summary>
     public async Task RequestInstallAsync(InstallJob job)
     {
         var item = Item(job.Id);
         if (_running.Contains(job.Id) || item.Busy) return;
         item.Name = job.Name;
-        LicenceRequest? needed;
+        LicenseRequest? needed;
         try
         {
-            needed = await Task.Run(() => Services.LicenceNeededAsync(job.Id, job.Name, job.LicenseId, job.LicenseUrl, job.HubRepo));
+            needed = await Task.Run(() => Services.LicenseNeededAsync(job.Id, job.Name, job.LicenseId, job.LicenseUrl, job.HubRepo));
         }
         catch (ArgumentException ex)
         {
@@ -544,21 +544,21 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
 
         if (needed is not null)
         {
-            Prompt = LicencePrompt(job, needed);
+            Prompt = LicensePrompt(job, needed);
             return;
         }
 
         await RunInstallAsync(job, accepted: false);
     }
 
-    private ModelPrompt LicencePrompt(InstallJob job, LicenceRequest needed) => new(
+    private ModelPrompt LicensePrompt(InstallJob job, LicenseRequest needed) => new(
         this,
-        $"Accept the {needed.LicenseId} licence?",
-        $"{needed.ModelName} is released under the {needed.LicenseId} licence. It is not one of the permissive licences (MIT, Apache-2.0, BSD), so it comes with terms of use. "
+        $"Accept the {needed.LicenseId} license?",
+        $"{needed.ModelName} is released under the {needed.LicenseId} license. It is not one of the permissive licenses (MIT, Apache-2.0, BSD), so it comes with terms of use. "
         + "Read them first; Wicked keeps a note that you accepted.",
         "Accept and install",
         () => RunInstallAsync(job, accepted: true),
-        $"Read the {needed.LicenseId} licence",
+        $"Read the {needed.LicenseId} license",
         needed.Url);
 
     private async Task RunInstallAsync(InstallJob job, bool accepted)
@@ -580,15 +580,15 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
-            item.Status = "Cancelled";
+            item.Status = "Canceled";
             _notices.Clear($"install:{job.Id}");
-            _notices.Post(new Notice($"installed:{job.Id}", $"Cancelled the install of {job.Name}", NoticeKind.Info, ShellRoutes.Models));
+            _notices.Post(new Notice($"installed:{job.Id}", $"Canceled the install of {job.Name}", NoticeKind.Info, ShellRoutes.Models));
         }
-        catch (LicenceNotAcceptedException ex)
+        catch (LicenseNotAcceptedException ex)
         {
             _notices.Clear($"install:{job.Id}");
-            item.Status = "Waiting for the licence";
-            Prompt = LicencePrompt(job, ex.Request);
+            item.Status = "Waiting for the license";
+            Prompt = LicensePrompt(job, ex.Request);
         }
         catch (Exception ex) when (ex is AuthRequiredException or GatedRepoException)
         {
@@ -634,7 +634,7 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
         }
 
         var item = Item(p.ModelId);
-        if (!_running.Contains(p.ModelId)) return; // a late word from an install that has finished or been cancelled
+        if (!_running.Contains(p.ModelId)) return; // a late word from an install that has finished or been canceled
         if (p.Message == "Paused")
         {
             item.Status = "Paused";
@@ -660,7 +660,7 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
 
     public async Task CancelAsync(InstallItem item)
     {
-        item.Status = "Cancelling…";
+        item.Status = "Canceling…";
         await Task.Run(() => Services.CancelInstallAsync(item.Id));
     }
 

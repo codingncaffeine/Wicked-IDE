@@ -63,14 +63,14 @@ public sealed class ModelsUseWindowTests
             ModelsUi.Shot(window, "picks-completion");
 
             // The coding card installs the coding model alone; the completion card installs the completion model.
-            Input.Click(window, ModelsUi.Labelled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
+            Input.Click(window, ModelsUi.Labeled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(ModelWorld.Coder).Busy, 30), "the coding install did not finish");
             Ui.Pump(0.5);
             Assert.Equal([ModelWorld.Coder], shell.Models.Installed.Select(r => r.Id));
             Assert.True(card.CanInstall);
             completion.BringIntoView(); // below the chat cards: scrolled to, as a person scrolls
             Ui.Pump(0.2);
-            Input.Click(window, ModelsUi.Labelled(completion, "Install")!);
+            Input.Click(window, ModelsUi.Labeled(completion, "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 2 && !shell.Models.Item(ModelWorld.Complete).Busy, 30), "the completion install did not finish");
             Assert.True(Ui.PumpUntil(() => shell.Models.CompletionInstalled.Count == 1 && shell.Models.ChatInstalled.Count == 1, 5));
             window.Close();
@@ -162,7 +162,7 @@ public sealed class ModelsUseWindowTests
             Input.Click(window, Control<Button>(window, "CompletionTabButton"));
             Assert.True(Ui.PumpUntil(() => Rows(window).Count == 1, 5));
             var row = window.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("modelrow") && b.IsEffectivelyVisible);
-            Input.Click(window, ModelsUi.Labelled(row, "Install")!);
+            Input.Click(window, ModelsUi.Labeled(row, "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(ModelWorld.Complete).Busy, 30), "the install did not finish");
             Input.Click(window, Control<Button>(window, "CloseBrowse"));
 

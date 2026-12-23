@@ -165,12 +165,12 @@ public sealed class TextAndCommandTests
     }
 
     [Fact]
-    public void SearchCanBeCancelled()
+    public void SearchCanBeCanceled()
     {
         var screen = new VtScreen().Feed("a");
-        using var cancelled = new CancellationTokenSource();
-        cancelled.Cancel();
-        Assert.Throws<OperationCanceledException>(() => screen.Emulator.SnapshotForSearch().Find("a", default, cancelled.Token));
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        Assert.Throws<OperationCanceledException>(() => screen.Emulator.SnapshotForSearch().Find("a", default, canceled.Token));
     }
 
     [Fact]

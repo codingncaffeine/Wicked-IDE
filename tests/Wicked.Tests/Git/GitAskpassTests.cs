@@ -48,7 +48,7 @@ public sealed class GitAskpassTests
     }
 
     [Fact]
-    public async Task CancellingThePromptMakesTheHelperFailWithNoOutput()
+    public async Task CancelingThePromptMakesTheHelperFailWithNoOutput()
     {
         if (OperatingSystem.IsWindows()) return;
         using var box = GitSandbox.CreateEmpty();

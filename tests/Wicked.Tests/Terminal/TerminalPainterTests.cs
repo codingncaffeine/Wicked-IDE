@@ -5,7 +5,7 @@ using Wicked.Editor.Layout;
 
 namespace Wicked.Tests.Terminal;
 
-/// <summary>The painter on an offscreen Skia canvas: what colour ends up where.</summary>
+/// <summary>The painter on an offscreen Skia canvas: what color ends up where.</summary>
 public sealed class TerminalPainterTests
 {
     private static readonly Lazy<EditorFonts> Fonts = new(() => EditorFonts.LoadDefault(new EditorFontSettings(14, 1f, false)));
@@ -15,7 +15,7 @@ public sealed class TerminalPainterTests
     {
         public uint At(float x, float y) => (uint)bitmap.GetPixel((int)x, (int)y);
 
-        /// <summary>The colour of a pixel inside a cell, near its top-left corner (no glyph ink reaches there).</summary>
+        /// <summary>The color of a pixel inside a cell, near its top-left corner (no glyph ink reaches there).</summary>
         public uint Corner(int row, int column) => At(gutter + column * metrics.Width + 1, row * metrics.Height + 1);
 
         public TerminalMetrics Metrics => metrics;
@@ -108,14 +108,14 @@ public sealed class TerminalPainterTests
     }
 
     [Fact]
-    public void TrueColourBackgroundsAreExact()
+    public void TrueColorBackgroundsAreExact()
     {
         using var shot = Draw("\e[48;2;10;200;30m ");
         Assert.Equal(0xFF0AC81Eu, shot.Corner(0, 0));
     }
 
     [Fact]
-    public void TextIsDrawnInItsColour()
+    public void TextIsDrawnInItsColor()
     {
         using var shot = Draw("\e[38;2;255;0;0mM", s => With(s, m => m.CursorOn = false));
         Assert.True(shot.InkIn(0, 0, Theme.Background) > 10);
@@ -133,7 +133,7 @@ public sealed class TerminalPainterTests
     }
 
     [Fact]
-    public void InverseSwapsTheColours()
+    public void InverseSwapsTheColors()
     {
         using var shot = Draw("\e[7m ", s => With(s, m => m.CursorOn = false));
         Assert.Equal(Theme.Foreground, shot.Corner(0, 0));
@@ -280,12 +280,12 @@ public sealed class TerminalPainterTests
     {
         using var ok = Draw("\e]133;A\a$ \e]133;B\ax\r\n\e]133;C\a\e]133;D;0\a", s => With(s, m => m.CursorOn = false), gutter: 14);
         using var failed = Draw("\e]133;A\a$ \e]133;B\ax\r\n\e]133;C\a\e]133;D;2\a", s => With(s, m => m.CursorOn = false), gutter: 14);
-        var centre = (14 / 2, (int)(shotCentre(ok)));
-        Assert.Equal(Theme.CommandSuccess, ok.At(centre.Item1, centre.Item2));
-        Assert.Equal(Theme.CommandFailure, failed.At(centre.Item1, centre.Item2));
+        var center = (14 / 2, (int)(shotCenter(ok)));
+        Assert.Equal(Theme.CommandSuccess, ok.At(center.Item1, center.Item2));
+        Assert.Equal(Theme.CommandFailure, failed.At(center.Item1, center.Item2));
     }
 
-    private static float shotCentre(Shot shot) => shot.Metrics.Height / 2;
+    private static float shotCenter(Shot shot) => shot.Metrics.Height / 2;
 
     [Fact]
     public void AMarkIsOnlyShownOnceTheCommandStarted()
@@ -350,7 +350,7 @@ public sealed class TerminalPainterTests
     }
 
     [Fact]
-    public void ThemesTakeTheirColoursFromVsCodeKeys()
+    public void ThemesTakeTheirColorsFromVsCodeKeys()
     {
         var themed = TerminalTheme.Default.WithVsCodeColors(new Dictionary<string, uint> { ["terminal.background"] = 0xFF101010, ["terminal.ansiRed"] = 0xFFAA0000, ["terminal.ansiBrightBlue"] = 0xFF0000FF });
         Assert.Equal(0xFF101010u, themed.Background);
@@ -360,7 +360,7 @@ public sealed class TerminalPainterTests
     }
 
     [Fact]
-    public void ThePaletteHasTheStandardColourCube()
+    public void ThePaletteHasTheStandardColorCube()
     {
         var p = TerminalTheme.Default.Palette;
         Assert.Equal(256, p.Length);

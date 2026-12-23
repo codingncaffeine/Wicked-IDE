@@ -288,9 +288,9 @@ public sealed partial class EditorLanguageUi
         return true;
     }
 
-    // ── Semantic colours ─────────────────────────────────────────────────────────────────────────
+    // ── Semantic colors ─────────────────────────────────────────────────────────────────────────
 
-    /// <summary>The document's semantic tokens, asked for after edits settle and decoded on a worker into colours by line.</summary>
+    /// <summary>The document's semantic tokens, asked for after edits settle and decoded on a worker into colors by line.</summary>
     public async Task RefreshSemanticAsync()
     {
         if (!_features.Settings.SemanticHighlighting)

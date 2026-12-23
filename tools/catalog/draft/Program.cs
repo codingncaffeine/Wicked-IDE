@@ -1,5 +1,5 @@
 // Drafts catalog/catalog-2.json from the editorial inputs in catalog/picks.json and the live Hugging Face Hub:
-// repo revision, licence, gated flag, real file names, sizes and sha256s, the multimodal projector, and the attention
+// repo revision, license, gated flag, real file names, sizes and sha256s, the multimodal projector, and the attention
 // shape read from the first bytes of a GGUF file (header only, never the weights). A person reviews the diff, then runs
 // tools/catalog/sign.sh. The scores in picks.json are editorial and are never invented here.
 //
@@ -99,7 +99,7 @@ static async Task<CatalogModel> DraftAsync(HubClient hub, PickModel pick)
         };
     }
 
-    var license = pick.LicenseId ?? info.License ?? throw new InvalidDataException($"{pick.Repo} states no licence; set licenseId in picks.json");
+    var license = pick.LicenseId ?? info.License ?? throw new InvalidDataException($"{pick.Repo} states no license; set licenseId in picks.json");
     return new CatalogModel(
         pick.Id, pick.Name, pick.Repo, info.Sha, license, pick.LicenseUrl, info.Gated != Gating.None,
         pick.Capabilities, (int)(pick.ContextLength ?? info.Gguf?.ContextLength ?? throw new InvalidDataException($"no context length for {pick.Repo}")),

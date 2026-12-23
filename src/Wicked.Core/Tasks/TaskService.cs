@@ -9,7 +9,7 @@ namespace Wicked.Core.Tasks;
 /// <summary>How a run ended, as its output panel shows it.</summary>
 public sealed record TaskOutcome(int? ExitCode, bool Terminated, string? Error, int Errors, int Warnings);
 
-/// <summary>One task's output: lines from any thread, raw (colour codes kept, for a terminal that shows them), then Close.</summary>
+/// <summary>One task's output: lines from any thread, raw (color codes kept, for a terminal that shows them), then Close.</summary>
 public interface ITaskSink
 {
     void Write(string line);

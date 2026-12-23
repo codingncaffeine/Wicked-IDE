@@ -95,7 +95,7 @@ public sealed class CodeEditorWindowTests
             Assert.Equal([0, 1], frame.Sticky.Select(l => l.Line));
             Assert.Equal([0f, view.LineHeight], frame.Sticky.Select(l => l.Y));
 
-            // The ruler at column 20, drawn in the ruler colour below the band.
+            // The ruler at column 20, drawn in the ruler color below the band.
             var rulerX = Assert.Single(frame.Rulers);
             Assert.Equal(view.TextLeft + 20 * view.Fonts.CharAdvance, rulerX, 0.5);
             Ui.Pump(0.2);
@@ -112,9 +112,9 @@ public sealed class CodeEditorWindowTests
             // A click on a pinned header goes to it, the header at the top of the view.
             view.ScrollTo(0, 20 * view.LineHeight);
             view.BuildFrame();
-            var centre = editor.TranslatePoint(new Avalonia.Point(view.TextLeft + 40, view.LineHeight * 1.5), window)!.Value;
-            window.MouseDown(centre, MouseButton.Left);
-            window.MouseUp(centre, MouseButton.Left);
+            var center = editor.TranslatePoint(new Avalonia.Point(view.TextLeft + 40, view.LineHeight * 1.5), window)!.Value;
+            window.MouseDown(center, MouseButton.Left);
+            window.MouseUp(center, MouseButton.Left);
             Ui.Pump(0.1);
             Assert.Equal(1, editor.Document.Text.LineOf(editor.Document.Primary.Active));
             Assert.Equal(view.LineHeight, view.ScrollY, 0.5);

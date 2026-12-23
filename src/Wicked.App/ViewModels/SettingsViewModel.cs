@@ -59,7 +59,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private SettingChoice? _windowTheme;
 
-    public IReadOnlyList<SettingChoice> TitleBarStyles { get; } = [new("custom", "Wicked's (with the command centre)"), new("native", "The desktop's own")];
+    public IReadOnlyList<SettingChoice> TitleBarStyles { get; } = [new("custom", "Wicked's (with the command center)"), new("native", "The desktop's own")];
 
     public IReadOnlyList<SettingChoice> CaretStyles { get; } = [new("blink", "Blinking"), new("solid", "Steady")];
 

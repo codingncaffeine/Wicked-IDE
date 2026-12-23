@@ -4,7 +4,7 @@ using TextMateSharp.Internal.Grammars;
 
 namespace Wicked.Editor.Syntax;
 
-/// <summary>How a run of text is drawn: an index into the snapshot's colours, and its weight and slant.</summary>
+/// <summary>How a run of text is drawn: an index into the snapshot's colors, and its weight and slant.</summary>
 [Flags]
 public enum TokenStyle : byte
 {
@@ -17,7 +17,7 @@ public enum TokenStyle : byte
 
 /// <summary>
 /// One line's highlighting, packed as TextMate's binary tokens are: pairs of (start column, attributes), where the
-/// attributes hold the foreground colour id and the font style. Immutable once published.
+/// attributes hold the foreground color id and the font style. Immutable once published.
 /// </summary>
 public sealed class LineTokens(int[] packed)
 {
@@ -41,14 +41,14 @@ public sealed class LineTokens(int[] packed)
 }
 
 /// <summary>
-/// The theme's colours, by TextMate colour id, as 0xAARRGGBB. Id 1 is the colour of text no rule names: the theme's
+/// The theme's colors, by TextMate color id, as 0xAARRGGBB. Id 1 is the color of text no rule names: the theme's
 /// editor foreground (TextMate's own table holds black there).
 /// </summary>
 public sealed class ColorTable(ImmutableArray<uint> colors, IReadOnlyDictionary<string, uint>? gui = null)
 {
     public ImmutableArray<uint> Colors { get; } = colors;
 
-    /// <summary>The theme's editor colours by VS Code's keys (editor.background, editor.selectionBackground, ...), where it gives them.</summary>
+    /// <summary>The theme's editor colors by VS Code's keys (editor.background, editor.selectionBackground, ...), where it gives them.</summary>
     public IReadOnlyDictionary<string, uint> Gui { get; } = gui ?? new Dictionary<string, uint>();
 
     public uint this[int id] => (uint)id < (uint)Colors.Length && id > 0 ? Colors[id] : Default;

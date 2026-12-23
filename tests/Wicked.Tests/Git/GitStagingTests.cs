@@ -222,10 +222,10 @@ public sealed class GitStagingTests
     {
         var (box, repo) = await GitSandbox.CreateAsync();
         using var _ = box;
-        // A name that is also a pathspec pattern matching its neighbour (Windows forbids '*' in names; '[' is allowed).
-        var (name, neighbour) = OperatingSystem.IsWindows() ? ("star[x].txt", "starx.txt") : ("star*.txt", "starry.txt");
+        // A name that is also a pathspec pattern matching its neighbor (Windows forbids '*' in names; '[' is allowed).
+        var (name, neighbor) = OperatingSystem.IsWindows() ? ("star[x].txt", "starx.txt") : ("star*.txt", "starry.txt");
         box.Write(name, "s\n");
-        box.Write(neighbour, "t\n");
+        box.Write(neighbor, "t\n");
         Assert.True((await repo.StageAsync([name], Ct)).Ok);
         var status = await repo.StatusAsync(Ct);
         Assert.Equal([name], status.Staged.Select(c => c.Path));

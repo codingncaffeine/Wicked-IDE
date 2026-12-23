@@ -37,8 +37,8 @@ public sealed class TerminalWindowTests
             }
         }
 
-        /// <summary>The centre of a cell, in window coordinates.</summary>
-        public Point CellCentre(int row, int column)
+        /// <summary>The center of a cell, in window coordinates.</summary>
+        public Point CellCenter(int row, int column)
         {
             var m = View.Metrics;
             var local = new Point(14 + (column + 0.5) * m.Width, (row + 0.5) * m.Height);
@@ -172,7 +172,7 @@ public sealed class TerminalWindowTests
         {
             Assert.True(Ui.PumpUntil(() => rig.Session.Modes.Mouse == MouseTracking.Buttons, 10));
             rig.WaitUntilReading();
-            var point = rig.CellCentre(4, 9);
+            var point = rig.CellCenter(4, 9);
             rig.Window.MouseDown(point, MouseButton.Left);
             rig.Window.MouseUp(point, MouseButton.Left);
             Assert.True(rig.WaitForScreen(s => s.Contains("^[[<0;10;5M^[[<0;10;5m", StringComparison.Ordinal)), rig.Screen);
@@ -188,9 +188,9 @@ public sealed class TerminalWindowTests
         await RunAsync("printf 'first line\\r\\nsecond line here\\r\\n'; sleep 30", rig =>
         {
             Assert.True(rig.WaitForScreen(s => s.Contains("second line here", StringComparison.Ordinal)));
-            rig.Window.MouseDown(rig.CellCentre(0, 6), MouseButton.Left);
-            rig.Window.MouseMove(rig.CellCentre(1, 5), RawInputModifiers.LeftMouseButton);
-            rig.Window.MouseUp(rig.CellCentre(1, 5), MouseButton.Left);
+            rig.Window.MouseDown(rig.CellCenter(0, 6), MouseButton.Left);
+            rig.Window.MouseMove(rig.CellCenter(1, 5), RawInputModifiers.LeftMouseButton);
+            rig.Window.MouseUp(rig.CellCenter(1, 5), MouseButton.Left);
             Ui.Pump(0.1);
             Assert.True(rig.View.HasSelection);
         }, async rig => Assert.Equal("line\nsecond", await rig.Session.GetTextAsync(rig.View.Selection!.Value)));
@@ -203,7 +203,7 @@ public sealed class TerminalWindowTests
         await RunAsync("printf 'alpha beta-gamma delta\\r\\n'; sleep 30", rig =>
         {
             Assert.True(rig.WaitForScreen(s => s.Contains("delta", StringComparison.Ordinal)));
-            var point = rig.CellCentre(0, 8);
+            var point = rig.CellCenter(0, 8);
             // Two presses in the same place in quick succession are a double click; the word is looked up on the emulator's thread.
             rig.Window.MouseDown(point, MouseButton.Left);
             rig.Window.MouseUp(point, MouseButton.Left);
@@ -220,7 +220,7 @@ public sealed class TerminalWindowTests
         await RunAsync("i=1; while [ $i -le 200 ]; do echo line$i; i=$((i+1)); done; cat", rig =>
         {
             Assert.True(rig.WaitForScreen(s => s.Contains("line200", StringComparison.Ordinal)));
-            rig.Window.MouseWheel(rig.CellCentre(3, 3), new Vector(0, 5));
+            rig.Window.MouseWheel(rig.CellCenter(3, 3), new Vector(0, 5));
             Assert.True(Ui.PumpUntil(() => rig.View.Frame is { ViewportOffset: > 0 }, 10));
             Assert.DoesNotContain("line200", rig.Screen);
             rig.Window.KeyTextInput("q");
@@ -237,7 +237,7 @@ public sealed class TerminalWindowTests
         {
             rig.View.LinkActivated += link => followed = link;
             Assert.True(rig.WaitForScreen(s => s.Contains("src/app.cs", StringComparison.Ordinal)));
-            var point = rig.CellCentre(0, 14);
+            var point = rig.CellCenter(0, 14);
             // The link under the pointer is looked up on a worker; the click after it follows.
             rig.Window.MouseMove(point);
             Assert.True(Ui.PumpUntil(() => rig.View.OverLink, 10), "the link under the pointer was never found");

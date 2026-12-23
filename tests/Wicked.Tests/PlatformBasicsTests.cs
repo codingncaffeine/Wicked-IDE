@@ -185,7 +185,7 @@ public sealed class JourneyPolishTests
 public sealed class WindowFitTests
 {
     [Fact]
-    public void AWindowTooBigForTheScreenIsMadeToFitAndCentredAndOneThatFitsIsLeftAlone()
+    public void AWindowTooBigForTheScreenIsMadeToFitAndCenteredAndOneThatFitsIsLeftAlone()
     {
         // A 1080p laptop at 150%: 1280 × 720 to lay out in, less a 48-pixel panel.
         var fit = MainWindow.Fit(new Avalonia.Size(1440, 900), new Avalonia.Size(900, 560), new Avalonia.PixelRect(0, 0, 1920, 1032), 1.5)!.Value;

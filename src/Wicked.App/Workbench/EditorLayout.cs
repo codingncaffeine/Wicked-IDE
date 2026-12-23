@@ -1,6 +1,6 @@
 namespace Wicked.App.Workbench;
 
-/// <summary>Where a new editor group goes beside another, or which neighbour to go to.</summary>
+/// <summary>Where a new editor group goes beside another, or which neighbor to go to.</summary>
 public enum SplitDirection
 {
     Left,
@@ -33,8 +33,8 @@ public sealed class LayoutBranch(bool horizontal) : LayoutNode
 
 /// <summary>
 /// The editor groups as VS Code's editor grid lays them out: a tree of rows and columns. Splitting the way a group's row
-/// already runs adds a neighbour in it; splitting across it turns the group into a new row or column of two. Closing a
-/// group gives its room to its neighbours, and a row or column left with one part becomes that part.
+/// already runs adds a neighbor in it; splitting across it turns the group into a new row or column of two. Closing a
+/// group gives its room to its neighbors, and a row or column left with one part becomes that part.
 /// </summary>
 public sealed class EditorLayout(EditorGroup first)
 {
@@ -131,7 +131,7 @@ public sealed class EditorLayout(EditorGroup first)
     /// The group next to <paramref name="group"/> in a direction (Ctrl+K Ctrl+Arrow), or null at the edge: up to the nearest
     /// row or column that runs that way, one step along it, then down to the part nearest the side it was entered from.
     /// </summary>
-    public EditorGroup? Neighbour(EditorGroup group, SplitDirection direction)
+    public EditorGroup? Neighbor(EditorGroup group, SplitDirection direction)
     {
         var horizontal = direction is SplitDirection.Left or SplitDirection.Right;
         var forward = direction is SplitDirection.Right or SplitDirection.Down;

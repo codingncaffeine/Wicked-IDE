@@ -7,7 +7,7 @@ using Wicked.App.Shell;
 
 namespace Wicked.Tests.Themes;
 
-/// <summary>Customisation and access: style packs, F6 between the window's parts, every button named for a screen reader.</summary>
+/// <summary>Customization and access: style packs, F6 between the window's parts, every button named for a screen reader.</summary>
 public sealed class PolishWindowTests
 {
     [Trait("Tier", "Window")]
@@ -78,8 +78,8 @@ public sealed class PolishWindowTests
         });
     }
 
-    /// <summary>The colour the editor paints the token at <paramref name="column"/> of <paramref name="line"/> in.</summary>
-    private static uint ColourAt(Wicked.Editor.Syntax.SyntaxSnapshot s, int line, int column)
+    /// <summary>The color the editor paints the token at <paramref name="column"/> of <paramref name="line"/> in.</summary>
+    private static uint ColorAt(Wicked.Editor.Syntax.SyntaxSnapshot s, int line, int column)
     {
         var tokens = s[line] ?? throw new InvalidOperationException($"line {line} has no tokens");
         var index = 0;
@@ -87,8 +87,8 @@ public sealed class PolishWindowTests
         return s.Colors[tokens.Foreground(index)];
     }
 
-    /// <summary>The colour a code theme on its own gives the token (an independent highlighter, settled).</summary>
-    private static uint ExpectedColour(TextMateSharp.Grammars.ThemeName theme, string text, string file, int line, int column)
+    /// <summary>The color a code theme on its own gives the token (an independent highlighter, settled).</summary>
+    private static uint ExpectedColor(TextMateSharp.Grammars.ThemeName theme, string text, string file, int line, int column)
     {
         using var service = new Wicked.Editor.Syntax.SyntaxService(theme);
         var doc = new Wicked.Editor.Model.Document(text);
@@ -101,16 +101,16 @@ public sealed class PolishWindowTests
             Thread.Sleep(20);
         }
 
-        return ColourAt(latest!, line, column);
+        return ColorAt(latest!, line, column);
     }
 
     [Trait("Tier", "Window")]
     [Fact]
-    public async Task PickingAWindowThemeRecoloursTheCodeAlreadyOpen()
+    public async Task PickingAWindowThemeRecolorsTheCodeAlreadyOpen()
     {
         const string Text = "public sealed class Totals\n{\n    // every line\n}\n";
-        var darkPlus = ExpectedColour(TextMateSharp.Grammars.ThemeName.DarkPlus, Text, "a.cs", 0, 0);
-        var dracula = ExpectedColour(TextMateSharp.Grammars.ThemeName.Dracula, Text, "a.cs", 0, 0);
+        var darkPlus = ExpectedColor(TextMateSharp.Grammars.ThemeName.DarkPlus, Text, "a.cs", 0, 0);
+        var dracula = ExpectedColor(TextMateSharp.Grammars.ThemeName.Dracula, Text, "a.cs", 0, 0);
         Assert.NotEqual(darkPlus, dracula);
         using var profile = new TempProfile();
         var root = Path.Combine(profile.Root, "project");
@@ -123,14 +123,14 @@ public sealed class PolishWindowTests
             {
                 var view = WorkbenchWindowTests.OpenByClicks(window, shell, "a.cs").Editor!.View;
                 Assert.True(Ui.PumpUntil(() => view.Syntax is { } s && s.ValidLines == view.Document.Text.LineCount, 20), "the file was not highlighted");
-                Assert.Equal(darkPlus, ColourAt(view.Syntax!, 0, 0));
+                Assert.Equal(darkPlus, ColorAt(view.Syntax!, 0, 0));
 
-                // The user's path: Settings, the theme box, Neon (whose code colours are Dracula's).
+                // The user's path: Settings, the theme box, Neon (whose code colors are Dracula's).
                 shell.SettingsOpen = true;
                 Ui.Pump(0.3);
                 var box = window.GetVisualDescendants().OfType<ComboBox>().First(c => c.Name == "WindowThemeBox");
                 box.SelectedItem = box.Items.OfType<Wicked.App.ViewModels.SettingChoice>().First(c => c.Value == "Neon");
-                Assert.True(Ui.PumpUntil(() => ColourAt(view.Syntax!, 0, 0) == dracula, 20), $"the keyword is still {ColourAt(view.Syntax!, 0, 0):X8}, Dracula's is {dracula:X8}");
+                Assert.True(Ui.PumpUntil(() => ColorAt(view.Syntax!, 0, 0) == dracula, 20), $"the keyword is still {ColorAt(view.Syntax!, 0, 0):X8}, Dracula's is {dracula:X8}");
             }
             finally
             {

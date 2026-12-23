@@ -145,7 +145,7 @@ public sealed class SourceControlPanelTests
 
             // Take the incoming side for the file and continue: the merge ends.
             // Continue is pressed from the keyboard (focus, Space) once resolving has finished. Under a loaded suite the headless
-            // window's hit test stopped finding this panel at all (the window's root answered at the button's centre, frames
+            // window's hit test stopped finding this panel at all (the window's root answered at the button's center, frames
             // drawn or not; on Windows CI every time), so a mouse click here measured the harness, not the panel.
             var take = scm.TakeSideAsync([file], ours: false);
             Assert.True(Ui.PumpUntil(() => take.IsCompleted && scm.BusyText.Length == 0 && scm.Status.Conflicts.Count() == 0 && scm.Status.Staged.Any(), 10), "the side was not taken");
@@ -195,8 +195,8 @@ public sealed class SourceControlPanelTests
             scm.StashesExpanded = true;
             Ui.Pump(0.2);
             var row = Find<ListBox>(window, "StashList").GetVisualDescendants().OfType<ListBoxItem>().First();
-            var centre = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
-            window.MouseMove(centre, RawInputModifiers.None);
+            var center = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(center, RawInputModifiers.None);
             Ui.Pump(0.1);
             var pop = row.GetVisualDescendants().OfType<Button>().First(b => AutomationProperties.GetName(b) == "Pop Stash");
             Input.Click(window, pop);

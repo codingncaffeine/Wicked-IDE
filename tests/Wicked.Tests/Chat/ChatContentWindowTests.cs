@@ -84,7 +84,7 @@ public sealed class ChatContentWindowTests
             var block = ChatUi.CodeBlocks(window).Single();
             Assert.Equal("csharp", ChatUi.Control<TextBlock>(window, "LanguageLabel").Text);
 
-            // Highlighted off the UI thread: the lines arrive in more than one colour.
+            // Highlighted off the UI thread: the lines arrive in more than one color.
             Assert.True(Ui.PumpUntil(() => block.Body.Lines.Count == 2 && block.Body.Lines[0].Spans.Select(s => s.Color).Distinct().Count() > 1, 15), "the code was not highlighted");
             ModelsUi.Shot(window, "chat-code-block");
 

@@ -13,7 +13,7 @@ using Wicked.Editor.Syntax;
 namespace Wicked.App.Chat;
 
 /// <summary>
-/// The lines of one code block, drawn in the colours the highlighter gave them. Monospaced, so the height is a line count
+/// The lines of one code block, drawn in the colors the highlighter gave them. Monospaced, so the height is a line count
 /// times a line height with no layout, and only the lines in sight inside the message list's scroll viewer are shaped:
 /// a 2000-line block costs what the 40 on screen cost. Shaping happens on a worker (it cost ~2.5 ms a line on the UI
 /// thread while a reply streamed); a line keeps its previous shape until the new one is ready. Text can be selected with
@@ -53,7 +53,7 @@ public sealed class CodeText : Control
 
     public IReadOnlyList<HighlightedLine> Lines => _lines;
 
-    /// <summary>The foreground for text no span colours.</summary>
+    /// <summary>The foreground for text no span colors.</summary>
     public static readonly StyledProperty<IBrush?> ForegroundProperty = TextBlock.ForegroundProperty.AddOwner<CodeText>();
 
     public IBrush? Foreground
@@ -78,7 +78,7 @@ public sealed class CodeText : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        // The shaped lines carry the plain colour: a new theme shapes them again.
+        // The shaped lines carry the plain color: a new theme shapes them again.
         if (change.Property == ForegroundProperty) Forget();
     }
 
@@ -262,7 +262,7 @@ public sealed class CodeText : Control
 
             var line = _display[i];
             if (line.Text.Length == 0) continue;
-            // By value: the highlighter hands back new line objects for a block that grew, mostly with the same text and colours.
+            // By value: the highlighter hands back new line objects for a block that grew, mostly with the same text and colors.
             if (!_shaped.TryGetValue(i, out var cached) || !SameLine(cached.Line, line))
             {
                 if (!_pending.TryGetValue(i, out var asked) || !SameLine(asked, line))
@@ -326,7 +326,7 @@ public sealed class CodeText : Control
         ReferenceEquals(a, b) || (a.Text == b.Text && a.Spans.AsSpan().SequenceEqual(b.Spans));
 
     /// <summary>
-    /// A line laid out once, with its colours as style overrides. A TextLayout, not a FormattedText: FormattedText lays its
+    /// A line laid out once, with its colors as style overrides. A TextLayout, not a FormattedText: FormattedText lays its
     /// lines out again on every draw, which put the shaping back on the UI thread.
     /// </summary>
     private static TextLayout Shape(HighlightedLine line, IBrush plain)

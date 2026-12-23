@@ -114,7 +114,7 @@ public sealed class ChatEngineTests
     }
 
     [Fact]
-    public async Task CancellingClosesTheConnectionSoTheEngineStopsAndEndsWithCancelled()
+    public async Task CancelingClosesTheConnectionSoTheEngineStopsAndEndsWithCanceled()
     {
         await using var rig = await RuntimeRig.StartAsync();
         rig.Script(new { chatDelayMs = 30, chat = Enumerable.Range(0, 400).Select(i => Chunk(content: $"w{i} ")).Append(Chunk(finish: "stop")).Append("[DONE]").ToArray() });
@@ -128,14 +128,14 @@ public sealed class ChatEngineTests
         }
 
         Assert.IsType<ContentDelta>(chunks[0]);
-        Assert.Equal(new ChatFinished("cancelled"), chunks[^1]);
+        Assert.Equal(new ChatFinished("canceled"), chunks[^1]);
         Assert.Single(chunks, c => c is ChatFinished);
         Assert.True(chunks.Count < 50, "the stream kept going after the cancel");
         await RuntimeRig.WaitUntilAsync(() => rig.Logged("chat-aborted").Count == 1); // the engine saw the connection close
     }
 
     [Fact]
-    public async Task CancellingBeforeTheModelHasLoadedEndsCleanlyToo()
+    public async Task CancelingBeforeTheModelHasLoadedEndsCleanlyToo()
     {
         await using var rig = await RuntimeRig.StartAsync();
         rig.Script(new { loadMs = 3000 });
@@ -143,7 +143,7 @@ public sealed class ChatEngineTests
 
         var chunks = await CollectAsync(rig.Services.Chat.StreamAsync(Ask(), cts.Token));
 
-        Assert.Equal<ChatChunk>([new ChatFinished("cancelled")], chunks);
+        Assert.Equal<ChatChunk>([new ChatFinished("canceled")], chunks);
     }
 
     [Fact]

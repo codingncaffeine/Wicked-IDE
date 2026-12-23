@@ -40,7 +40,7 @@ public sealed class BreakpointStoreTests
     }
 
     [Fact]
-    public void ForFileListsOnlyThatFilesBreakpointsInLineOrderAndPathsAreNormalised()
+    public void ForFileListsOnlyThatFilesBreakpointsInLineOrderAndPathsAreNormalized()
     {
         var store = new BreakpointStore();
         store.Add(File1, 30);

@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Wicked.Core.Terminal;
 
-// Operating system commands (titles, colours, links, the clipboard, the shell's command markers) and device control strings.
+// Operating system commands (titles, colors, links, the clipboard, the shell's command markers) and device control strings.
 public sealed partial class TerminalEmulator
 {
     private CommandRecord? _current;
@@ -115,7 +115,7 @@ public sealed partial class TerminalEmulator
         }
     }
 
-    // ── Colours ──────────────────────────────────────────────────────────────────────────────────
+    // ── Colors ──────────────────────────────────────────────────────────────────────────────────
 
     private uint PaletteColor(int index) => _paletteOverrides is { } o && o[index] != 0 ? o[index] : _defaultPalette[index];
 
@@ -171,7 +171,7 @@ public sealed partial class TerminalEmulator
         else _cursorOverride = color;
     }
 
-    /// <summary>The xterm form of a colour: <c>rgb:rrrr/gggg/bbbb</c>, 16 bits a channel.</summary>
+    /// <summary>The xterm form of a color: <c>rgb:rrrr/gggg/bbbb</c>, 16 bits a channel.</summary>
     private static string FormatColor(uint argb)
     {
         var r = (argb >> 16) & 0xFF;

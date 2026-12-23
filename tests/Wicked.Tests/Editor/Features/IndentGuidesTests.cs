@@ -39,7 +39,7 @@ public sealed class IndentGuidesTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ABlankLineBetweenBlocksTakesTheSmallerNeighbour()
+    public void ABlankLineBetweenBlocksTakesTheSmallerNeighbor()
     {
         var g = Of("f\n        deep\n\n    shallow\n");
         Assert.Equal(1, g.GuideCount(2));

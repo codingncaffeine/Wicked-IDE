@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
 // A stand-in for llama-server in router mode: just enough of its model-management and chat API for the tests.
-// Behaviour is scripted by fake.json in the engine folder (re-read on every request), and everything it is asked is
+// Behavior is scripted by fake.json in the engine folder (re-read on every request), and everything it is asked is
 // appended to fake-log.jsonl beside it, so a test can assert on what the runtime sent.
 
 var arguments = args.ToList();
@@ -357,7 +357,7 @@ app.MapPost("/v1/chat/completions", async (HttpContext http) =>
 
 
 // A model file that starts with one of these words misbehaves, so a test can plant a bad upload: it fails to load, or loads and
-// then errors on its first prompt. Restoring the old bytes restores the behaviour.
+// then errors on its first prompt. Restoring the old bytes restores the behavior.
 string? Marker(string name)
 {
     string? path;

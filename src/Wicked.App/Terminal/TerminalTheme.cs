@@ -4,7 +4,7 @@ using Avalonia.Media;
 
 namespace Wicked.App.Terminal;
 
-/// <summary>The colours of a terminal (0xAARRGGBB): the surface, the cursor and selection, and the 16 ANSI colours.</summary>
+/// <summary>The colors of a terminal (0xAARRGGBB): the surface, the cursor and selection, and the 16 ANSI colors.</summary>
 public sealed record TerminalTheme
 {
     public uint Background { get; init; } = 0xFF111216;
@@ -30,7 +30,7 @@ public sealed record TerminalTheme
 
     public uint Scrollbar { get; init; } = 0x40FFFFFF;
 
-    /// <summary>The 256-colour palette, the first 16 being the theme's ANSI colours.</summary>
+    /// <summary>The 256-color palette, the first 16 being the theme's ANSI colors.</summary>
     public uint[] Palette { get; init; } = TerminalPalette.Build(null);
 
     public static TerminalTheme Default { get; } = new();
@@ -62,7 +62,7 @@ public sealed record TerminalTheme
         };
     }
 
-    /// <summary>This theme with the colours a VS Code theme gives its terminal (<c>terminal.background</c>, <c>terminal.ansiRed</c>, ...); keys it lacks stay.</summary>
+    /// <summary>This theme with the colors a VS Code theme gives its terminal (<c>terminal.background</c>, <c>terminal.ansiRed</c>, ...); keys it lacks stay.</summary>
     public TerminalTheme WithVsCodeColors(IReadOnlyDictionary<string, uint> colors)
     {
         uint Pick(string key, uint fallback) => colors.TryGetValue(key, out var c) && c != 0 ? c : fallback;
@@ -85,7 +85,7 @@ public sealed record TerminalTheme
     }
 }
 
-/// <summary>Builds the 256-colour table from the theme's 16.</summary>
+/// <summary>Builds the 256-color table from the theme's 16.</summary>
 internal static class TerminalPalette
 {
     public static uint[] Build(uint[]? ansi) => Wicked.Core.Terminal.Palette.Build(ansi);

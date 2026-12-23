@@ -4,7 +4,7 @@
              xmlns:shell="using:Wicked.App.Shell"
              x:Class="Wicked.App.Views.GetStartedView"
              x:DataType="vm:GetStartedViewModel">
-  <!-- Help: Get Started — the first things to do, each with the button that does it; seen steps are ticked. -->
+  <!-- Help: Get Started — the first things to do, each with the button that does it; seen steps are checked off. -->
   <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel MaxWidth="720" Margin="32,28" Spacing="18">
       <StackPanel Spacing="4">

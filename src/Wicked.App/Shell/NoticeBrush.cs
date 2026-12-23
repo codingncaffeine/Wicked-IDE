@@ -6,7 +6,7 @@ using Wicked.Core;
 
 namespace Wicked.App.Shell;
 
-/// <summary>A notice kind's colour, taken from the theme's tokens so a theme recolours the footer too.</summary>
+/// <summary>A notice kind's color, taken from the theme's tokens so a theme recolors the footer too.</summary>
 public sealed class NoticeBrush : IValueConverter
 {
     public static readonly NoticeBrush Instance = new();

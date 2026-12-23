@@ -52,7 +52,7 @@ public sealed class AutoUpdateTests
             await services.InitializeAsync(allowNetwork: false, Ct);
             var engine = await services.EnsureEngineAsync(Ct);
             var detail = await services.GetHubRepoAsync(AutoUpdateTests.Repo, Ct);
-            await services.InstallFromHubAsync(AutoUpdateTests.Repo, detail.Variants.Single(), detail.Model, licenceAccepted: true, Ct);
+            await services.InstallFromHubAsync(AutoUpdateTests.Repo, detail.Variants.Single(), detail.Model, licenseAccepted: true, Ct);
             var rig = new Rig { Hub = hub, Services = services, EngineFolder = Path.GetDirectoryName(engine.ServerPath)!, Holder = holder };
             services.Updates.Notices = rig.Board;
             rig.Script(new { reply = "ok then" });
@@ -97,7 +97,7 @@ public sealed class AutoUpdateTests
         await using var rig = await Rig.StartAsync();
         var fresh = Bytes(2);
         rig.Hub.ChunkDelay = TimeSpan.Zero;
-        rig.Repo.Upload("rev2", File1, fresh, "Better quantisation");
+        rig.Repo.Upload("rev2", File1, fresh, "Better quantization");
         await rig.FindUpdateAsync();
         rig.Script(new { reply = "one two three four five six seven eight nine ten", streamGapMs = 150 });
 

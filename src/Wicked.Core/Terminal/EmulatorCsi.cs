@@ -398,7 +398,7 @@ public sealed partial class TerminalEmulator
 
     private void UnderlineColor(ref int i)
     {
-        // Read so the parameters after it are not mistaken for something else; the colour itself is not kept.
+        // Read so the parameters after it are not mistaken for something else; the color itself is not kept.
         if (i + 1 >= _paramCount) return;
         if (_paramIsSub[i + 1])
         {

@@ -4,7 +4,7 @@ using Wicked.Tests.Models;
 
 namespace Wicked.Tests;
 
-/// <summary>Pause, resume and cancel; the licence step; gated repos; installing from the Hub; update checks; the settings that reach the services.</summary>
+/// <summary>Pause, resume and cancel; the license step; gated repos; installing from the Hub; update checks; the settings that reach the services.</summary>
 public sealed class ModelServicesInstallTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -68,7 +68,7 @@ public sealed class ModelServicesInstallTests
     }
 
     [Fact]
-    public async Task ACancelledInstallLeavesNoFilesAtAll()
+    public async Task ACanceledInstallLeavesNoFilesAtAll()
     {
         var first = StandIns.Weights(300_000, 1);
         var second = StandIns.Weights(1_500_000, 2);
@@ -83,7 +83,7 @@ public sealed class ModelServicesInstallTests
             Assert.True(await UntilAsync(() => services.Downloads.Jobs.Any(j => j.Request.Destination.EndsWith("00002-of-00002.gguf", StringComparison.Ordinal) && j.BytesDone > 100_000)));
 
             Assert.True(await services.CancelInstallAsync(model.Repo));
-            await Assert.ThrowsAsync<InstallCancelledException>(() => install);
+            await Assert.ThrowsAsync<InstallCanceledException>(() => install);
 
             Assert.Empty(FilesUnder(profile.Paths.Data + "/models"));
             Assert.Empty(services.State.Busy);
@@ -93,7 +93,7 @@ public sealed class ModelServicesInstallTests
     }
 
     [Fact]
-    public async Task APausedInstallCanBeCancelled()
+    public async Task APausedInstallCanBeCanceled()
     {
         var weights = StandIns.Weights(1_500_000);
         var repo = new HubRepo("test/slow-GGUF", "rev1") { Files = { ["slow-Q4_K_M.gguf"] = weights } };
@@ -107,7 +107,7 @@ public sealed class ModelServicesInstallTests
             await services.PauseInstallAsync(model.Repo);
 
             await services.CancelInstallAsync(model.Repo);
-            await Assert.ThrowsAsync<InstallCancelledException>(() => install);
+            await Assert.ThrowsAsync<InstallCanceledException>(() => install);
 
             Assert.Empty(FilesUnder(profile.Paths.Data + "/models"));
             Assert.Empty(services.State.Paused!);
@@ -115,7 +115,7 @@ public sealed class ModelServicesInstallTests
     }
 
     [Fact]
-    public async Task AModelUnderACommunityLicenceNeedsAcceptingFirst()
+    public async Task AModelUnderACommunityLicenseNeedsAcceptingFirst()
     {
         var weights = StandIns.Weights(200_000);
         var repo = new HubRepo("test/community-GGUF", "rev1") { License = "llama4", Files = { ["c-Q4_K_M.gguf"] = weights } };
@@ -125,22 +125,22 @@ public sealed class ModelServicesInstallTests
             var (real, tier) = StandIns.CatalogModelFor(services, "test/community-GGUF", "rev1", ("c-Q4_K_M.gguf", weights));
             var model = real with { LicenseId = "llama4", LicenseUrl = "https://example.test/llama4/LICENSE" };
 
-            var needed = await services.LicenceNeededAsync(model.Repo, model.Name, model.LicenseId, model.LicenseUrl, model.Repo, Ct);
+            var needed = await services.LicenseNeededAsync(model.Repo, model.Name, model.LicenseId, model.LicenseUrl, model.Repo, Ct);
             Assert.NotNull(needed);
             Assert.Equal("llama4", needed.LicenseId);
             Assert.Equal("https://example.test/llama4/LICENSE", needed.Url);
 
-            var refused = await Assert.ThrowsAsync<LicenceNotAcceptedException>(() => services.InstallModelAsync(model, tier, Ct));
+            var refused = await Assert.ThrowsAsync<LicenseNotAcceptedException>(() => services.InstallModelAsync(model, tier, Ct));
             Assert.Equal("llama4", refused.Request.LicenseId);
             Assert.Empty(FilesUnder(profile.Paths.Data + "/models"));
             Assert.DoesNotContain(hub.Requests, r => r.Contains("/resolve/", StringComparison.Ordinal)); // nothing was fetched
 
-            await services.InstallModelAsync(model, tier, licenceAccepted: true, Ct);
+            await services.InstallModelAsync(model, tier, licenseAccepted: true, Ct);
             var manifest = await services.Store.ReadManifestAsync(model.Repo, Ct);
             Assert.NotNull(manifest!.AcceptedAt);
             Assert.Equal("llama4", manifest.LicenseId);
             // Accepted once: the next install of this model does not ask again.
-            Assert.Null(await services.LicenceNeededAsync(model.Repo, model.Name, model.LicenseId, model.LicenseUrl, model.Repo, Ct));
+            Assert.Null(await services.LicenseNeededAsync(model.Repo, model.Name, model.LicenseId, model.LicenseUrl, model.Repo, Ct));
         }
     }
 
@@ -154,10 +154,10 @@ public sealed class ModelServicesInstallTests
     [InlineData("other", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
-    public void OnlyPermissiveLicencesInstallWithoutAsking(string? id, bool permissive) => Assert.Equal(permissive, Licenses.IsPermissive(id));
+    public void OnlyPermissiveLicensesInstallWithoutAsking(string? id, bool permissive) => Assert.Equal(permissive, Licenses.IsPermissive(id));
 
     [Fact]
-    public async Task AGatedRepoAsksForATokenThenForTheLicenceOnTheHub()
+    public async Task AGatedRepoAsksForATokenThenForTheLicenseOnTheHub()
     {
         Assert.SkipWhen(Environment.GetEnvironmentVariable("HF_TOKEN") is { Length: > 0 }, "HF_TOKEN is set in this environment");
         var weights = StandIns.Weights(200_000);
@@ -203,7 +203,7 @@ public sealed class ModelServicesInstallTests
             Assert.Equal(32768, detail.NativeContext);
             Assert.Equal(32, detail.Shape.Layers);
 
-            await services.InstallFromHubAsync(repo.Id, detail.Variants[1], detail.Model, licenceAccepted: false, Ct);
+            await services.InstallFromHubAsync(repo.Id, detail.Variants[1], detail.Model, licenseAccepted: false, Ct);
             Assert.Equal(big, await File.ReadAllBytesAsync(services.Store.PathFor(repo.Id, "Fresh-7B-Q8_0.gguf"), Ct));
             Assert.StartsWith("b999-", services.State.Engine?.Id, StringComparison.Ordinal);
             var manifest = await services.Store.ReadManifestAsync(repo.Id, Ct);

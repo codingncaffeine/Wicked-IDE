@@ -1,7 +1,7 @@
 namespace Wicked.Core.Catalog;
 
 /// <summary>
-/// A 0-100 estimate of how close a quantisation is to the full-precision model, from published llama.cpp perplexity and
+/// A 0-100 estimate of how close a quantization is to the full-precision model, from published llama.cpp perplexity and
 /// KL-divergence comparisons (Q8_0 is indistinguishable, Q4_K_M loses roughly one to two percent of quality, below 3 bits
 /// quality falls off quickly). It orders quants of one model against each other; it is not a benchmark score.
 /// </summary>

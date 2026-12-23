@@ -77,7 +77,7 @@ public sealed partial class SearchViewModel : ObservableObject
         _flush.Tick += (_, _) => Flush();
     }
 
-    /// <summary>The flat list the panel shows (file headers and their matches), so a long result virtualises.</summary>
+    /// <summary>The flat list the panel shows (file headers and their matches), so a long result virtualizes.</summary>
     public ObservableCollection<object> Rows { get; } = [];
 
     public IEnumerable<SearchFileRow> Files => _files.Values;

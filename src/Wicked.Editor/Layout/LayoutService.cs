@@ -5,13 +5,13 @@ using Wicked.Editor.Syntax;
 namespace Wicked.Editor.Layout;
 
 /// <summary>
-/// What a shaped line depends on: its text, its highlighting and colours (compared by reference: a new snapshot's
-/// tokens are new objects), the default colour, the tab size and the fonts. Two lines that agree on all of it look the
+/// What a shaped line depends on: its text, its highlighting and colors (compared by reference: a new snapshot's
+/// tokens are new objects), the default color, the tab size and the fonts. Two lines that agree on all of it look the
 /// same, wherever they are.
 /// </summary>
 /// <summary>
-/// Stretches drawn in a colour of their own over their token's: single characters (brackets coloured by depth) and the
-/// names a language server's semantic tokens colour, sorted by column and never overlapping. Compared by content: two
+/// Stretches drawn in a color of their own over their token's: single characters (brackets colored by depth) and the
+/// names a language server's semantic tokens color, sorted by column and never overlapping. Compared by content: two
 /// lines with the same overrides share a cache entry.
 /// </summary>
 public readonly struct ColorOverrides(int[]? columns, uint[]? colors, int[]? ends = null) : IEquatable<ColorOverrides>

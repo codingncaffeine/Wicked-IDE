@@ -64,7 +64,7 @@ public sealed class RouterClient(HttpClient http, Func<Uri> baseAddress)
 
     public Task UnloadAsync(string model, CancellationToken ct = default) => PostAsync("models/unload", model, ct);
 
-    /// <summary>Follows <c>/models/sse</c> until the token is cancelled or the connection ends. Events are yielded as they arrive.</summary>
+    /// <summary>Follows <c>/models/sse</c> until the token is canceled or the connection ends. Events are yielded as they arrive.</summary>
     public async IAsyncEnumerable<RouterEvent> EventsAsync([EnumeratorCancellation] CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(baseAddress(), "models/sse"));

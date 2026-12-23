@@ -8,7 +8,7 @@ using Wicked.Core.Testing;
 
 namespace Wicked.App.Projects;
 
-/// <summary>A template in the New Project list, greyed out with the reason when its tool is not installed.</summary>
+/// <summary>A template in the New Project list, grayed out with the reason when its tool is not installed.</summary>
 public sealed partial class TemplateRow : ObservableObject
 {
     public TemplateRow(ProjectTemplate template, bool available)
@@ -34,7 +34,7 @@ public sealed partial class TemplateRow : ObservableObject
 /// <summary>
 /// File > New Project (the palette, the welcome page, the empty explorer), as Visual Studio and Rider offer it: a template,
 /// a name and a location; the language's own tool makes it on a worker, its output in the Output panel's "New Project"
-/// channel, then the folder opens with its main file. Wicked recognises the language of every file by itself afterwards.
+/// channel, then the folder opens with its main file. Wicked recognizes the language of every file by itself afterward.
 /// </summary>
 public sealed partial class NewProjectViewModel : ObservableObject
 {
@@ -106,8 +106,8 @@ public sealed partial class NewProjectViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Browse… never greys out. An async command is disabled while it runs, so a desktop folder picker that never answered
-    /// (reported on native Wayland, where it goes through the portal) left the button greyed for good: a second click now asks
+    /// Browse… never grays out. An async command is disabled while it runs, so a desktop folder picker that never answered
+    /// (reported on native Wayland, where it goes through the portal) left the button grayed for good: a second click now asks
     /// again. A picker that fails says so, and the box can be typed in.
     /// </summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -155,7 +155,7 @@ public sealed partial class NewProjectViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
         {
-            result = new ProjectResult(request.Root, null, ex is OperationCanceledException ? "Cancelled" : ex.Message);
+            result = new ProjectResult(request.Root, null, ex is OperationCanceledException ? "Canceled" : ex.Message);
         }
         finally
         {

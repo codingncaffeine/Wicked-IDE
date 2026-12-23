@@ -7,7 +7,7 @@ namespace Wicked.Editor.Text;
 /// An immutable text: a B-tree of string chunks in which every node knows its length and how many line breaks it holds.
 /// An edit copies only the path from the root to the touched chunks (O(log n)), so the UI thread can edit a 100k-line
 /// file in microseconds and hand the result to any number of worker threads without copying or locking: every version
-/// stays valid for as long as someone holds it. Line breaks are '\n' only; files are normalised when they are read.
+/// stays valid for as long as someone holds it. Line breaks are '\n' only; files are normalized when they are read.
 /// </summary>
 public sealed class Rope
 {
@@ -324,8 +324,8 @@ public sealed class Rope
     }
 
     /// <summary>
-    /// Merges neighbours that have grown too small after a removal: two small leaves into one, a branch with few
-    /// children into its neighbour. Every node in <paramref name="nodes"/> has the same height, and keeps it.
+    /// Merges neighbors that have grown too small after a removal: two small leaves into one, a branch with few
+    /// children into its neighbor. Every node in <paramref name="nodes"/> has the same height, and keeps it.
     /// </summary>
     private static void Rebalance(List<Node> nodes)
     {
@@ -475,10 +475,10 @@ public sealed class Rope
 public static class TextLoading
 {
     /// <summary>
-    /// Normalises every line break (CRLF, lone CR, LF) to '\n' and reports which one the file mostly used, so a save can
+    /// Normalizes every line break (CRLF, lone CR, LF) to '\n' and reports which one the file mostly used, so a save can
     /// write it back that way (VS Code's rule: the dominant style wins, a file of mixed breaks is saved consistent).
     /// </summary>
-    public static (Rope Text, string LineBreak) Normalise(string text)
+    public static (Rope Text, string LineBreak) Normalize(string text)
     {
         int crlf = 0, lf = 0, cr = 0;
         for (var i = 0; i < text.Length; i++)

@@ -306,7 +306,7 @@ public static class Recommender
         return new Pick(PickKind.Big, model, tier, fit, context, reason, []);
     }
 
-    /// <summary>Rounds a context down to a size people recognise: 8k, 16k, 32k, 64k, 128k, 256k.</summary>
+    /// <summary>Rounds a context down to a size people recognize: 8k, 16k, 32k, 64k, 128k, 256k.</summary>
     private static int Nice(int context)
     {
         foreach (var size in new[] { 262144, 131072, 65536, 32768, 16384, 8192, 4096 })

@@ -14,8 +14,8 @@ public enum ThemeKind
 /// <summary>
 /// A window theme (D16 layer 1, D17): VS Code's theme.json shape — a name, a type, <c>colors</c> by VS Code's keys and
 /// <c>tokenColors</c> for code — plus Wicked's own keys (<c>wicked.Brush.Ground</c> …) that set a token directly, and
-/// <c>wicked.codeTheme</c> naming a built-in code palette when the theme has no token colours of its own. Any VS Code
-/// colour theme reads as one; what it leaves out is worked out from what it gives.
+/// <c>wicked.codeTheme</c> naming a built-in code palette when the theme has no token colors of its own. Any VS Code
+/// color theme reads as one; what it leaves out is worked out from what it gives.
 /// </summary>
 public sealed class WickedTheme
 {
@@ -33,7 +33,7 @@ public sealed class WickedTheme
 
     public ThemeKind Kind { get; }
 
-    /// <summary>The colours the file gives, by key (0xAARRGGBB).</summary>
+    /// <summary>The colors the file gives, by key (0xAARRGGBB).</summary>
     public IReadOnlyDictionary<string, uint> Colors { get; }
 
     /// <summary>A built-in code palette to use (TextMateSharp's names: DarkPlus, LightPlus, …), when the theme names one.</summary>
@@ -168,7 +168,7 @@ public sealed class WickedTheme
         bool Has(string token) => Colors.ContainsKey("wicked." + token) || (Map.FirstOrDefault(m => m.Token == token).Keys?.Any(Colors.ContainsKey) ?? false);
     }
 
-    /// <summary>A translucent colour laid on <paramref name="under"/>: brushes for surfaces must be opaque.</summary>
+    /// <summary>A translucent color laid on <paramref name="under"/>: brushes for surfaces must be opaque.</summary>
     private static uint Opaque(uint color, uint under)
     {
         var a = (color >> 24) / 255.0;
@@ -195,13 +195,13 @@ public sealed class WickedTheme
         return (0.2126 * Linear((argb >> 16) & 0xFF)) + (0.7152 * Linear((argb >> 8) & 0xFF)) + (0.0722 * Linear(argb & 0xFF));
     }
 
-    /// <summary>The WCAG contrast ratio of two opaque colours (1 … 21).</summary>
+    /// <summary>The WCAG contrast ratio of two opaque colors (1 … 21).</summary>
     public static double Contrast(uint a, uint b)
     {
         var (la, lb) = (Luminance(a), Luminance(b));
         return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
-    /// <summary>The editor's own colours (VS Code's editor keys) a theme gives, for the code view.</summary>
+    /// <summary>The editor's own colors (VS Code's editor keys) a theme gives, for the code view.</summary>
     public IReadOnlyDictionary<string, uint> EditorColors => Colors;
 }

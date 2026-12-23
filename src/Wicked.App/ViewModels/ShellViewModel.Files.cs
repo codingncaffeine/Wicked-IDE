@@ -130,7 +130,7 @@ public sealed partial class ShellViewModel
         await SaveSessionAsync();
     }
 
-    /// <summary>Change Language Mode (Ctrl+K M): every language, the current one first; the choice recolours the file.</summary>
+    /// <summary>Change Language Mode (Ctrl+K M): every language, the current one first; the choice recolors the file.</summary>
     private void ShowLanguageList(Wicked.App.Workbench.EditorTab tab)
     {
         var current = tab.Language?.Id ?? "plaintext";

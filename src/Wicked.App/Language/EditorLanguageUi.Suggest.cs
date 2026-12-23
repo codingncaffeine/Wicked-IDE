@@ -335,7 +335,7 @@ public sealed partial class EditorLanguageUi
             var changes = LspText.ChangesFrom(document.Text, extra).Where(c => c.End <= start || c.Offset >= end).ToList();
             if (changes.Count > 0)
             {
-                var set = ChangeSet.Normalise(changes);
+                var set = ChangeSet.Normalize(changes);
                 document.Apply(changes, LspText.MapSelections(document.Selections, changes), EditKind.Other, document.PrimaryIndex);
                 start = ChangeSet.Map(start, set, stickAfter: false);
                 end = ChangeSet.Map(end, set);
@@ -373,14 +373,14 @@ public sealed partial class EditorLanguageUi
                 var asked = _requestText ?? text;
                 var (s, _) = LspText.OffsetsOf(asked, LspShapes.Read<Wicked.Core.Lsp.Range>(range));
                 // The range was for the text when asked; typing since only added at the caret.
-                return (Math.Min(s, caret), caret, Normalise(nt.GetString() ?? ""));
+                return (Math.Min(s, caret), caret, Normalize(nt.GetString() ?? ""));
             }
         }
 
-        return (wordStart, caret, Normalise(item.InsertText ?? item.Label));
+        return (wordStart, caret, Normalize(item.InsertText ?? item.Label));
     }
 
-    private static string Normalise(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
+    private static string Normalize(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     private async Task RunCommandAsync(JsonElement? command)
     {

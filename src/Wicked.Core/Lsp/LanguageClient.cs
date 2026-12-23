@@ -26,7 +26,7 @@ public static class LspPaths
 }
 
 /// <summary>
-/// One language server process and the client side of its protocol (D14): started over stdio, initialised with the client's
+/// One language server process and the client side of its protocol (D14): started over stdio, initialized with the client's
 /// capabilities, kept in step with open documents, asked for completions, hovers, definitions and the rest. stderr goes to a
 /// rotating log. Every call is async and none waits on the caller's thread; events are raised on the reader task.
 /// </summary>
@@ -77,7 +77,7 @@ public sealed class LanguageClient : IAsyncDisposable
     /// <summary>Set before a deliberate stop, so its exit is not taken for a crash.</summary>
     public bool Stopping { get; set; }
 
-    /// <summary>Starts the server in <paramref name="root"/>, initialises it, and returns once it said <c>initialized</c>.</summary>
+    /// <summary>Starts the server in <paramref name="root"/>, initializes it, and returns once it said <c>initialized</c>.</summary>
     public static async Task<LanguageClient> StartAsync(LanguageServerCommand command, string root, string logPath, CancellationToken ct = default)
     {
         var info = new ProcessStartInfo(command.Executable)

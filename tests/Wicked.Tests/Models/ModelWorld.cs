@@ -15,7 +15,7 @@ namespace Wicked.Tests.Models;
 /// <summary>
 /// A whole little world for window tests: a signed catalog of small models, the Hub that serves their files, and GitHub with an
 /// engine. The model half runs against it through the real classes, so a window test walks the user's path with no network.
-/// Three models are the recommendation (Chat for everyday, Coder for coding, Quick for fast, under a community licence), and
+/// Three models are the recommendation (Chat for everyday, Coder for coding, Quick for fast, under a community license), and
 /// the rest only show up on the Browse page.
 /// </summary>
 internal sealed class ModelWorld : IAsyncDisposable
@@ -209,7 +209,7 @@ internal static class ModelsUi
     public static Button? Named(Control root, string automationName) =>
         root.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => Avalonia.Automation.AutomationProperties.GetName(b) == automationName && b.IsEffectivelyVisible);
 
-    public static Button? Labelled(Control root, string content) =>
+    public static Button? Labeled(Control root, string content) =>
         root.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Content as string == content && b.IsEffectivelyVisible);
 
     public static void Shot(Window window, string name)

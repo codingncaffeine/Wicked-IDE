@@ -10,8 +10,8 @@ public readonly record struct BracketMatch(int Open, int Close);
 
 /// <summary>
 /// Every real bracket in a document, in offset order, with its partner and its nesting depth, for bracket matching and
-/// bracket-pair colourisation. Real means outside comments, strings and regular expressions, judged by the syntax
-/// snapshot's token types (not colours). Built on a worker from a rope snapshot; immutable and tagged with the version
+/// bracket-pair colorization. Real means outside comments, strings and regular expressions, judged by the syntax
+/// snapshot's token types (not colors). Built on a worker from a rope snapshot; immutable and tagged with the version
 /// it was built for. The view looks brackets up with binary searches over parallel arrays and allocates nothing.
 /// <para>
 /// Matching follows VS Code: one stack across all pair kinds. A closer that matches the innermost opener closes it; a
@@ -59,7 +59,7 @@ public sealed class BracketIndex
 
     /// <summary>
     /// Nesting depth, 0 for the outermost. An unmatched closer takes the depth it would have had. The painter picks the
-    /// colour (VS Code: depth mod 3 of its three bracket colours, 6 in the dark themes).
+    /// color (VS Code: depth mod 3 of its three bracket colors, 6 in the dark themes).
     /// </summary>
     public int Depth(int index) => _depths[index];
 

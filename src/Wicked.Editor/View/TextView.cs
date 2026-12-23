@@ -65,7 +65,7 @@ public sealed class TextView
 
     public bool Focused { get; set; } = true;
 
-    /// <summary>The editor surface follows the code palette's own colours (a palette chosen apart from the window theme, D28).</summary>
+    /// <summary>The editor surface follows the code palette's own colors (a palette chosen apart from the window theme, D28).</summary>
     public bool FollowPalette { get; set; }
 
     // Worked out once per palette, not per line: a frame looks it up for every line it keys.
@@ -542,7 +542,7 @@ public sealed class TextView
     public void Reveal(int offset, bool upstream = false, bool center = false)
     {
         // Not sized yet (just opened): every line would count as out of sight, so the reveal waits for a size; a jump's
-        // centred reveal is not undone by the caret's plain one that follows it.
+        // centered reveal is not undone by the caret's plain one that follows it.
         if (Height <= 0)
         {
             if (_pendingReveal is not { Center: true }) _pendingReveal = (offset, upstream, center);
@@ -946,15 +946,15 @@ public sealed class TextView
     }
 
     /// <summary>
-    /// A line's brackets coloured by depth (VS Code's bracket-pair colours), from the newest bracket index. One a few
+    /// A line's brackets colored by depth (VS Code's bracket-pair colors), from the newest bracket index. One a few
     /// edits old still serves for a line whose brackets sit where they were: each is checked against the text.
     /// </summary>
-    // ── Semantic colours ─────────────────────────────────────────────────────────────────────────
+    // ── Semantic colors ─────────────────────────────────────────────────────────────────────────
 
     private SemanticColors? _semantic;
     private readonly List<ImmutableArray<TextChange>> _sinceSemantic = [];
 
-    /// <summary>A language server's colours for names (functions, parameters, types), for the text they were worked out on.</summary>
+    /// <summary>A language server's colors for names (functions, parameters, types), for the text they were worked out on.</summary>
     public SemanticColors? Semantic
     {
         get => _semantic;
@@ -980,7 +980,7 @@ public sealed class TextView
     {
         if (_semantic is not { } s) return null;
         var offset = Document.Text.LineStart(line);
-        // Back through the edits made since, newest first, to the same place in the text the colours are for.
+        // Back through the edits made since, newest first, to the same place in the text the colors are for.
         for (var i = _sinceSemantic.Count - 1; i >= 0; i--) offset = ChangeSet.Map(offset, _sinceSemantic[i], stickAfter: false);
         var old = s.Text.LineOf(Math.Clamp(offset, 0, s.Text.Length));
         return s.Lines.TryGetValue(old, out var found) && string.Equals(found.Text, text, StringComparison.Ordinal) ? found : null;
@@ -1003,7 +1003,7 @@ public sealed class TextView
         return found is null ? default : new Inlays([.. found.OrderBy(i => i.Column)]);
     }
 
-    /// <summary>A line's colour overrides: its semantic stretches with the brackets cut out of them in their depth colours.</summary>
+    /// <summary>A line's color overrides: its semantic stretches with the brackets cut out of them in their depth colors.</summary>
     private ColorOverrides LineOverrides(int line, string text)
     {
         var brackets = BracketOverrides(line, text);
@@ -1055,7 +1055,7 @@ public sealed class TextView
             var offset = brackets.Offset(i);
             if (offset >= start + text.Length) break;
             var column = offset - start;
-            if (text[column] != brackets.Char(i)) return default; // the line changed since: plain colours until the worker catches up
+            if (text[column] != brackets.Char(i)) return default; // the line changed since: plain colors until the worker catches up
             (columns ??= []).Add(column);
             (colors ??= []).Add(brackets.IsMatched(i) ? Theme.BracketColors[brackets.Depth(i) % Theme.BracketColors.Length] : Theme.BracketUnmatched);
         }

@@ -10,7 +10,7 @@ using Wicked.Core.Extensions;
 
 namespace Wicked.Tests.Extensions;
 
-/// <summary>A folder under the worktree's scratch/ that is removed afterwards (tests never write into the user's profile or /tmp).</summary>
+/// <summary>A folder under the worktree's scratch/ that is removed afterward (tests never write into the user's profile or /tmp).</summary>
 internal sealed class ScratchFolder : IDisposable
 {
     public ScratchFolder()

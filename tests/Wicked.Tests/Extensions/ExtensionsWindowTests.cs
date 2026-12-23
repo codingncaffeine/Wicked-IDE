@@ -42,7 +42,7 @@ public sealed class ExtensionsWindowTests
     private static TControl Find<TControl>(Window window, string name)
         where TControl : Control => window.GetVisualDescendants().OfType<TControl>().First(c => c.Name == name);
 
-    private static Button ButtonLabelled(Window window, string content) =>
+    private static Button ButtonLabeled(Window window, string content) =>
         window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.Content as string == content);
 
     private static (MainWindow Window, ShellViewModel Shell) Start(TempProfile profile)
@@ -96,7 +96,7 @@ public sealed class ExtensionsWindowTests
             Assert.True(Ui.PumpUntil(() => shell.Notices.All.Any(n => n.Text == "Hello from the extension"), 5));
 
             // Disabled, the command is gone and the panel says so.
-            Input.Click(window, ButtonLabelled(window, "Disable"));
+            Input.Click(window, ButtonLabeled(window, "Disable"));
             Assert.True(Ui.PumpUntil(() => shell.Extensions.Rows.Count == 1 && shell.Extensions.Rows[0].StateText == "Disabled", 10));
             Assert.DoesNotContain(shell.Commands, c => c.Id == "hello.say");
             Input.Chord(window, Key.P, RawInputModifiers.Control | RawInputModifiers.Shift);
@@ -105,12 +105,12 @@ public sealed class ExtensionsWindowTests
             Assert.DoesNotContain(shell.QuickInput.Items, i => i.Label == "Hello: Say Hello");
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
 
-            Input.Click(window, ButtonLabelled(window, "Enable"));
+            Input.Click(window, ButtonLabeled(window, "Enable"));
             Assert.True(Ui.PumpUntil(() => shell.Commands.Any(c => c.Id == "hello.say"), 10));
 
             // Uninstalling asks, then deletes the folder.
             var folder = shell.Extensions.Manager.Installed.Single().Folder;
-            Input.Click(window, ButtonLabelled(window, "Uninstall"));
+            Input.Click(window, ButtonLabeled(window, "Uninstall"));
             Assert.Contains("Uninstall", Chosen(window), StringComparison.Ordinal);
             Answer(window, "DialogSave");
             Assert.True(Ui.PumpUntil(() => shell.Extensions.Rows.Count == 0, 10));

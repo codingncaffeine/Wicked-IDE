@@ -7,7 +7,7 @@ namespace Wicked.App.Shell;
 public abstract record MenuEntry;
 
 /// <summary>
-/// A command by id: its title (or <paramref name="Label"/>), its keys as they are now, ticked when <paramref name="Checked"/>
+/// A command by id: its title (or <paramref name="Label"/>), its keys as they are now, checked when <paramref name="Checked"/>
 /// says. <paramref name="Before"/> runs first (a tab's menu makes that tab the active one, which the command acts on).
 /// </summary>
 public sealed record MenuCommand(string CommandId, string? Label = null, Func<bool>? Checked = null, Action? Before = null) : MenuEntry;
@@ -28,7 +28,7 @@ public sealed record TopMenu(string Label, Func<IReadOnlyList<MenuEntry>> Entrie
 
 /// <summary>
 /// Turns menu entries into Avalonia menu items for every menu Wicked shows (the menu bar, the editor's, the tabs', the
-/// explorer's): a command shows its title and its keys as people read them, is greyed out where its keys would not apply
+/// explorer's): a command shows its title and its keys as people read them, is grayed out where its keys would not apply
 /// (Step Over with nothing being debugged), and runs as a key press would.
 /// </summary>
 public static class MenuBuilder

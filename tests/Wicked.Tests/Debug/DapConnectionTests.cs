@@ -163,7 +163,7 @@ public sealed class DapConnectionTests
     }
 
     [Fact]
-    public async Task CancellingARequestEndsTheWaitAndAsksTheAdapterToCancelWhenItSupportsIt()
+    public async Task CancelingARequestEndsTheWaitAndAsksTheAdapterToCancelWhenItSupportsIt()
     {
         var toAdapter = new Pipe();
         var toClient = new Pipe();

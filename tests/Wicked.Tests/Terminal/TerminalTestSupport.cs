@@ -4,7 +4,7 @@ using Wicked.Core.Terminal;
 
 namespace Wicked.Tests.Terminal;
 
-/// <summary>A work folder under the repository's gitignored scratch folder, removed afterwards.</summary>
+/// <summary>A work folder under the repository's gitignored scratch folder, removed afterward.</summary>
 internal sealed class ScratchDir : IDisposable
 {
     public ScratchDir()

@@ -32,7 +32,7 @@ public interface IInfillEngine
 
 /// <summary>
 /// Completions through the router's <c>/infill</c> endpoint (llama.cpp's FIM, with the model's own FIM tokens). The
-/// request is cancelled as soon as the user types again; <c>cache_prompt</c> keeps the shared prefix in the model's
+/// request is canceled as soon as the user types again; <c>cache_prompt</c> keeps the shared prefix in the model's
 /// cache, so the next keystroke's request reuses nearly all of the work.
 /// </summary>
 public sealed class InfillEngine(ModelRuntime runtime, HttpClient http) : IInfillEngine

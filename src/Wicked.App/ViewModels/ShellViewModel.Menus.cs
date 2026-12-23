@@ -25,7 +25,7 @@ public sealed partial class ShellViewModel
             [
                 C("workbench.action.openSettings", "Settings"), C("workbench.action.openGlobalKeybindings", "Keyboard Shortcuts"),
                 C("workbench.action.openSnippets", "Configure Snippets"), Line,
-                C("workbench.action.selectTheme", "Color Theme"), C("wicked.selectCodeColours", "Code Colours"), C("workbench.action.importTheme", "Import a VS Code Color Theme..."), Line,
+                C("workbench.action.selectTheme", "Color Theme"), C("wicked.selectCodeColors", "Code Colors"), C("workbench.action.importTheme", "Import a VS Code Color Theme..."), Line,
                 C("workbench.action.openSettingsJson", "Settings (JSON)"), C("wicked.initScript.open", "init.csx"),
             ]),
             Line,
@@ -142,7 +142,7 @@ public sealed partial class ShellViewModel
             C("workbench.action.openDocumentationUrl", "Documentation"), C("update.showCurrentReleaseNotes", "Release Notes"), Line,
             C("workbench.action.keybindingsReference", "Keyboard Shortcuts Reference"), Line,
             C("workbench.action.openIssueReporter", "Report Issue"), Line,
-            C("workbench.action.openLicenseUrl", "View Licence"), Line,
+            C("workbench.action.openLicenseUrl", "View License"), Line,
             C("update.checkForUpdates", "Check for Updates..."), Line,
             C("workbench.action.showAboutDialog", "About"),
         ]),

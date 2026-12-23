@@ -7,7 +7,7 @@ namespace Wicked.Editor.Features;
 /// <summary>How a range of text is marked.</summary>
 public enum RangeStyle
 {
-    /// <summary>A wavy underline in the error colour (a diagnostic of severity 1).</summary>
+    /// <summary>A wavy underline in the error color (a diagnostic of severity 1).</summary>
     Error,
 
     Warning,

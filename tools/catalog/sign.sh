@@ -21,7 +21,7 @@ openssl dgst -sha256 -sign "$KEY" -out "$work/sig.der" "$FILE"
 mapfile -t ints < <(openssl asn1parse -inform DER -in "$work/sig.der" | awk -F: '/INTEGER/ { print $NF }')
 [[ ${#ints[@]} -eq 2 ]] || { echo "unexpected signature structure" >&2; exit 1; }
 
-# Each integer may carry a leading 00 (sign byte) or be shorter than 32 bytes: normalise to exactly 64 hex digits.
+# Each integer may carry a leading 00 (sign byte) or be shorter than 32 bytes: normalize to exactly 64 hex digits.
 fixed=""
 for n in "${ints[@]}"; do
   n="${n,,}"

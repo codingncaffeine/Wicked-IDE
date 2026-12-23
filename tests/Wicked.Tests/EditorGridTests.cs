@@ -9,11 +9,11 @@ using static Wicked.Tests.WorkbenchWindowTests;
 
 namespace Wicked.Tests;
 
-/// <summary>The editor grid: splits any way, neighbours by direction, moving editors, closing and maximising groups.</summary>
+/// <summary>The editor grid: splits any way, neighbors by direction, moving editors, closing and maximizing groups.</summary>
 public sealed class EditorGridTests
 {
     [Fact]
-    public void SplitsMakeRowsAndColumnsAndNeighboursFollowThem()
+    public void SplitsMakeRowsAndColumnsAndNeighborsFollowThem()
     {
         var bench = new Workbench(new Wicked.Core.NoticeBoard());
         var a = bench.ActiveGroup;
@@ -22,19 +22,19 @@ public sealed class EditorGridTests
         Assert.Equal([a, b, c], bench.Layout.Groups);
         Assert.Equal([a, b, c], bench.Groups);
 
-        Assert.Equal(b, bench.Layout.Neighbour(a, SplitDirection.Right));
-        Assert.Equal(a, bench.Layout.Neighbour(c, SplitDirection.Left));
-        Assert.Equal(b, bench.Layout.Neighbour(c, SplitDirection.Up));
-        Assert.Equal(c, bench.Layout.Neighbour(b, SplitDirection.Down));
-        Assert.Null(bench.Layout.Neighbour(a, SplitDirection.Left));
-        Assert.Null(bench.Layout.Neighbour(c, SplitDirection.Down));
+        Assert.Equal(b, bench.Layout.Neighbor(a, SplitDirection.Right));
+        Assert.Equal(a, bench.Layout.Neighbor(c, SplitDirection.Left));
+        Assert.Equal(b, bench.Layout.Neighbor(c, SplitDirection.Up));
+        Assert.Equal(c, bench.Layout.Neighbor(b, SplitDirection.Down));
+        Assert.Null(bench.Layout.Neighbor(a, SplitDirection.Left));
+        Assert.Null(bench.Layout.Neighbor(c, SplitDirection.Down));
 
         // Splitting left of b in its column makes a row inside it: a | ((d | b) over c).
         bench.Focus(b);
         var d = bench.Split(SplitDirection.Left, copyActive: false);
         Assert.Equal([a, d, b, c], bench.Layout.Groups);
-        Assert.Equal(d, bench.Layout.Neighbour(b, SplitDirection.Left));
-        Assert.Equal(a, bench.Layout.Neighbour(d, SplitDirection.Left));
+        Assert.Equal(d, bench.Layout.Neighbor(b, SplitDirection.Left));
+        Assert.Equal(a, bench.Layout.Neighbor(d, SplitDirection.Left));
 
         // Taking b out leaves d alone in that row, which becomes the row itself.
         bench.Layout.Remove(b);
@@ -59,12 +59,12 @@ public sealed class EditorGridTests
         Assert.Equal([a, c, d], row.Children.Select(n => Assert.IsType<LayoutLeaf>(n).Group));
         Assert.All(row.Children, n => Assert.Same(row, n.Parent));
         Assert.Equal(2, row.Children.Sum(n => n.Size), 6);
-        Assert.Equal(c, bench.Layout.Neighbour(a, SplitDirection.Right));
+        Assert.Equal(c, bench.Layout.Neighbor(a, SplitDirection.Right));
     }
 
     [Trait("Tier", "Window")]
     [Fact]
-    public async Task SplittingFocusingMovingAndMaximisingThroughTheKeys()
+    public async Task SplittingFocusingMovingAndMaximizingThroughTheKeys()
     {
         using var profile = new TempProfile();
         var root = Path.Combine(profile.Root, "project");
@@ -243,7 +243,7 @@ public sealed class TabDragTests
             var group = bench.ActiveGroup;
             string Titles(EditorGroup g) => string.Join(",", g.Tabs.Select(t => t.Title));
             Border TabOf(string title) => window.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("tab") && b.Tag is EditorTab t && t.Title == title && b.IsEffectivelyVisible);
-            Avalonia.Point Centre(Control c) => c.TranslatePoint(new Avalonia.Point(c.Bounds.Width / 2, c.Bounds.Height / 2), window)!.Value;
+            Avalonia.Point Center(Control c) => c.TranslatePoint(new Avalonia.Point(c.Bounds.Width / 2, c.Bounds.Height / 2), window)!.Value;
             void Drag(Avalonia.Point from, Avalonia.Point to)
             {
                 window.MouseDown(from, MouseButton.Left);
@@ -255,20 +255,20 @@ public sealed class TabDragTests
 
             // c dragged to the front of the strip.
             var aTab = TabOf("a.txt");
-            Drag(Centre(TabOf("c.txt")), aTab.TranslatePoint(new Avalonia.Point(4, aTab.Bounds.Height / 2), window)!.Value);
+            Drag(Center(TabOf("c.txt")), aTab.TranslatePoint(new Avalonia.Point(4, aTab.Bounds.Height / 2), window)!.Value);
             Assert.Equal("c.txt,a.txt,b.txt", Titles(group));
 
             // b dragged to the right edge of the editor: a new group to the right takes it.
             var view = window.GetVisualDescendants().OfType<EditorGroupView>().Single(v => v.IsEffectivelyVisible);
             var host = view.TranslatePoint(new Avalonia.Point(view.Bounds.Width - 10, view.Bounds.Height / 2), window)!.Value;
-            Drag(Centre(TabOf("b.txt")), host);
+            Drag(Center(TabOf("b.txt")), host);
             Assert.Equal(2, bench.Groups.Count);
             Assert.Equal("c.txt,a.txt", Titles(bench.Groups[0]));
             Assert.Equal("b.txt", Titles(bench.Groups[1]));
 
             // a dragged into the middle of the right group joins it.
             var rightView = window.GetVisualDescendants().OfType<EditorGroupView>().Single(v => v.IsEffectivelyVisible && v.DataContext == bench.Groups[1]);
-            Drag(Centre(TabOf("a.txt")), Centre(rightView));
+            Drag(Center(TabOf("a.txt")), Center(rightView));
             Assert.Equal("c.txt", Titles(bench.Groups[0]));
             Assert.Equal("b.txt,a.txt", Titles(bench.Groups[1]));
             window.Close();

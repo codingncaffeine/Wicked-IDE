@@ -213,8 +213,8 @@ public sealed class DownloadManager : IAsyncDisposable
         if (job.RunTask is { } run) await run.ConfigureAwait(false);
         lock (_gate)
         {
-            if (job.State == DownloadState.Cancelled) return;
-            job.State = DownloadState.Cancelled;
+            if (job.State == DownloadState.Canceled) return;
+            job.State = DownloadState.Canceled;
             _jobs.Remove(id);
         }
 
@@ -224,7 +224,7 @@ public sealed class DownloadManager : IAsyncDisposable
         Save();
     }
 
-    /// <summary>Removes finished jobs (done, failed, cancelled) from the list.</summary>
+    /// <summary>Removes finished jobs (done, failed, canceled) from the list.</summary>
     public void ClearFinished()
     {
         lock (_gate)
@@ -235,7 +235,7 @@ public sealed class DownloadManager : IAsyncDisposable
         Save();
     }
 
-    /// <summary>Completes when the job is done, failed or cancelled (a paused job keeps waiting).</summary>
+    /// <summary>Completes when the job is done, failed or canceled (a paused job keeps waiting).</summary>
     public async Task<DownloadSnapshot> WaitAsync(string id, CancellationToken ct = default)
     {
         Job job;
@@ -279,7 +279,7 @@ public sealed class DownloadManager : IAsyncDisposable
         await SaveNowAsync().ConfigureAwait(false);
     }
 
-    private static bool IsFinished(DownloadState state) => state is DownloadState.Done or DownloadState.Failed or DownloadState.Cancelled;
+    private static bool IsFinished(DownloadState state) => state is DownloadState.Done or DownloadState.Failed or DownloadState.Canceled;
 
     private void Pump()
     {
@@ -741,7 +741,7 @@ public sealed class DownloadManager : IAsyncDisposable
         List<PersistedJob> items;
         lock (_gate)
         {
-            items = [.. _jobs.Values.Where(j => j.State is not (DownloadState.Done or DownloadState.Cancelled)).OrderBy(j => j.Sequence).Select(j => new PersistedJob(
+            items = [.. _jobs.Values.Where(j => j.State is not (DownloadState.Done or DownloadState.Canceled)).OrderBy(j => j.Sequence).Select(j => new PersistedJob(
                 j.Id, j.Request.Url.AbsoluteUri, j.Request.Destination, j.Request.ExpectedSize, j.Request.ExpectedSha256, j.Request.Authenticated, j.Request.Title, j.State, j.Error))];
         }
 

@@ -81,7 +81,7 @@ public sealed class GitDiffTests
     }
 
     [Fact]
-    public void ACancelledDiffStopsAtOnce()
+    public void ACanceledDiffStopsAtOnce()
     {
         var random = new Random(8);
         var a = Enumerable.Range(0, 100_000).Select(_ => $"a{random.Next(1_000_000)}").ToArray();
@@ -162,7 +162,7 @@ public sealed class GitDiffTests
     }
 
     [Fact]
-    public void InlineChangesMarkWholeWordsAndMergeNeighbours()
+    public void InlineChangesMarkWholeWordsAndMergeNeighbors()
     {
         static (string, string) Marked(string a, string b)
         {

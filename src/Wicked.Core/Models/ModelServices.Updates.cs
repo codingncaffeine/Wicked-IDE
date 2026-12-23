@@ -359,7 +359,7 @@ public sealed partial class ModelServices
                 var done = before;
                 void OnChanged(object? sender, DownloadSnapshot s)
                 {
-                    if (s.Id != job || s.State is DownloadState.Paused or DownloadState.Cancelled) return;
+                    if (s.Id != job || s.State is DownloadState.Paused or DownloadState.Canceled) return;
                     Progress?.Invoke(new InstallProgress(id, $"Downloading the update of {name}", total > 0 ? (done + s.BytesDone) / (double)total : null));
                 }
 
@@ -367,7 +367,7 @@ public sealed partial class ModelServices
                 try
                 {
                     var result = await Downloads.WaitAsync(job, ct).ConfigureAwait(false);
-                    if (result.State == DownloadState.Cancelled) throw new OperationCanceledException();
+                    if (result.State == DownloadState.Canceled) throw new OperationCanceledException();
                     if (result.State != DownloadState.Done) throw DownloadFailure(repo, result);
                 }
                 finally
@@ -406,8 +406,8 @@ public sealed partial class ModelServices
             }
             catch (Exception ex) when (ex is OperationCanceledException or IOException or HubException or HttpRequestException)
             {
-                // The files are swapped (or half swapped): what was cancelled or broke is undone, never left between the two.
-                verdict = ex is OperationCanceledException ? "The update was cancelled." : ex.Message;
+                // The files are swapped (or half swapped): what was canceled or broke is undone, never left between the two.
+                verdict = ex is OperationCanceledException ? "The update was canceled." : ex.Message;
             }
 
             if (verdict is null) return await FinishAsync(id, name, staged, from, to, wasLoaded, runIds).ConfigureAwait(false);

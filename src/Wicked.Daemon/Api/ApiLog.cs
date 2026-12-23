@@ -37,7 +37,7 @@ public sealed class ApiLog(int capacity = 1000)
         lock (_gate) return [.. _entries.Where(e => e.Id > afterId).TakeLast(limit)];
     }
 
-    /// <summary>New entries as they are added, until the token is cancelled.</summary>
+    /// <summary>New entries as they are added, until the token is canceled.</summary>
     public async IAsyncEnumerable<ApiLogEntry> FollowAsync([EnumeratorCancellation] CancellationToken ct)
     {
         var channel = Channel.CreateBounded<ApiLogEntry>(new BoundedChannelOptions(1000) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });

@@ -45,7 +45,7 @@ public sealed partial class PanelTab : ObservableObject
 
 /// <summary>
 /// The panel under the editors (VS Code's Panel): a row of tabs, the active one's view, shown and hidden with Ctrl+J,
-/// resized by its splitter and kept that size, and made full height with the maximise button.
+/// resized by its splitter and kept that size, and made full height with the maximize button.
 /// </summary>
 public sealed partial class BottomPanel : ObservableObject
 {
@@ -64,7 +64,7 @@ public sealed partial class BottomPanel : ObservableObject
     [ObservableProperty]
     private bool _isMaximized;
 
-    /// <summary>The panel's height when shown and not maximised (the splitter writes it back).</summary>
+    /// <summary>The panel's height when shown and not maximized (the splitter writes it back).</summary>
     [ObservableProperty]
     private double _height = DefaultHeight;
 

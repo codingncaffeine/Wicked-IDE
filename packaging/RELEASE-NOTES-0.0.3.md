@@ -13,7 +13,7 @@ to install one.
 ## What's in it
 
 - **Models that fit your PC.** Two or three recommendations for your hardware, the full catalog and Hugging Face
-  search behind "Browse all", a licence step, verified downloads that pause and resume, and daily update checks with
+  search behind "Browse all", a license step, verified downloads that pause and resume, and daily update checks with
   pin / notify / auto-update per model.
 - **The engine, handled.** Detects your GPU, installs the matching llama.cpp build (CUDA, Vulkan or CPU), runs it
   supervised, updates it and rolls back if an update misbehaves.

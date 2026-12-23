@@ -130,7 +130,7 @@
     },
     {
       "id": "qwen3-coder", "name": "Qwen3-Coder", "publisher": "Qwen",
-      "description": "Coding-specialised Qwen models; the 30B-A3B also does fill-in-the-middle completion.",
+      "description": "Coding-specialized Qwen models; the 30B-A3B also does fill-in-the-middle completion.",
       "models": [
         {
           "id": "qwen3-coder-next", "name": "Qwen3-Coder-Next 80B-A3B", "repo": "bartowski/Qwen_Qwen3-Coder-Next-GGUF",
@@ -197,7 +197,7 @@
     },
     {
       "id": "glm", "name": "GLM", "publisher": "Z.ai",
-      "description": "Zhipu's GLM Flash line: a 30B mixture-of-experts with reasoning and tool calls; MIT licence.",
+      "description": "Zhipu's GLM Flash line: a 30B mixture-of-experts with reasoning and tool calls; MIT license.",
       "models": [
         {
           "id": "glm-4.7-flash", "name": "GLM-4.7 Flash 30B-A3B", "repo": "unsloth/GLM-4.7-Flash-GGUF",
@@ -280,7 +280,7 @@
     },
     {
       "id": "phi", "name": "Phi", "publisher": "Microsoft",
-      "description": "Microsoft's small, efficient models; MIT licence.",
+      "description": "Microsoft's small, efficient models; MIT license.",
       "models": [
         {
           "id": "phi-4", "name": "Phi-4 14B", "repo": "unsloth/phi-4-GGUF",
@@ -304,7 +304,7 @@
     },
     {
       "id": "deepseek-r1", "name": "DeepSeek R1", "publisher": "DeepSeek",
-      "description": "R1's reasoning distilled into a Qwen3 8B; MIT licence.",
+      "description": "R1's reasoning distilled into a Qwen3 8B; MIT license.",
       "models": [
         {
           "id": "deepseek-r1-0528-qwen3-8b", "name": "DeepSeek R1 0528 (Qwen3 8B)", "repo": "unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF",

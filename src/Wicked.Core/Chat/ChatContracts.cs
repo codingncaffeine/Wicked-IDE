@@ -45,7 +45,7 @@ public sealed record ToolCallDelta(int Index, string? Id, string? Name, string A
 /// <summary>Token counts and speed from the engine's final event. <c>ContextSize</c> is the loaded context, for the usage meter.</summary>
 public sealed record ChatUsage(int PromptTokens, int CompletionTokens, double? TokensPerSecond, int? ContextSize) : ChatChunk;
 
-/// <summary><c>Reason</c>: <c>stop</c>, <c>length</c>, or <c>cancelled</c> (the caller's token fired; the partial reply stands).</summary>
+/// <summary><c>Reason</c>: <c>stop</c>, <c>length</c>, or <c>canceled</c> (the caller's token fired; the partial reply stands).</summary>
 public sealed record ChatFinished(string Reason) : ChatChunk;
 
 /// <summary>Streams chat replies. Loads the model first when it is not loaded. Failures throw <see cref="ChatException"/> with a message fit to show.</summary>

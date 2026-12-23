@@ -66,7 +66,7 @@ public sealed partial class Workbench
         foreach (var group in Groups.ToList())
         {
             await CloseWhereAsync(group, (_, _) => true);
-            if (group.Tabs.Count > 0) return; // a question was cancelled
+            if (group.Tabs.Count > 0) return; // a question was canceled
         }
     }
 
@@ -86,7 +86,7 @@ public sealed partial class Workbench
         }
 
         if (loaded.Kind != FileKind.Text) return;
-        var (rope, lineBreak) = await Task.Run(() => TextLoading.Normalise(loaded.Text));
+        var (rope, lineBreak) = await Task.Run(() => TextLoading.Normalize(loaded.Text));
         tab.Document.LineBreak = lineBreak;
         tab.Document.ReplaceAll(rope);
         tab.Document.MarkSaved();
@@ -114,7 +114,7 @@ public sealed partial class Workbench
             return;
         }
 
-        var (rope, lineBreak) = await Task.Run(() => TextLoading.Normalise(text));
+        var (rope, lineBreak) = await Task.Run(() => TextLoading.Normalize(text));
         tab.Encoding = encoding;
         tab.Document.LineBreak = lineBreak;
         tab.Document.ReplaceAll(rope);
@@ -126,10 +126,10 @@ public sealed partial class Workbench
     {
         if (!File.Exists(path)) return "";
         var loaded = await TextFile.ReadAsync(path, true, CancellationToken.None);
-        return loaded.Kind == FileKind.Text ? TextLoading.Normalise(loaded.Text).Text.ToString() : "";
+        return loaded.Kind == FileKind.Text ? TextLoading.Normalize(loaded.Text).Text.ToString() : "";
     }
 
-    /// <summary>Close Folder (Ctrl+K F): every tab closed (asking about unsaved ones), then no folder. False when cancelled.</summary>
+    /// <summary>Close Folder (Ctrl+K F): every tab closed (asking about unsaved ones), then no folder. False when canceled.</summary>
     public async Task<bool> CloseFolderAsync()
     {
         await CloseAllAsync();

@@ -40,6 +40,6 @@ dotnet run --project src/Wicked.Daemon -c Release   # the daemon, wickedd
 
 `WICKED_HOME=/some/folder` keeps every setting, model and log under that folder instead of your usual profile.
 
-## Licence
+## License
 
 GPL-3.0-or-later; see `LICENSE`. Third-party works are listed in `THIRD-PARTY-NOTICES.md`.

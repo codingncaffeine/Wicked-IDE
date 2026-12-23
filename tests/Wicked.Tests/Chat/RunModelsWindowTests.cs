@@ -32,7 +32,7 @@ public sealed class RunModelsWindowTests
                 _ = shell.Models.StartAsync(allowNetwork: true);
                 Input.Click(window, window.FindControl<Button>("RailModels")!);
                 Assert.True(Ui.PumpUntil(() => shell.Models.Picks.Count == 3 && ModelsUi.Cards(window).Count() == 3, 20), "no recommendations appeared");
-                Input.Click(window, ModelsUi.Labelled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
+                Input.Click(window, ModelsUi.Labeled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
                 Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(Coder).Busy, 30), "the install did not finish");
 
                 Assert.True(Ui.PumpUntil(() => ModelsUi.Named(window, "Load") is not null, 15), "the runtime's listing never reached the row");
@@ -80,7 +80,7 @@ public sealed class RunModelsWindowTests
             _ = shell.Models.StartAsync(allowNetwork: true);
             Input.Click(window, window.FindControl<Button>("RailModels")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Picks.Count == 3 && ModelsUi.Cards(window).Count() == 3, 20), "no recommendations appeared");
-            Input.Click(window, ModelsUi.Labelled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
+            Input.Click(window, ModelsUi.Labeled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(Coder).Busy, 30), "the install did not finish");
             Assert.Null(ModelsUi.Named(window, "Load")); // the runtime does not list it yet: nothing to load it with
             Assert.False(shell.Models.HasRuntimeStatus);
@@ -163,7 +163,7 @@ public sealed class RunModelsWindowTests
             _ = shell.Models.StartAsync(allowNetwork: true);
             Input.Click(window, window.FindControl<Button>("RailModels")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Picks.Count == 3 && ModelsUi.Cards(window).Count() == 3, 20));
-            Input.Click(window, ModelsUi.Labelled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
+            Input.Click(window, ModelsUi.Labeled(ModelsUi.Card(window, "Tiny Coder"), "Install")!);
             Assert.True(Ui.PumpUntil(() => shell.Models.Installed.Count == 1 && !shell.Models.Item(Coder).Busy, 30));
             chat.Runtime.Set(FakeRuntime.Model(Coder, "Tiny Coder", RunState.Unloaded));
             Assert.True(Ui.PumpUntil(() => ModelsUi.Named(window, "Run settings") is not null, 5));
@@ -203,7 +203,7 @@ public sealed class RunModelsWindowTests
             Assert.Equal(new ModelRunSettings(), shell.Models.RunSettings.ToSettings());
             Input.Click(window, ChatUi.Control<Button>(window, "RunSettingsCancel"));
             Assert.False(layer.IsVisible);
-            Assert.Single(chat.Runtime.Saved); // cancelled: nothing more saved
+            Assert.Single(chat.Runtime.Saved); // canceled: nothing more saved
             window.Close();
             return 0;
         });

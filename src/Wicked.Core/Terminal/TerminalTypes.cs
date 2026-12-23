@@ -78,12 +78,12 @@ public sealed record TerminalOptions
     /// <summary>Whether a program may put text on the clipboard (OSC 52). Off unless the user turns it on.</summary>
     public bool AllowClipboardWrite { get; init; }
 
-    /// <summary>The default text and background colours (0xAARRGGBB), told to programs that ask (OSC 10 / 11).</summary>
+    /// <summary>The default text and background colors (0xAARRGGBB), told to programs that ask (OSC 10 / 11).</summary>
     public uint Foreground { get; init; } = 0xFFD4D4D4;
 
     public uint Background { get; init; } = 0xFF111216;
 
-    /// <summary>The 16 ANSI colours (0xAARRGGBB); null for the standard ones.</summary>
+    /// <summary>The 16 ANSI colors (0xAARRGGBB); null for the standard ones.</summary>
     public uint[]? Ansi { get; init; }
 
     /// <summary>The application name and version programs get from an XTVERSION query.</summary>
@@ -95,7 +95,7 @@ public readonly record struct FrameRow(Cell[] Cells, bool Wrapped, CommandRecord
 
 /// <summary>
 /// What the terminal shows at one moment: the visible rows, the cursor, and the tables the cells refer to. Built on the
-/// emulator's thread and never changed afterwards, so the UI thread can take it and the render thread can paint it.
+/// emulator's thread and never changed afterward, so the UI thread can take it and the render thread can paint it.
 /// </summary>
 public sealed class TerminalFrame
 {
@@ -131,7 +131,7 @@ public sealed class TerminalFrame
 
     public required LinkTable Links { get; init; }
 
-    /// <summary>Colours programs set with OSC 4 / 10 / 11 / 12 (0xAARRGGBB, 0 for none), or null when there are none.</summary>
+    /// <summary>Colors programs set with OSC 4 / 10 / 11 / 12 (0xAARRGGBB, 0 for none), or null when there are none.</summary>
     public uint[]? PaletteOverrides { get; init; }
 
     public uint ForegroundOverride { get; init; }

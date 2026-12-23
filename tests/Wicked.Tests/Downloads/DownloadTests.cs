@@ -113,7 +113,7 @@ public sealed class DownloadTests : IDisposable
     public async Task AServerThatIgnoresRangeRestartsFromZeroAndStillVerifies()
     {
         await using var server = await FileServer.StartAsync();
-        server.HonourRange = false;
+        server.HonorRange = false;
         server.CutAfter = 2_000_000;
         await using var manager = NewManager();
 

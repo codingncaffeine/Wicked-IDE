@@ -81,7 +81,7 @@ public sealed partial class TerminalInstanceViewModel : ObservableObject, IDispo
 
     partial void OnExitCodeChanged(int? value) => OnPropertyChanged(nameof(HasExited));
 
-    /// <summary>The session's events, marshalled to the UI thread.</summary>
+    /// <summary>The session's events, marshaled to the UI thread.</summary>
     internal void Wire(TerminalSession session, Action<TerminalInstanceViewModel, int> exited)
     {
         session.TitleChanged += title => Dispatcher.UIThread.Post(() => SetTitle(title));

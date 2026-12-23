@@ -48,7 +48,7 @@ public sealed class GitStatusTests
     }
 
     [Fact]
-    public void ADetachedHeadAndAFreshRepositoryAreRecognised()
+    public void ADetachedHeadAndAFreshRepositoryAreRecognized()
     {
         var detached = GitStatusParser.Parse("# branch.oid abc\0# branch.head (detached)\0");
         Assert.True(detached.Branch.IsDetached);

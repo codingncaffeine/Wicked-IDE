@@ -15,7 +15,7 @@ public enum GraphSpan
     Lower,
 }
 
-/// <summary>One line of a graph row. <see cref="Color"/> is a lane colour index the view maps to its palette.</summary>
+/// <summary>One line of a graph row. <see cref="Color"/> is a lane color index the view maps to its palette.</summary>
 public readonly record struct GraphEdge(GraphSpan Span, int FromLane, int ToLane, int Color);
 
 /// <summary>A commit's row: where its dot sits and the lines around it.</summary>
@@ -25,7 +25,7 @@ public sealed record GraphRow(GitCommit Commit, int Lane, int Color, ImmutableAr
 /// Lays a log out in lanes. Feed it pages of commits in log order (children before parents); it remembers which lane waits for
 /// which parent, so the next page continues the same picture. A commit takes the lane that was waiting for it, its first
 /// parent keeps that lane, and further parents get the lane already waiting for them or a new one. Lanes are reused as soon as
-/// they free up, and colours follow branches: a lane keeps its colour until its line ends.
+/// they free up, and colors follow branches: a lane keeps its color until its line ends.
 /// </summary>
 public sealed class LogGraphBuilder
 {

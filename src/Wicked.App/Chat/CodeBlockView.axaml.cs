@@ -8,7 +8,7 @@ namespace Wicked.App.Chat;
 
 /// <summary>
 /// A fenced code block in a reply: a language label, Copy and Insert, and the lines highlighted on the highlighter's
-/// thread. A block that grows while the reply streams keeps the colours of the lines it already had and shows the new
+/// thread. A block that grows while the reply streams keeps the colors of the lines it already had and shows the new
 /// ones plain until the highlighter catches up (a frame or two).
 /// </summary>
 public partial class CodeBlockView : UserControl
@@ -75,7 +75,7 @@ public partial class CodeBlockView : UserControl
         _block = block;
         LanguageLabel.Text = block.Language ?? "text";
         _plain = [.. block.Lines];
-        // The lines that were already highlighted stay as they are; the rest show plain until their colours arrive.
+        // The lines that were already highlighted stay as they are; the rest show plain until their colors arrive.
         var current = Body.Lines;
         var merged = new HighlightedLine[_plain.Length];
         for (var i = 0; i < merged.Length; i++)

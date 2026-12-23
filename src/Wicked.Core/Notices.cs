@@ -26,7 +26,7 @@ public enum NoticeKind
 /// </summary>
 /// <param name="Key">What the notice is about, e.g. <c>model-update:unsloth/Qwen3.8-27B-GGUF</c>.</param>
 /// <param name="Text">The line the footer shows.</param>
-/// <param name="Kind">Its kind, which decides its rank and its colour.</param>
+/// <param name="Kind">Its kind, which decides its rank and its color.</param>
 /// <param name="Route">Where a click goes (see <c>ShellRoutes</c>), or null when there is nowhere to go.</param>
 /// <param name="Progress">0–1 for a <see cref="NoticeKind.Progress"/> notice; null when the amount is unknown.</param>
 /// <param name="Actions">What the Notifications list offers beside it ("Update", "Dismiss"); null for none.</param>

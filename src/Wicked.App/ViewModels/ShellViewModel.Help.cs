@@ -9,7 +9,7 @@ namespace Wicked.App.ViewModels;
 
 /// <summary>
 /// The Help commands, with VS Code's ids: Get Started, the keyboard shortcuts reference, documentation, release notes,
-/// Report Issue, the licence, About and Check for Updates. Links go to the browser through the same opener the model
+/// Report Issue, the license, About and Check for Updates. Links go to the browser through the same opener the model
 /// links use; nothing is sent anywhere by Wicked itself (Report Issue fills in GitHub's form for the user to send).
 /// </summary>
 public sealed partial class ShellViewModel
@@ -43,7 +43,7 @@ public sealed partial class ShellViewModel
             new("workbench.action.openDocumentationUrl", "Help", "Documentation", null, () => Open(SystemInfo.Repository + "#readme")),
             new("update.showCurrentReleaseNotes", "Help", "Release Notes", null, () => Open($"{SystemInfo.Repository}/releases/tag/v{SystemInfo.ShortVersion}")),
             new("workbench.action.openIssueReporter", "Help", "Report Issue...", null, () => Open(IssueUrl())),
-            new("workbench.action.openLicenseUrl", "Help", "View Licence", null, () => Open(SystemInfo.Repository + "/blob/main/LICENSE")),
+            new("workbench.action.openLicenseUrl", "Help", "View License", null, () => Open(SystemInfo.Repository + "/blob/main/LICENSE")),
             new("workbench.action.showAboutDialog", "Help", "About", null, ShowAboutAsync),
             new("update.checkForUpdates", "Help", "Check for Updates...", null, CheckForAppUpdateAsync),
         ];
