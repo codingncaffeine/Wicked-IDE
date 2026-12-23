@@ -82,7 +82,7 @@ public sealed partial class QuickInputViewModel(ShellViewModel shell) : Observab
         IsOpen = true;
         Query = "";
         Placeholder = placeholder;
-        _ = RefreshAsync().ContinueWith(_ => Selected = Math.Clamp(selected, 0, Math.Max(0, Items.Count - 1)), TaskScheduler.FromCurrentSynchronizationContext());
+        _ = RefreshAsync().ContinueWith(_ => Mark(Math.Clamp(selected, 0, Math.Max(0, Items.Count - 1))), TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     public void Close()
@@ -98,7 +98,22 @@ public sealed partial class QuickInputViewModel(ShellViewModel shell) : Observab
 
     partial void OnSelectedChanged(int value)
     {
-        if (value >= 0 && value < Items.Count) Items[value].Preview?.Invoke();
+        if (!_marking && value >= 0 && value < Items.Count) Items[value].Preview?.Invoke();
+    }
+
+    private bool _marking;
+
+    /// <summary>
+    /// Marks a row of a list that was just filled. The list control drops its own mark when its rows are replaced, and a
+    /// number that did not change would tell it nothing, so the row is said again; a row that was marked before is not
+    /// previewed a second time.
+    /// </summary>
+    private void Mark(int index)
+    {
+        _marking = Selected == index;
+        Selected = -1;
+        Selected = index;
+        _marking = false;
     }
 
     partial void OnQueryChanged(string value) => _ = RefreshAsync();
@@ -179,7 +194,7 @@ public sealed partial class QuickInputViewModel(ShellViewModel shell) : Observab
 
         Items.Clear();
         foreach (var item in items.Take(60)) Items.Add(item);
-        Selected = 0;
+        Mark(0);
     }
 
     private List<QuickItem> GoToLine(string text)
