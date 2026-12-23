@@ -100,6 +100,12 @@ public sealed partial class EditorTab : ObservableObject
     /// <summary>A tab that shows a view of its own instead of an editor (a diff); made the first time it is shown.</summary>
     public Func<Avalonia.Controls.Control>? ViewFactory { get; init; }
 
+    /// <summary>
+    /// For a tab with a view of its own: what brings it back after a restart (a <see cref="Wicked.Core.Settings.SessionTab"/>
+    /// kind, with <see cref="ViewPath"/> as its file), or null for a view that belongs to its moment (a comparison, a review).
+    /// </summary>
+    public string? ComesBackAs { get; init; }
+
     private Avalonia.Controls.Control? _view;
 
     public Avalonia.Controls.Control? CustomView => ViewFactory is null ? null : _view ??= ViewFactory();

@@ -14,6 +14,13 @@ public sealed record SessionState
     /// <summary>Per folder: the files open in it, the active one last.</summary>
     public Dictionary<string, List<string>> OpenFiles { get; init; } = [];
 
+    /// <summary>
+    /// Per folder: its tabs in the order they stood, and which one was in front: files, and the views that can come back (a
+    /// Markdown preview, the Keyboard Shortcuts editor). Read in place of <see cref="OpenFiles"/> when the folder has an
+    /// entry; that list is still written, for an older Wicked that opens the same profile.
+    /// </summary>
+    public Dictionary<string, SessionTabs> Tabs { get; init; } = [];
+
     /// <summary>Per folder ("" for a window without one): where each file was left, the one left last at the end.</summary>
     public Dictionary<string, List<FilePlace>> Places { get; init; } = [];
 
@@ -111,3 +118,21 @@ public sealed record SessionState
 
 /// <summary>Where a file was left: the caret's offset and the first line in view.</summary>
 public sealed record FilePlace(string Path, int Caret, int Top);
+
+/// <summary>A folder's tabs as they stood, left to right, and the place in <see cref="Items"/> of the one in front (-1: none of them).</summary>
+public sealed record SessionTabs(List<SessionTab> Items, int Front);
+
+/// <summary>One tab to bring back: a file, or a view of one.</summary>
+/// <param name="Kind"><see cref="File"/>, <see cref="Preview"/> or <see cref="Shortcuts"/>; a kind this version does not know is skipped.</param>
+/// <param name="Path">The file, or the file a preview shows; null for a view that belongs to no file.</param>
+public sealed record SessionTab(string Kind, string? Path = null)
+{
+    /// <summary>A file in its editor (a picture in its viewer).</summary>
+    public const string File = "file";
+
+    /// <summary>The Markdown preview of <see cref="Path"/>.</summary>
+    public const string Preview = "preview";
+
+    /// <summary>The Keyboard Shortcuts editor.</summary>
+    public const string Shortcuts = "shortcuts";
+}

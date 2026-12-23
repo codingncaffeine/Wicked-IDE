@@ -552,7 +552,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         if (Wicked.App.Previews.ImagePreviewView.Extensions.Contains(Path.GetExtension(path)))
         {
             var imagePath = path;
-            return OpenView(Path.GetFileName(path), () => new Wicked.App.Previews.ImagePreviewView(imagePath), viewPath: path, group: group);
+            return OpenView(Path.GetFileName(path), () => new Wicked.App.Previews.ImagePreviewView(imagePath), viewPath: path, group: group, comesBackAs: Wicked.Core.Settings.SessionTab.File);
         }
 
         LoadedText loaded;
@@ -609,8 +609,11 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         return tab;
     }
 
-    /// <summary>A tab showing a view of its own (a diff), or the open one with the same title brought forward.</summary>
-    public EditorTab OpenView(string label, Func<Avalonia.Controls.Control> make, string? viewPath = null, EditorGroup? group = null)
+    /// <summary>
+    /// A tab showing a view of its own (a diff), or the open one with the same title brought forward.
+    /// <paramref name="comesBackAs"/> names how the next start brings it back, for the views that can come back.
+    /// </summary>
+    public EditorTab OpenView(string label, Func<Avalonia.Controls.Control> make, string? viewPath = null, EditorGroup? group = null, string? comesBackAs = null)
     {
         group ??= ActiveGroup;
         TabWanted?.Invoke();
@@ -620,7 +623,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
             return open;
         }
 
-        var tab = new EditorTab(null, new Document(Rope.Empty), null, FileEncoding.Utf8, default) { Label = label, ViewFactory = make, ViewPath = viewPath };
+        var tab = new EditorTab(null, new Document(Rope.Empty), null, FileEncoding.Utf8, default) { Label = label, ViewFactory = make, ViewPath = viewPath, ComesBackAs = comesBackAs };
         group.Add(tab);
         if (group != ActiveGroup) Focus(group);
         return tab;

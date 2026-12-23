@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Wicked.App.Shell;
 using Wicked.App.ViewModels;
 using Wicked.App.Views;
@@ -289,6 +290,85 @@ public sealed class SessionAndUnsavedTests
             Assert.True(Ui.PumpUntil(() => tab.Editor?.TopLine == 240, 5), $"top line {tab.Editor?.TopLine}");
             Assert.False(shell.AssistantVisible);
             Assert.True(shell.IsSearch);
+            window.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>
+    /// A restart brings the tabs back as they stood: in their order, with the one in front in front, and with the views that
+    /// belong to a file (its Markdown preview, a picture) and the Keyboard Shortcuts editor among them.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ARestartBringsBackTheTabsInTheirOrderWithThePreviewThePictureAndTheShortcutsEditor()
+    {
+        using var profile = new TempProfile();
+        var root = Folder(profile, "project", ("a.txt", "a\n"), ("README.md", "# Shop\n\nSells things.\n"), ("b.txt", "b\n"));
+        using (var bitmap = new SkiaSharp.SKBitmap(40, 30))
+        {
+            bitmap.Erase(SkiaSharp.SKColors.SteelBlue);
+            using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(Path.Combine(root, "logo.png"), data.ToArray());
+        }
+
+        string[] order = ["a.txt", "README.md", "Preview README.md", "b.txt", "logo.png", "Keyboard Shortcuts"];
+        await Ui.Run(() =>
+        {
+            var (first, shell) = OpenWorkbench(profile, root);
+            var bench = shell.Workbench;
+            Wait(bench.OpenAsync(Path.Combine(root, "a.txt")), "a.txt did not open");
+            Wait(bench.OpenAsync(Path.Combine(root, "README.md")), "README.md did not open");
+            Wait(shell.RunCommandAsync("markdown.showPreview"), "the preview did not open");
+            Wait(bench.OpenAsync(Path.Combine(root, "b.txt")), "b.txt did not open");
+            Wait(bench.OpenAsync(Path.Combine(root, "logo.png")), "the picture did not open");
+            Wait(shell.RunCommandAsync("workbench.action.openGlobalKeybindings"), "Keyboard Shortcuts did not open");
+            Assert.Equal(order, bench.ActiveGroup.Tabs.Select(t => t.Title));
+            // The preview is the one left in front.
+            bench.ActiveGroup.Activate(bench.ActiveGroup.Tabs[2]);
+            Ui.Pump(0.2);
+            first.Close();
+            Assert.True(Ui.PumpUntil(() => File.Exists(profile.Paths.SessionFile) && File.ReadAllText(profile.Paths.SessionFile).Contains("\"shortcuts\"", StringComparison.Ordinal), 10), "the tabs were not remembered");
+
+            var (window, again) = Ui.Start(profile.Paths);
+            Wait(again.StartAsync(), "the second start did not finish");
+            Assert.True(Ui.PumpUntil(() => again.Workbench.ActiveGroup.Tabs.Count == order.Length, 10), string.Join(", ", again.Workbench.ActiveGroup.Tabs.Select(t => t.Title)));
+            Assert.Equal(order, again.Workbench.ActiveGroup.Tabs.Select(t => t.Title));
+            Assert.Equal("Preview README.md", again.Workbench.ActiveTab!.Title);
+            // Each is what it was: the preview shows the file's text, the picture is a picture, the shortcuts list its commands.
+            var preview = window.GetVisualDescendants().OfType<Wicked.App.Previews.MarkdownPreviewView>().FirstOrDefault(v => v.IsEffectivelyVisible);
+            Assert.NotNull(preview);
+            Assert.True(Ui.PumpUntil(() => Wicked.Tests.Chat.ChatUi.TextOf(preview).Contains("Sells things.", StringComparison.Ordinal), 5), "the preview does not show the file");
+            again.Workbench.ActiveGroup.Activate(again.Workbench.ActiveGroup.Tabs[4]);
+            Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<Wicked.App.Previews.ImagePreviewView>().Any(v => v.IsEffectivelyVisible && v.Bitmap is not null), 5), "the picture is not shown");
+            again.Workbench.ActiveGroup.Activate(again.Workbench.ActiveGroup.Tabs[5]);
+            Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<ShortcutsView>().Any(v => v.IsEffectivelyVisible), 5), "the Keyboard Shortcuts editor is not shown");
+            window.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>A session written by a Wicked that kept only the files' names still opens them, the last one in front.</summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ASessionFromBeforeTabsWereKeptInOrderStillBringsItsFilesBack()
+    {
+        using var profile = new TempProfile();
+        var root = Folder(profile, "project", ("a.txt", "a\n"), ("b.txt", "b\n"), ("c.txt", "c\n"));
+        var session = new Wicked.Core.Settings.SessionState
+        {
+            LastFolder = root, RecentFolders = [root],
+            OpenFiles = new() { [root] = [Path.Combine(root, "c.txt"), Path.Combine(root, "gone.txt"), Path.Combine(root, "a.txt")] },
+        };
+        await session.WriteAsync(profile.Paths.SessionFile, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("\"Kind\"", File.ReadAllText(profile.Paths.SessionFile), StringComparison.OrdinalIgnoreCase);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Ui.Start(profile.Paths);
+            Wait(shell.StartAsync(), "the start did not finish");
+            Assert.True(Ui.PumpUntil(() => shell.Workbench.ActiveGroup.Tabs.Count == 2, 10), string.Join(", ", shell.Workbench.ActiveGroup.Tabs.Select(t => t.Title)));
+            Assert.Equal(["c.txt", "a.txt"], shell.Workbench.ActiveGroup.Tabs.Select(t => t.Title));
+            Assert.Equal("a.txt", shell.Workbench.ActiveTab!.Title);
             window.Close();
             return 0;
         });

@@ -22,11 +22,17 @@ public sealed partial class ShellViewModel
             return Task.CompletedTask;
         }
 
+        OpenMarkdownPreview(tab, toSide ? Workbench.SideGroup() : null);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The preview of a Markdown file's tab, in a tab of its own; it comes back at the next start when the file is saved somewhere.</summary>
+    private Wicked.App.Workbench.EditorTab OpenMarkdownPreview(Wicked.App.Workbench.EditorTab tab, Wicked.App.Workbench.EditorGroup? group)
+    {
         var document = tab.Document;
         var actions = new PreviewActions(this);
-        Workbench.OpenView($"Preview {tab.Title}", () => new MarkdownPreviewView(document, actions), viewPath: tab.Path ?? tab.Tooltip,
-            group: toSide ? Workbench.SideGroup() : null);
-        return Task.CompletedTask;
+        return Workbench.OpenView($"Preview {tab.Title}", () => new MarkdownPreviewView(document, actions), viewPath: tab.Path ?? tab.Tooltip, group: group,
+            comesBackAs: tab.Path is null ? null : Wicked.Core.Settings.SessionTab.Preview);
     }
 
     /// <summary>A preview's code blocks: Copy goes to the clipboard; links open in the browser (web links only); nothing is inserted.</summary>
