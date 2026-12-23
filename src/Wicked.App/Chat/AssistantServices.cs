@@ -64,6 +64,9 @@ public interface IChatHost
     /// <summary>The file in front of the user, for the composer's context chip (null when none).</summary>
     string? ActiveFileName => null;
 
+    /// <summary>The coding agents of the user's own that can answer in the chat; null where there are none.</summary>
+    Wicked.App.Assistant.OutsideAgents? Outside => null;
+
     /// <summary>The tools the agent may use in the open folder; null where there are none (agent mode is then off).</summary>
     Wicked.App.Assistant.IAgentTools? Agent => null;
 }

@@ -355,7 +355,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
     }
 
     /// <summary>A file changed on disk: an unedited tab follows it; an edited one keeps the user's text and says so.</summary>
-    private async Task ReloadIfChangedAsync(EditorTab tab)
+    internal async Task ReloadIfChangedAsync(EditorTab tab)
     {
         var path = tab.Path!;
         if (!File.Exists(path)) return;

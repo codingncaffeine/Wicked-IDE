@@ -26,6 +26,8 @@ internal sealed class ShellChatHost : IChatHost
     /// <summary>The agent's tools, for the folder that is open (none without one).</summary>
     public Wicked.App.Assistant.IAgentTools? Agent => _shell.Workbench.Root is null ? null : _agent ??= new Wicked.App.Assistant.WorkspaceAgentTools(_shell);
 
+    public Wicked.App.Assistant.OutsideAgents? Outside => _shell.OutsideAgents;
+
     public WickedSettings Settings => _shell.Settings;
 
     public string? ActiveFileName => _shell.Workbench.ActiveTab is { ViewFactory: null } tab ? tab.Title : null;

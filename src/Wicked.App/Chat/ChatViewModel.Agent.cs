@@ -48,7 +48,7 @@ public sealed partial class ChatViewModel
     private bool _planMode;
 
     /// <summary>The Plan chip shows beside Agent while Agent is on.</summary>
-    public bool CanPlan => CanUseAgent && AgentMode;
+    public bool CanPlan => ShowsAgentToggle && AgentMode;
 
     /// <summary>"Run this plan" under a plan: Plan goes off and the agent is told to carry the plan out, with every tool.</summary>
     internal async Task RunPlanAsync(ChatMessageViewModel plan)

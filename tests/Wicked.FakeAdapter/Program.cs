@@ -4,9 +4,16 @@ using System.Net.Sockets;
 using Wicked.FakeAdapter;
 
 // Runs the scripted debug adapter: over standard input and output, or (with --port N) as a TCP server for one client.
+// With --acp it is a coding agent that speaks the Agent Client Protocol (ScriptedAgent) instead.
 // Flags: --no-terminate (the adapter does not offer a terminate request), --restart (it offers restart).
 
 var arguments = args.ToList();
+if (arguments.Contains("--acp"))
+{
+    await ScriptedAgent.RunAsync(arguments.Contains("--sign-in"));
+    return;
+}
+
 var options = new ScriptedAdapterOptions
 {
     SupportsTerminate = !arguments.Contains("--no-terminate"),

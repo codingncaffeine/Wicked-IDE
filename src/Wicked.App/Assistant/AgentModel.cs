@@ -97,9 +97,10 @@ public sealed partial class AgentStep : ObservableObject
 
 /// <summary>
 /// A file an agent turn changed, for taking the turn back: its text before the turn's first change (null when the turn
-/// created the file) and after its last.
+/// created the file) and after its last. <c>OnDisk</c>: the change was saved, so taking it back is saved too.
+/// <c>Deleted</c>: the turn deleted the file.
 /// </summary>
-public sealed record AgentFileChange(string Path, string Name, string? Before, string After);
+public sealed record AgentFileChange(string Path, string Name, string? Before, string After, bool OnDisk = false, bool Deleted = false);
 
 /// <summary>Where an agent's steps are shown (the assistant turn that is running); any thread.</summary>
 public interface IAgentSteps

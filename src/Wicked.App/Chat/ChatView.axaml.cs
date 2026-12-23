@@ -78,6 +78,9 @@ public partial class ChatView : UserControl
     }
 
     /// <summary>A choice in a chip's menu closes the menu.</summary>
+    /// <summary>An agent installed since the last look is found when the picker opens.</summary>
+    private void OnModelFlyoutOpening(object? sender, EventArgs e) => _ = (DataContext as ChatViewModel)?.FindOutsideAgentsAsync();
+
     private void OnMenuRowClick(object? sender, RoutedEventArgs e) =>
         // After the button's command has run: hiding takes the button out of the tree, and its command binding with it.
         Dispatcher.UIThread.Post(() =>

@@ -109,6 +109,33 @@ bar. After that, it only looks again at the files that change.
 
 Set `wicked.projectIndex.enabled` to `false` to turn it off.
 
+## Using a coding agent you already have
+
+If you already use a coding agent from the command line, you can run it in Wicked's chat. Open the model menu under the
+message box and pick it under **Coding agents on this PC**. Wicked finds these when they're installed: Claude Code, Codex,
+OpenCode, Gemini CLI, GitHub Copilot, goose, Qwen Code, Cline, Kimi Code and Auggie CLI. Claude Code and Codex also need
+`npx`, which downloads a small adapter the first time you use them.
+
+- These agents use their own account and model, so **your code may leave your PC**. The local models never send it
+  anywhere.
+- When the agent asks for permission, the question appears in the chat with the change it wants to make. How often it
+  asks is up to the agent and its own settings.
+- **Undo all** under a reply puts back every text file the agent changed, created or deleted during that turn. It doesn't
+  cover ignored files or files over 1 MB.
+- `wicked.agent.deniedCommands` also applies when the agent asks to run a command.
+- The agent's own choices, such as its model, are under **Options** beside the model menu.
+
+You can add any other agent that supports the [Agent Client Protocol](https://agentclientprotocol.com) to your
+`settings.json`:
+
+```jsonc
+{
+  "wicked.agents": {
+    "My agent": { "command": "my-agent", "args": ["acp"], "env": {} }
+  }
+}
+```
+
 ## Looking things up on the web
 
 This is off until you turn it on. With `wicked.agent.webAccess` set to `true`, the agent can read public web pages, such

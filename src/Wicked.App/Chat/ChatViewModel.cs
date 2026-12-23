@@ -17,6 +17,9 @@ public sealed partial class ModelChoice(string id, ChatViewModel owner) : Observ
 {
     public string Id { get; } = id;
 
+    /// <summary>The coding agent this stands for, in place of a local model.</summary>
+    public Wicked.Core.Acp.AcpAgent? Outside { get; set; }
+
     [ObservableProperty]
     private string _name = id;
 
@@ -50,7 +53,7 @@ public sealed partial class ModelChoice(string id, ChatViewModel owner) : Observ
 
     public bool IsFailed => State is RunState.Failed;
 
-    public string StateText => State switch
+    public string StateText => Outside is not null ? "Its own account and model" : State switch
     {
         RunState.Loaded => "Loaded",
         RunState.Loading => Progress is { } p ? $"Loading {p.ToString("0%", CultureInfo.InvariantCulture)}" : "Loading…",
@@ -182,12 +185,14 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         {
             CanInsertChanged?.Invoke(this, EventArgs.Empty);
             OnPropertyChanged(nameof(CanUseAgent));
+            OnPropertyChanged(nameof(ShowsAgentToggle));
             ActiveFileChanged();
             FollowAgentAvailability();
         });
         Attachments.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CanSend));
         Messages.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
         ApplySettings(host.Settings);
+        WireOutside();
         RefreshModels();
         FollowAgentAvailability();
     }
@@ -249,7 +254,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
 
     public bool IsIdle => !IsStreaming;
 
-    public bool HasModels => Models.Count > 0;
+    public bool HasModels => Models.Count > 0 || IsOutside;
 
     public bool HasSelectedModel => SelectedModel is not null;
 
@@ -284,6 +289,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
     {
         if (_started) return;
         _started = true;
+        await FindOutsideAgentsAsync();
         IReadOnlyList<ConversationSummary> list;
         try
         {
@@ -333,8 +339,8 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         }
 
         // The chat keeps the model it has; a missing one gives way to a loaded model, else the first.
-        var wanted = Models.FirstOrDefault(m => m.Id == _modelId) ?? Models.FirstOrDefault(m => m.IsLoaded) ?? Models.FirstOrDefault();
-        foreach (var m in Models) m.IsSelected = ReferenceEquals(m, wanted);
+        var wanted = Models.Concat(OutsideAgents).FirstOrDefault(m => m.Id == _modelId) ?? Models.FirstOrDefault(m => m.IsLoaded) ?? Models.FirstOrDefault();
+        foreach (var m in Models.Concat(OutsideAgents)) m.IsSelected = ReferenceEquals(m, wanted);
         if (!ReferenceEquals(wanted, SelectedModel)) SelectedModel = wanted;
         else
         {
@@ -355,8 +361,11 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
     internal void SelectModel(ModelChoice choice)
     {
         _modelId = choice.Id;
-        foreach (var m in Models) m.IsSelected = ReferenceEquals(m, choice);
+        foreach (var m in Models.Concat(OutsideAgents)) m.IsSelected = ReferenceEquals(m, choice);
         SelectedModel = choice;
+        ComposerNote = "";
+        if (choice.Outside is { } agent) _ = PrepareOutsideAsync(agent);
+        else if (_host.Outside is { } outside) _ = outside.StopAsync();
         if (!AcceptsImages && Attachments.Count > 0)
         {
             foreach (var a in Attachments.ToList()) RemoveAttachment(a);
@@ -371,6 +380,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
 
     private string WaitingText() => SelectedModel switch
     {
+        { Outside: not null } m => $"Waiting for {m.Name}…",
         { State: RunState.Loading } m => $"Loading {m.Name}… {(m.Progress is { } p ? p.ToString("0%", CultureInfo.InvariantCulture) : "")}".TrimEnd(),
         { State: RunState.Failed } m => $"{m.Name} could not be loaded",
         _ => "Waiting for the model…",
@@ -405,7 +415,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
             asked = Wicked.App.Assistant.PromptLibrary.Expand(prompt, command.Arguments);
         }
 
-        var sent = await _host.WithContextAsync(asked, IncludeActiveFile && _host.ActiveFileName is not null, _sentFiles, AgentMode && CanUseAgent);
+        var sent = await _host.WithContextAsync(asked, IncludeActiveFile && _host.ActiveFileName is not null, _sentFiles, IsOutside || AgentMode && CanUseAgent);
         if (_noteForModel.Length > 0)
         {
             sent = _noteForModel + sent;
@@ -437,11 +447,12 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         Messages.Add(assistant);
         IsStreaming = true;
         RefreshFlags();
-        var request = BuildRequest(model, assistant);
+        var request = IsOutside ? null : BuildRequest(model, assistant);
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
-        var planning = AgentMode && PlanMode;
-        var turn = AgentMode && _host.Agent is { } tools ? AgentPumpAsync(request, assistant, tools, model.ContextSize ?? _contextSize, ct, planning) : PumpAsync(request, assistant, ct);
+        var planning = !IsOutside && AgentMode && PlanMode;
+        var turn = model.Outside is { } agent && _host.Outside is { } outside ? OutsidePumpAsync(agent, outside, assistant, ct)
+            : AgentMode && _host.Agent is { } tools ? AgentPumpAsync(request!, assistant, tools, model.ContextSize ?? _contextSize, ct, planning) : PumpAsync(request!, assistant, ct);
         _turn = turn;
         TurnResult result;
         try

@@ -94,6 +94,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         QuickInput = new QuickInputViewModel(this);
         Models = new ModelsViewModel(paths, Notices);
         Assistant = AssistantServices.Resolve(paths, Models.Services);
+        OutsideAgents = new Wicked.App.Assistant.OutsideAgents(this);
         Chat = new ChatViewModel(Assistant, new ShellChatHost(this));
         Models.AttachRuntime(Chat.Runtime);
         ProjectIndex = new Wicked.App.Assistant.ProjectIndexing(Workbench, Assistant, paths, () => Settings, _post);
@@ -182,6 +183,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The open folder's index, for the agent's search by meaning.</summary>
     public Wicked.App.Assistant.ProjectIndexing ProjectIndex { get; }
+
+    /// <summary>The user's own coding agents, run in the chat.</summary>
+    public Wicked.App.Assistant.OutsideAgents OutsideAgents { get; }
 
     /// <summary>The Assistant panel.</summary>
     public ChatViewModel Chat { get; }
@@ -1013,6 +1017,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Terminal.Dispose();
         ApiLog.Dispose();
         ProjectIndex.Dispose();
+        _ = OutsideAgents.DisposeAsync().AsTask();
         _ = Models.DisposeAsync().AsTask();
         _ = Extensions.DisposeAsync().AsTask();
         _stop.Cancel();

@@ -28,7 +28,7 @@ public sealed partial class ShellViewModel
     {
         var models = Assistant.Runtime.Models.Where(m => m.Chats).ToList();
         if (Settings.AssistantModel is { Length: > 0 } chosen && models.Any(m => m.Id == chosen)) return chosen;
-        if (Chat.SelectedModel?.Id is { } selected) return selected;
+        if (Chat.SelectedModel is { Outside: null, Id: { } selected }) return selected;
         return models.OrderByDescending(m => m.State == RunState.Loaded).Select(m => m.Id).FirstOrDefault();
     }
 

@@ -310,6 +310,23 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         foreach (var change in changes.Reverse())
         {
             var tab = shell.Workbench.AllTabs.FirstOrDefault(t => t.Path == change.Path);
+            if (change.Deleted)
+            {
+                // A file the turn deleted comes back, unless there is one of that name again.
+                if (File.Exists(change.Path))
+                {
+                    kept.Add(change.Name);
+                    continue;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(change.Path)!);
+                await Wicked.Core.Files.TextFile.WriteAsync(change.Path, change.Before!, Wicked.Core.Files.FileEncoding.Utf8, CancellationToken.None);
+                undone++;
+                continue;
+            }
+
+            // The editor may not have caught up yet with what was written under it.
+            if (change.OnDisk && tab is { IsDirty: false }) await shell.Workbench.ReloadIfChangedAsync(tab);
             if (change.Before is null)
             {
                 // A file the turn created goes, unless something was written in it since.
@@ -335,8 +352,15 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             }
 
             // One edit in the editor, so the editor's own Undo brings the agent's work back.
-            if (tab.Document.Apply([new TextChange(0, current.Length, change.Before)], [Selection.Caret(0)])) undone++;
-            else kept.Add(change.Name);
+            if (tab.Document.Apply([new TextChange(0, current.Length, change.Before)], [Selection.Caret(0)]))
+            {
+                undone++;
+                if (change.OnDisk) await shell.Workbench.SaveAsync(tab, auto: true);
+            }
+            else
+            {
+                kept.Add(change.Name);
+            }
         }
 
         var said = undone == 0 ? "" : undone == 1 ? "Put 1 file back as it was." : $"Put {undone} files back as they were.";
@@ -372,9 +396,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
     private async Task<string> CommandAsync(IAgentSteps steps, AgentStep step, string command, CancellationToken ct)
     {
         if (command.Trim().Length == 0) throw new AgentToolException("The command was empty.");
-        IEnumerable<string> Rules(string key) => shell.Settings.Other?.TryGetValue(key, out var list) == true && list.ValueKind == JsonValueKind.Array
-            ? [.. list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)] : [];
-        var (verdict, rule) = CommandRules.Decide(command, Rules("wicked.agent.allowedCommands"), Rules("wicked.agent.deniedCommands"));
+        var (verdict, rule) = CommandRules.Decide(command, CommandRules.FromSettings(shell.Settings, "wicked.agent.allowedCommands"), CommandRules.FromSettings(shell.Settings, "wicked.agent.deniedCommands"));
         if (verdict == CommandVerdict.Deny)
         {
             await steps.UpdateAsync(() =>

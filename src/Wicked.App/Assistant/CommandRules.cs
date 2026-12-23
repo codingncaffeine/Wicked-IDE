@@ -26,6 +26,11 @@ public static class CommandRules
     /// <summary>What joins commands or sends one's output on: with any of these a command is more than the one it begins with.</summary>
     private static readonly string[] Joins = [";", "&", "|", "`", "$(", ">", "<", "\n", "\r"];
 
+    /// <summary>The beginnings a setting lists.</summary>
+    public static IReadOnlyList<string> FromSettings(Wicked.Core.Settings.WickedSettings settings, string key) =>
+        settings.Other?.TryGetValue(key, out var list) == true && list.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? [.. list.EnumerateArray().Where(e => e.ValueKind == System.Text.Json.JsonValueKind.String).Select(e => e.GetString()!)] : [];
+
     public static (CommandVerdict Verdict, string? Rule) Decide(string command, IEnumerable<string> allowed, IEnumerable<string> denied)
     {
         command = command.Trim();

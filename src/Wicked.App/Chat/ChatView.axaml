@@ -83,7 +83,7 @@
               <shell:Icon Data="{StaticResource Icon.ChevronDown}" Size="10" />
             </StackPanel>
             <Button.Flyout>
-              <Flyout Placement="TopEdgeAlignedLeft" ShowMode="Standard">
+              <Flyout Placement="TopEdgeAlignedLeft" ShowMode="Standard" Opening="OnModelFlyoutOpening">
                 <StackPanel Width="280" Spacing="2">
                   <ItemsControl Name="ModelList" ItemsSource="{Binding Models}">
                     <ItemsControl.ItemTemplate>
@@ -101,6 +101,25 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
+                  <StackPanel Name="OutsideAgentSection" IsVisible="{Binding HasOutsideAgents}" Spacing="2">
+                    <TextBlock Classes="heading" Text="CODING AGENTS ON THIS PC" Margin="4,8,4,2" />
+                    <ItemsControl Name="OutsideAgentList" ItemsSource="{Binding OutsideAgents}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="chat:ModelChoice">
+                          <Button Classes="menurow" Click="OnMenuRowClick" Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Name}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                              <shell:Icon Data="{StaticResource Icon.Bot}" Size="13" />
+                              <StackPanel Grid.Column="1">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding StateText}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextTrimming="CharacterEllipsis" />
+                              </StackPanel>
+                              <shell:Icon Grid.Column="2" Data="{StaticResource Icon.Check}" Size="13" Foreground="{DynamicResource Brush.Accent}" IsVisible="{Binding IsSelected}" />
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
                   <Button Name="OpenModelsFromChip" Classes="menurow" Click="OnMenuRowClick" Command="{Binding ShowModelsCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <shell:Icon Data="{StaticResource Icon.Boxes}" Size="13" />
@@ -113,7 +132,7 @@
           </Button>
 
           <!-- The system prompt this chat keeps. -->
-          <Button Grid.Column="1" Name="PromptChip" Classes="chipbutton" HorizontalAlignment="Left" ToolTip.Tip="System prompt for this chat" AutomationProperties.Name="System prompt">
+          <Button Grid.Column="1" Name="PromptChip" Classes="chipbutton" HorizontalAlignment="Left" IsVisible="{Binding ShowsPrompt}" ToolTip.Tip="System prompt for this chat" AutomationProperties.Name="System prompt">
             <!-- A grid, not a stack: the label trims when the row is narrow (this chip is the one that gives way). -->
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5">
               <shell:Icon Data="{StaticResource Icon.SlidersHorizontal}" Size="12" />
@@ -149,8 +168,31 @@
             </Button.Flyout>
           </Button>
 
+          <!-- What an outside agent lets its user choose: its model, its mode. -->
+          <Button Grid.Column="1" Name="OutsideOptionsChip" Classes="chipbutton" HorizontalAlignment="Left" IsVisible="{Binding ShowsOutsideOptions}"
+                  ToolTip.Tip="The agent's own model and mode" AutomationProperties.Name="Agent options">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <shell:Icon Data="{StaticResource Icon.SlidersHorizontal}" Size="12" />
+              <TextBlock Text="Options" FontSize="{DynamicResource Font.Size.Small}" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="TopEdgeAlignedLeft" ShowMode="Standard">
+                <ItemsControl Name="OutsideOptionList" ItemsSource="{Binding OutsideOptions}" Width="280">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="chat:OutsideOption">
+                      <StackPanel Spacing="4" Margin="4,2,4,8">
+                        <TextBlock Text="{Binding Name}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" />
+                        <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" HorizontalAlignment="Stretch" DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{Binding Name}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-            <ToggleButton Name="AgentToggle" Classes="chipbutton" IsChecked="{Binding AgentMode}" IsVisible="{Binding CanUseAgent}"
+            <ToggleButton Name="AgentToggle" Classes="chipbutton" IsChecked="{Binding AgentMode}" IsVisible="{Binding ShowsAgentToggle}"
                           ToolTip.Tip="Agent: the model may read, search, edit and run commands in the project, asking before it changes anything" AutomationProperties.Name="Agent mode">
               <StackPanel Orientation="Horizontal" Spacing="5">
                 <shell:Icon Data="{StaticResource Icon.Wrench}" Size="12" />
@@ -213,7 +255,7 @@
         </StackPanel.IsVisible>
         <shell:Icon Data="{StaticResource Icon.Sparkles}" Size="26" StrokeWidth="1.4" Foreground="{DynamicResource Brush.Accent}" />
         <TextBlock Text="Ask anything" HorizontalAlignment="Center" FontWeight="SemiBold" />
-        <TextBlock Classes="muted" TextAlignment="Center" TextWrapping="Wrap" Text="Everything runs on this PC. Enter sends, Shift+Enter starts a new line." />
+        <TextBlock Classes="muted" TextAlignment="Center" TextWrapping="Wrap" Name="WelcomeText" Text="{Binding WelcomeText}" />
       </StackPanel>
 
       <!-- The conversation. A plain stack, not a virtualizing one: a streaming reply taller than the view made the
