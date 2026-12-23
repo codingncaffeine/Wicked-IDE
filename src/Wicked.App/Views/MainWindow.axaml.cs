@@ -33,6 +33,12 @@ public partial class MainWindow : Window, IWorkbenchDialogs, Wicked.App.Editor.I
     {
         if (session.WindowWidth >= MinWidth && session.WindowHeight >= MinHeight) (Width, Height) = (session.WindowWidth, session.WindowHeight);
         if (session.WindowMaximized) WindowState = WindowState.Maximized;
+        // The panels at the widths they were dragged to (within what any window can show).
+        if (session.SidebarWidth is >= 120 and <= 1200) _sideWidth = new GridLength(session.SidebarWidth);
+        if (session.AssistantWidth is >= 200 and <= 1400) _assistantWidth = new GridLength(session.AssistantWidth);
+        var columns = Body.ColumnDefinitions;
+        if (columns[SideColumn].Width.Value > 0) columns[SideColumn].Width = _sideWidth;
+        if (columns[AssistantColumn].Width.Value > 0) columns[AssistantColumn].Width = _assistantWidth;
     }
 
     /// <summary>The button takes room from the tabs, so it goes only when they would fit without it.</summary>
@@ -421,6 +427,20 @@ public partial class MainWindow : Window, IWorkbenchDialogs, Wicked.App.Editor.I
 
     // ── Dialogs ──────────────────────────────────────────────────────────────────────────────────
 
+    public async Task<SaveChoice> AskChoiceAsync(string message, string detail, string first, string second)
+    {
+        var (saveLabel, dontSaveLabel) = (DialogSave.Content, DialogDontSave.Content);
+        (DialogSave.Content, DialogDontSave.Content) = (first, second);
+        try
+        {
+            return await AskSaveAsync(message, detail);
+        }
+        finally
+        {
+            (DialogSave.Content, DialogDontSave.Content) = (saveLabel, dontSaveLabel);
+        }
+    }
+
     public Task<SaveChoice> AskSaveAsync(string message, string detail)
     {
         _dialog?.TrySetResult(SaveChoice.Cancel);
@@ -528,6 +548,8 @@ public partial class MainWindow : Window, IWorkbenchDialogs, Wicked.App.Editor.I
         if (_shell.Settings.HotExit != "off") await _shell.HotExit.FlushAsync();
         else if (!await _shell.Workbench.ConfirmCloseAllAsync()) return;
         _shell.RememberWindow(_normalSize.Width, _normalSize.Height, WindowState == WindowState.Maximized || (WindowState == WindowState.FullScreen && _beforeFullScreen == WindowState.Maximized));
+        var columns = Body.ColumnDefinitions;
+        _shell.RememberWidths(columns[SideColumn].Width.Value > 0 ? columns[SideColumn].Width.Value : _sideWidth.Value, columns[AssistantColumn].Width.Value > 0 ? columns[AssistantColumn].Width.Value : _assistantWidth.Value);
         await _shell.SaveSessionAsync();
         await _shell.LeaveRemoteAsync();
         _closingConfirmed = true;

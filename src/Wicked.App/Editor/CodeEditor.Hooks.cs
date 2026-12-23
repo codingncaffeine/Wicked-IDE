@@ -100,6 +100,16 @@ public sealed partial class CodeEditor
         InvalidateVisual();
     }
 
+    /// <summary>The first line in view.</summary>
+    public int TopLine => _view.FirstVisibleLine;
+
+    /// <summary>Shows the file from <paramref name="line"/> down (where it was left), once the editor has a size.</summary>
+    public void ShowAtTop(int line)
+    {
+        _view.ShowAtTop(line);
+        InvalidateVisual();
+    }
+
     private void NoteScroll()
     {
         if (Math.Abs(_view.ScrollY - _lastScrollY) < 0.01f) return;

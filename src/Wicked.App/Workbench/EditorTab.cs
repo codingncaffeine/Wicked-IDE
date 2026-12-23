@@ -52,7 +52,22 @@ public sealed partial class EditorTab : ObservableObject
     /// <summary>What the project's .editorconfig says for this file (resolved on a worker when it opened).</summary>
     public Wicked.Editor.Features.EditorConfigProperties EditorConfig { get; set; } = Wicked.Editor.Features.EditorConfigProperties.Empty;
 
+    /// <summary>The file's time on disk when its text was last read or written here; a save that finds another time looks closer.</summary>
     public DateTime LastWriteUtc { get; set; }
+
+    /// <summary>
+    /// The text the file held at <see cref="LastWriteUtc"/>, or null when that is not known (a file that did not exist yet,
+    /// unsaved text brought back over a file that has changed since). A file whose time changed but still holds this text
+    /// was only touched.
+    /// </summary>
+    public Wicked.Editor.Text.Rope? SavedText { get; set; }
+
+    /// <summary>Notes what the file holds on disk now (it was just read or written).</summary>
+    public void OnDisk(DateTime lastWriteUtc, Wicked.Editor.Text.Rope text)
+    {
+        LastWriteUtc = lastWriteUtc;
+        SavedText = text;
+    }
 
     private string? UntitledName { get; }
 

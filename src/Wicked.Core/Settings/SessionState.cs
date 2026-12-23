@@ -14,6 +14,12 @@ public sealed record SessionState
     /// <summary>Per folder: the files open in it, the active one last.</summary>
     public Dictionary<string, List<string>> OpenFiles { get; init; } = [];
 
+    /// <summary>Per folder ("" for a window without one): where each file was left, the one left last at the end.</summary>
+    public Dictionary<string, List<FilePlace>> Places { get; init; } = [];
+
+    /// <summary>How many files per folder keep their place.</summary>
+    public const int PlacesKept = 200;
+
     /// <summary>Per folder: its breakpoints, exception filters, watch expressions and the launch configuration last chosen.</summary>
     public Dictionary<string, Wicked.Core.Debug.DebugWorkspaceState> Debug { get; init; } = [];
 
@@ -29,6 +35,18 @@ public sealed record SessionState
     public string? PanelTab { get; init; }
 
     public double PanelHeight { get; init; }
+
+    /// <summary>The side bar as it was left: hidden or not, the view it showed, its width (0: the default).</summary>
+    public bool SidebarHidden { get; init; }
+
+    public string? SideView { get; init; }
+
+    public double SidebarWidth { get; init; }
+
+    /// <summary>The assistant as it was left: hidden or not, its width (0: the default).</summary>
+    public bool AssistantHidden { get; init; }
+
+    public double AssistantWidth { get; init; }
 
     /// <summary>The chat open when Wicked closed: a conversation's id, "" for a fresh one (after New chat or /clear), null when
     /// not recorded (the newest conversation opens).</summary>
@@ -46,11 +64,31 @@ public sealed record SessionState
     /// <summary>The folder the last new project was made in (New Project offers it again).</summary>
     public string? ProjectLocation { get; init; }
 
-    public SessionState WithRecent(string folder) => this with
+    /// <summary>The place of <paramref name="path"/> in <paramref name="folder"/> as it was left, or null.</summary>
+    public FilePlace? PlaceOf(string? folder, string path) => Places.GetValueOrDefault(folder ?? "")?.FindLast(p => p.Path == path);
+
+    /// <summary>The session with these places noted for <paramref name="folder"/> (each replaces the file's older one).</summary>
+    public SessionState WithPlaces(string? folder, IReadOnlyList<FilePlace> places)
     {
-        RecentFolders = [folder, .. RecentFolders.Where(f => f != folder).Take(19)],
-        LastFolder = folder,
-    };
+        if (places.Count == 0) return this;
+        var known = Places.GetValueOrDefault(folder ?? "") ?? [];
+        var paths = places.Select(p => p.Path).ToHashSet(StringComparer.Ordinal);
+        List<FilePlace> list = [.. known.Where(p => !paths.Contains(p.Path)), .. places];
+        if (list.Count > PlacesKept) list.RemoveRange(0, list.Count - PlacesKept);
+        return this with { Places = new Dictionary<string, List<FilePlace>>(Places) { [folder ?? ""] = list } };
+    }
+
+    public SessionState WithRecent(string folder)
+    {
+        List<string> recent = [folder, .. RecentFolders.Where(f => f != folder).Take(19)];
+        // Places are kept for the folders still in the list (and for windows without one), so the file does not grow forever.
+        return this with
+        {
+            RecentFolders = recent,
+            LastFolder = folder,
+            Places = Places.Where(p => p.Key.Length == 0 || recent.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value),
+        };
+    }
 
     public static async Task<SessionState> ReadAsync(string path, CancellationToken ct)
     {
@@ -70,3 +108,6 @@ public sealed record SessionState
     public Task WriteAsync(string path, CancellationToken ct) =>
         Files.TextFile.WriteAsync(path, JsonSerializer.Serialize(this, WickedSettings.Json) + "\n", Files.FileEncoding.Utf8, ct);
 }
+
+/// <summary>Where a file was left: the caret's offset and the first line in view.</summary>
+public sealed record FilePlace(string Path, int Caret, int Top);

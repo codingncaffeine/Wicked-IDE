@@ -7,14 +7,20 @@ using Wicked.Editor.Syntax;
 
 namespace Wicked.App.Workbench;
 
-/// <summary>An unsaved file's text as kept on disk until it is saved, closed or brought back.</summary>
-public sealed record UnsavedBackup(string? Path, string? Folder, string Text, string LineBreak, string Encoding, bool Bom, string? Language, int ProcessId);
+/// <summary>
+/// An unsaved file's text as kept on disk until it is saved, closed or brought back. <c>Stamp</c> and <c>BaseHash</c> say
+/// which text of the file the edits were made on (its time on disk and a hash of it), so that bringing them back can tell
+/// when the file has moved on since; backups written before these existed have neither.
+/// </summary>
+public sealed record UnsavedBackup(string? Path, string? Folder, string Text, string LineBreak, string Encoding, bool Bom, string? Language, int ProcessId,
+    DateTime? Stamp = null, string? BaseHash = null, int? Caret = null);
 
 /// <summary>
 /// files.hotExit, as VS Code has it on by default: the text of every unsaved file is kept in the profile a moment after each
 /// edit (so a crash loses at most that moment), closing the window asks nothing, and the next window on the same folder
 /// opens those files again, still unsaved. A file that is saved, or closed with an answer, loses its backup. Backups are
-/// written and read on workers; a backup made by another window that is still running is left to it.
+/// written and read on workers; a backup made by another window that is still running is left to it. Unsaved text that
+/// comes back over a file that has changed since is still brought back, but the tab knows: it says so, and saving asks.
 /// </summary>
 public sealed class HotExit
 {
@@ -24,6 +30,7 @@ public sealed class HotExit
     private readonly string _folder;
     private readonly Func<bool> _enabled;
     private readonly Dictionary<EditorTab, (string Id, DispatcherTimer Timer)> _tabs = [];
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Wicked.Editor.Text.Rope, string> _hashes = [];
     private bool _exiting;
 
     public HotExit(Workbench bench, string folder, Func<bool> enabled)
@@ -77,7 +84,9 @@ public sealed class HotExit
         }
 
         var text = tab.Document.Text;
-        var backup = new UnsavedBackup(tab.Path, _bench.Root, "", tab.Document.LineBreak, tab.Encoding.Name, tab.Encoding.Bom, tab.Language?.Id, Environment.ProcessId);
+        var saved = tab.SavedText;
+        var backup = new UnsavedBackup(tab.Path, _bench.Root, "", tab.Document.LineBreak, tab.Encoding.Name, tab.Encoding.Bom, tab.Language?.Id, Environment.ProcessId,
+            tab.Path is null ? null : tab.LastWriteUtc, null, tab.Document.Primary.Active);
         var file = FileOf(entry.Id);
         return Task.Run(() =>
         {
@@ -85,7 +94,7 @@ public sealed class HotExit
             {
                 Directory.CreateDirectory(_folder);
                 var temp = file + ".tmp";
-                File.WriteAllText(temp, JsonSerializer.Serialize(backup with { Text = text.ToString() }));
+                File.WriteAllText(temp, JsonSerializer.Serialize(backup with { Text = text.ToString(), BaseHash = saved is null ? null : _hashes.GetValue(saved, Hash) }));
                 File.Move(temp, file, overwrite: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -117,22 +126,34 @@ public sealed class HotExit
         }
     }
 
+    private static string Hash(Wicked.Editor.Text.Rope text) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text.ToString())));
+
+    /// <summary>The folder changed under the open tabs (a first folder opened in a window that had none): their backups follow it.</summary>
+    public async Task RewriteAsync()
+    {
+        foreach (var tab in _tabs.Keys.ToList()) await WriteAsync(tab);
+    }
+
+    /// <summary>A file's unsaved text came back although the file has changed on disk since that text was made.</summary>
+    public event Action<EditorTab>? CameBackOverNewerFile;
+
     /// <summary>
-    /// Brings back the unsaved files kept for this window's folder (none, for a window with no folder): each opens again with
-    /// its unsaved text. Returns how many came back.
+    /// Brings back the unsaved files kept for this window's folder (those of a window with no folder, when it has none): each
+    /// opens again with its unsaved text, the oldest first. Returns how many came back.
     /// </summary>
     public async Task<int> RestoreAsync()
     {
         var folder = _bench.Root;
         var found = await Task.Run(() =>
         {
-            var list = new List<(string File, UnsavedBackup Backup)>();
+            var list = new List<(string File, UnsavedBackup Backup, DateTime Written)>();
             if (!Directory.Exists(_folder)) return list;
             foreach (var file in Directory.EnumerateFiles(_folder, "*.json"))
             {
                 try
                 {
-                    if (JsonSerializer.Deserialize<UnsavedBackup>(File.ReadAllText(file)) is { } backup && backup.Folder == folder && !Running(backup.ProcessId)) list.Add((file, backup));
+                    if (JsonSerializer.Deserialize<UnsavedBackup>(File.ReadAllText(file)) is { } backup && backup.Folder == folder && !Running(backup.ProcessId))
+                        list.Add((file, backup, File.GetLastWriteTimeUtc(file)));
                 }
                 catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
                 {
@@ -140,23 +161,52 @@ public sealed class HotExit
                 }
             }
 
-            return list;
+            return list.OrderBy(b => b.Written).ToList();
         });
 
-        foreach (var (file, backup) in found)
+        var back = 0;
+        foreach (var (file, backup, written) in found)
         {
+            // A tab of this window that is being edited keeps its text; the backup waits for a window that has none.
+            if (backup.Path is { } taken && _bench.AllTabs.Any(t => t.Path == taken && t.IsDirty)) continue;
             EditorTab? tab = backup.Path is null ? _bench.NewFile()
                 : File.Exists(backup.Path) ? await _bench.OpenAsync(backup.Path) : _bench.OpenNew(backup.Path);
             if (tab is null) continue;
             if (backup.Path is null && backup.Language is { } language) _bench.ChangeLanguage(tab, Languages.ForName(language));
-            tab.Encoding = new FileEncoding(backup.Encoding, backup.Bom);
-            tab.Document.LineBreak = backup.LineBreak;
-            var (rope, _) = await Task.Run(() => Wicked.Editor.Text.TextLoading.Normalize(backup.Text));
-            tab.Document.ReplaceAll(rope);
+            var onDisk = tab.SavedText;
+            var stamp = tab.LastWriteUtc;
+            var (rope, same, moved) = await Task.Run(() =>
+            {
+                var text = Wicked.Editor.Text.TextLoading.Normalize(backup.Text).Text;
+                if (onDisk is null) return (text, false, false);
+                if (text.SameText(onDisk)) return (text, true, false);
+                // The file is not the one these edits were made on: another time and another text (a backup from before
+                // either was kept tells by its own time: a file written after it has moved on).
+                var movedOn = backup.Stamp is { } made ? made != stamp && backup.BaseHash != Hash(onDisk) : stamp > written;
+                return (text, false, movedOn);
+            });
+            if (!same)
+            {
+                tab.Encoding = new FileEncoding(backup.Encoding, backup.Bom);
+                tab.Document.LineBreak = backup.LineBreak;
+                tab.Document.ReplaceAll(rope);
+                if (backup.Caret is { } caret) tab.Document.SetSelections([Wicked.Editor.Model.Selection.Caret(Math.Clamp(caret, 0, rope.Length))]);
+                back++;
+            }
+
+            if (moved)
+            {
+                // The tab stands on the file as the edits knew it, so a save finds the newer one and asks.
+                tab.LastWriteUtc = backup.Stamp ?? default;
+                tab.SavedText = null;
+                Log.Info($"Unsaved text of {backup.Path} came back; the file has changed on disk since it was made");
+                CameBackOverNewerFile?.Invoke(tab);
+            }
+
             _ = Task.Run(() => File.Delete(file));
         }
 
-        return found.Count;
+        return back;
     }
 
     /// <summary>Another Wicked that is still running made it (its own backups are its business).</summary>

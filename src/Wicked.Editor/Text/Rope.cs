@@ -82,6 +82,24 @@ public sealed class Rope
 
     public override string ToString() => Substring(0, Length);
 
+    /// <summary>Whether <paramref name="other"/> holds the same characters, compared a piece at a time without building either text.</summary>
+    public bool SameText(Rope other)
+    {
+        if (ReferenceEquals(this, other) || ReferenceEquals(_root, other._root)) return true;
+        if (Length != other.Length) return false;
+        Span<char> mine = stackalloc char[2048];
+        Span<char> theirs = stackalloc char[2048];
+        for (var at = 0; at < Length; at += mine.Length)
+        {
+            var count = Math.Min(mine.Length, Length - at);
+            CopyTo(at, mine[..count]);
+            other.CopyTo(at, theirs[..count]);
+            if (!mine[..count].SequenceEqual(theirs[..count])) return false;
+        }
+
+        return true;
+    }
+
     public string Substring(int start, int length)
     {
         CheckRange(start, length);

@@ -49,9 +49,15 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Notices.Changed += () => _post(RefreshNotice);
         Workbench = new Bench(Notices);
         HotExit = new Wicked.App.Workbench.HotExit(Workbench, Path.Combine(paths.State, "backups"), () => Settings.HotExit != "off");
+        HotExit.CameBackOverNewerFile += tab => Notices.Post(new Notice(Bench.ChangedOnDiskKey(tab.Path!),
+            $"{tab.Title} came back with unsaved changes, but the file on disk has changed since you made them", NoticeKind.Warning, Bench.CompareRoute + tab.Path,
+            Detail: "Your unsaved text was written on an older version of this file. Saving will ask before it replaces what is on disk. Click to compare the two versions."));
         SourceControl = new Git.SourceControlViewModel(this, paths, Notices, _post);
         Workbench.ActiveEditorChanged += OnActiveEditorChanged;
         Workbench.FolderOpened += folder => _ = RememberFolderAsync(folder);
+        Workbench.AfterOpenFolder = RestoreFolderAsync;
+        Workbench.CompareWithSaved = CompareWithSaved;
+        WireSession();
         WireRemote();
         Workbench.PropertyChanged += (_, e) =>
         {
@@ -645,6 +651,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         foreach (var file in await dialogs.PickFilesAsync()) await Workbench.OpenAsync(file);
     }
 
+    /// <summary>Opens a folder in this window: what was open in it comes back, and it goes first in the recent list.</summary>
     public Task OpenFolderAndRememberAsync(string folder) => Workbench.OpenFolderAsync(folder);
 
     /// <summary>A folder opened (from anywhere): first in the recent list, and the session written.</summary>
@@ -653,6 +660,53 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _session = _session.WithRecent(folder);
         ShowRecent();
         await SaveSessionAsync();
+    }
+
+    /// <summary>
+    /// The window is about to show another folder (or none): the files open in this one are remembered for when it opens
+    /// again, unsaved ones are asked about, and its tabs close. False when the user canceled a question.
+    /// </summary>
+    private async Task<bool> LeaveFolderAsync()
+    {
+        await SaveSessionAsync();
+        _openingFolder = true; // the tabs closing now are still what the folder comes back with
+        try
+        {
+            await Workbench.CloseAllAsync();
+        }
+        finally
+        {
+            _openingFolder = false;
+        }
+
+        return !Workbench.AllTabs.Any();
+    }
+
+    /// <summary>
+    /// A folder has opened here (<see cref="Bench.AfterOpenFolder"/>): the files that were open in it come back, then the
+    /// unsaved text kept for it. Tabs the window already had (it had no folder) stay.
+    /// </summary>
+    private async Task RestoreFolderAsync(string folder)
+    {
+        try
+        {
+            if (Workbench.Root != folder) return;
+            if (Settings.RestoreSession && _session.OpenFiles.GetValueOrDefault(folder) is { Count: > 0 } files)
+            {
+                foreach (var file in await Task.Run(() => files.Where(File.Exists).ToList())) await Workbench.OpenAsync(file);
+            }
+        }
+        finally
+        {
+            _openingFolder = false;
+        }
+
+        if (Workbench.Root != folder || Settings.HotExit == "off") return;
+        var active = Workbench.ActiveTab;
+        // Unsaved text of tabs that were open before the folder was belongs to it from now on.
+        await HotExit.RewriteAsync();
+        // Unsaved files kept when this folder's window last closed come back, still unsaved; the file that was in front stays there.
+        if (await HotExit.RestoreAsync() > 0 && active?.Path is { } front && Workbench.ActiveTab != active) await Workbench.OpenAsync(front);
     }
 
     private void ShowRecent()
@@ -681,31 +735,19 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _ = Models.StartAsync(AllowNetwork);
         Chat.Think = !_session.ChatAnswersRightAway;
         _ = Chat.StartAsync(_session.ChatConversation, _session.ChatModel);
-        // A launch naming a folder, or asking for a window of its own, starts from it rather than from the last session.
-        var restore = launch is null || (launch.Folders.Count == 0 && !launch.NewWindow);
-        if (restore && Settings.RestoreSession && _session.LastFolder is { } folder && Directory.Exists(folder))
-        {
-            // The list is read before the folder opens, and kept while it reopens: opening the folder saves the session (the
-            // debugger stores its state), which would record the files open at that moment, none.
-            var files = _session.OpenFiles.GetValueOrDefault(folder) ?? [];
-            _restoringFiles = true;
-            try
-            {
-                await Workbench.OpenFolderAsync(folder);
-                foreach (var file in files.Where(File.Exists)) await Workbench.OpenAsync(file);
-            }
-            finally
-            {
-                _restoringFiles = false;
-            }
-        }
-
-        // Unsaved files kept when this folder's window last closed come back, still unsaved.
-        if (Settings.HotExit != "off") await HotExit.RestoreAsync();
+        // A launch that names a folder starts in it, one that asks for a window of its own starts with none, and any other
+        // start goes back to the folder of the last session. Opening a folder brings back what was open in it, its unsaved
+        // text included, however the folder was named.
+        var folder = launch is { Folders.Count: > 0 } ? launch.Folders[0]
+            : launch is not { NewWindow: true } && Settings.RestoreSession ? _session.LastFolder : null;
+        if (folder is not null && await Task.Run(() => Directory.Exists(folder))) await Workbench.OpenFolderAsync(folder);
+        // A window without a folder gets back the unsaved files of the last such window.
+        if (Workbench.Root is null && Settings.HotExit != "off") await HotExit.RestoreAsync();
         if (launch is { IsEmpty: false }) StartedTabs = await OpenLaunchAsync(launch);
     }
 
-    private bool _restoringFiles;
+    /// <summary>A folder is opening (or being left): the tabs of this moment are not the ones to remember for it.</summary>
+    private bool _openingFolder;
 
     /// <summary>The window's size and state as it closes, for the next start.</summary>
     public void RememberWindow(double width, double height, bool maximized) => _session = _session with
@@ -713,19 +755,36 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         WindowWidth = width > 0 ? width : _session.WindowWidth, WindowHeight = height > 0 ? height : _session.WindowHeight, WindowMaximized = maximized,
     };
 
+    /// <summary>The widths the side bar and the assistant were dragged to, for the next start.</summary>
+    public void RememberWidths(double sidebar, double assistant) => _session = _session with
+    {
+        SidebarWidth = sidebar > 0 ? sidebar : _session.SidebarWidth, AssistantWidth = assistant > 0 ? assistant : _session.AssistantWidth,
+    };
+
     private readonly SemaphoreSlim _savingSession = new(1, 1);
 
-    /// <summary>Remembers the open folder and files (on a worker).</summary>
+    /// <summary>Remembers the open folder and files, where each file was left, and the panels (on a worker).</summary>
     public async Task SaveSessionAsync()
     {
-        if (Workbench.Root is { } root && !_restoringFiles)
+        _sessionTimer?.Stop();
+        if (!_openingFolder)
         {
-            var files = Workbench.AllTabs.Where(t => t.Path is not null && t != Workbench.ActiveTab).Select(t => t.Path!).Distinct().ToList();
-            if (Workbench.ActiveTab?.Path is { } active) files.Add(active);
-            _session = _session with { OpenFiles = new Dictionary<string, List<string>>(_session.OpenFiles) { [root] = files } };
+            if (Workbench.Root is { } root)
+            {
+                var files = Workbench.AllTabs.Where(t => t.Path is not null && t.ViewFactory is null && t != Workbench.ActiveTab).Select(t => t.Path!).Distinct().ToList();
+                if (Workbench.ActiveTab is { Path: { } active, ViewFactory: null }) files.Add(active);
+                _session = _session with { OpenFiles = new Dictionary<string, List<string>>(_session.OpenFiles) { [root] = files } };
+            }
+
+            _session = _session.WithPlaces(Workbench.Root, [.. Workbench.AllTabs.Select(PlaceOf).OfType<FilePlace>()]);
         }
 
-        _session = _session with { PanelVisible = BottomPanel.IsVisible, PanelTab = BottomPanel.Active?.Id, PanelHeight = BottomPanel.Height, ChatConversation = Chat.OpenConversation, ChatModel = Chat.ChosenModel ?? _session.ChatModel, ChatAnswersRightAway = !Chat.Think };
+        _session = _session with
+        {
+            PanelVisible = BottomPanel.IsVisible, PanelTab = BottomPanel.Active?.Id, PanelHeight = BottomPanel.Height, ChatConversation = Chat.OpenConversation,
+            ChatModel = Chat.ChosenModel ?? _session.ChatModel, ChatAnswersRightAway = !Chat.Think,
+            SidebarHidden = !SidebarVisible, SideView = Panel.ToString(), AssistantHidden = !AssistantVisible,
+        };
         // One write at a time, each with the newest state: of two at once, the older could be the one that stays.
         await _savingSession.WaitAsync();
         var session = _session;
@@ -744,6 +803,58 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     public IReadOnlyList<string> RecentFolders => _session.RecentFolders;
+
+    // ── What is open, kept as it changes ─────────────────────────────────────────────────────────
+
+    private DispatcherTimer? _sessionTimer;
+
+    /// <summary>
+    /// The session is written a moment after a tab opens, closes or comes forward and after a panel is shown or hidden, so
+    /// that a crash or a kill loses none of it. A file's tab is put back where the file was left.
+    /// </summary>
+    private void WireSession()
+    {
+        Workbench.TabOpened += _ => SessionChanged();
+        Workbench.TabClosed += tab =>
+        {
+            if (PlaceOf(tab) is { } place && !_openingFolder) _session = _session.WithPlaces(Workbench.Root, [place]);
+            SessionChanged();
+        };
+        Workbench.ActiveEditorChanged += SessionChanged;
+        Workbench.TabMade = tab =>
+        {
+            if (tab.Path is not { } path || _session.PlaceOf(Workbench.Root, path) is not { } place) return;
+            tab.Document.SetSelections([Selection.Caret(Math.Clamp(place.Caret, 0, tab.Document.Text.Length))]);
+            void Show(Wicked.App.Editor.CodeEditor editor)
+            {
+                tab.EditorCreated -= Show;
+                editor.ShowAtTop(place.Top);
+            }
+
+            tab.EditorCreated += Show;
+        };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(SidebarVisible) or nameof(AssistantVisible) or nameof(Panel)) SessionChanged();
+        };
+    }
+
+    /// <summary>Where a file's tab stands now; null for a tab that was never shown (what is remembered for its file stays).</summary>
+    private static FilePlace? PlaceOf(Wicked.App.Workbench.EditorTab tab) =>
+        tab is { Path: { } path, ViewFactory: null, Editor: { } editor } ? new FilePlace(path, tab.Document.Primary.Active, editor.TopLine) : null;
+
+    private void SessionChanged()
+    {
+        if (_openingFolder || _stop.IsCancellationRequested) return;
+        if (_sessionTimer is null)
+        {
+            _sessionTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+            _sessionTimer.Tick += (_, _) => _ = SaveSessionAsync();
+        }
+
+        _sessionTimer.Stop();
+        _sessionTimer.Start();
+    }
 
     // ── The active editor in the status bar ──────────────────────────────────────────────────────
 
@@ -925,6 +1036,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>The panel as the last session left it (layout, so whatever the restore setting says).</summary>
     private void RestorePanel()
     {
+        if (Enum.TryParse<SidePanel>(_session.SideView, out var view) && view != SidePanel.Custom) Panel = view;
+        SidebarVisible = !_session.SidebarHidden;
+        AssistantVisible = !_session.AssistantHidden;
         if (_session.PanelHeight >= Shell.BottomPanel.MinHeight) BottomPanel.Height = _session.PanelHeight;
         if (!_session.PanelVisible) return;
         if (_session.PanelTab is { } tab && BottomPanel.Tabs.Any(t => t.Id == tab)) BottomPanel.Show(tab);
@@ -946,6 +1060,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         if (route.StartsWith("tab/", StringComparison.Ordinal))
         {
             _ = OpenFileRouteAsync(route[4..]);
+            return true;
+        }
+
+        if (route.StartsWith(Bench.CompareRoute, StringComparison.Ordinal))
+        {
+            if (Workbench.AllTabs.FirstOrDefault(t => t.Path == route[Bench.CompareRoute.Length..]) is { } changed) CompareWithSaved(changed);
             return true;
         }
 
@@ -1079,6 +1199,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _sessionTimer?.Stop();
         _settingsWatcher?.Dispose();
         Debugger.Dispose();
         Snippets.Dispose();

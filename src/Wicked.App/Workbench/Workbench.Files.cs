@@ -90,7 +90,8 @@ public sealed partial class Workbench
         tab.Document.LineBreak = lineBreak;
         tab.Document.ReplaceAll(rope);
         tab.Document.MarkSaved();
-        tab.LastWriteUtc = loaded.LastWriteUtc;
+        tab.OnDisk(loaded.LastWriteUtc, tab.Document.Text);
+        _notices.Clear(ChangedOnDiskKey(path));
     }
 
     /// <summary>Reopen with Encoding: the file read again as <paramref name="encoding"/> (its byte-order mark skipped), unsaved changes dropped.</summary>
@@ -119,6 +120,7 @@ public sealed partial class Workbench
         tab.Document.LineBreak = lineBreak;
         tab.Document.ReplaceAll(rope);
         tab.Document.MarkSaved();
+        tab.SavedText = tab.Document.Text;
     }
 
     /// <summary>The file's text as saved on disk ("" when it is new), for Compare with Saved.</summary>

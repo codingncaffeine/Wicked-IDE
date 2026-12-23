@@ -49,11 +49,7 @@ public sealed partial class ShellViewModel
             })),
             new("workbench.files.action.compareWithSaved", "File", "Compare Active File with Saved", "Ctrl+K D", () => OnTab(tab =>
             {
-                if (tab.Path is not { } path) return Task.CompletedTask;
-                var title = $"{tab.Title} (on disk) ↔ {tab.Title}";
-                var document = tab.Document;
-                Workbench.OpenView(title, () => new DiffEditorView(title, path, () => Wicked.App.Workbench.Workbench.SavedTextAsync(path),
-                    () => Task.FromResult(document.Text.ToString()), () => bench.OpenAsync(path), Settings));
+                CompareWithSaved(tab);
                 return Task.CompletedTask;
             })),
             new("workbench.action.openRecent", "File", "Open Recent...", "Ctrl+R", () =>
@@ -123,9 +119,20 @@ public sealed partial class ShellViewModel
         return SaveSessionAsync();
     }
 
+    /// <summary>The file's text on disk beside the tab's (Ctrl+K D, and what a file that changed on disk offers).</summary>
+    private void CompareWithSaved(Wicked.App.Workbench.EditorTab tab)
+    {
+        if (tab.Path is not { } path) return;
+        var title = $"{tab.Title} (on disk) ↔ {tab.Title}";
+        var document = tab.Document;
+        var bench = Workbench;
+        Workbench.OpenView(title, () => new DiffEditorView(title, path, () => Wicked.App.Workbench.Workbench.SavedTextAsync(path),
+            () => Task.FromResult(document.Text.ToString()), () => bench.OpenAsync(path), Settings));
+    }
+
     private async Task CloseFolderAsync()
     {
-        if (Workbench.Root is null || !await Workbench.CloseFolderAsync()) return;
+        if (Workbench.Root is null || !await LeaveFolderAsync() || !await Workbench.CloseFolderAsync()) return;
         await LeaveRemoteAsync();
         _session = _session with { LastFolder = null };
         await SaveSessionAsync();

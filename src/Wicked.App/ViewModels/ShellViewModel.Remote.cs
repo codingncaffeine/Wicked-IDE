@@ -148,8 +148,24 @@ public sealed partial class ShellViewModel
     /// </summary>
     private async Task<bool> PrepareFolderAsync(string folder)
     {
-        if (RemoteFolder.PlaceOf(folder, Paths) is { } place) return Remote?.Local == folder || await ConnectAsync(place) is not null;
-        await LeaveRemoteAsync();
+        // Another folder takes this window over: the one open now is left first, as closing it would leave it.
+        var old = Workbench.Root;
+        if (old is not null && !await LeaveFolderAsync()) return false;
+        if (RemoteFolder.PlaceOf(folder, Paths) is { } place)
+        {
+            if (Remote?.Local != folder && await ConnectAsync(place) is null)
+            {
+                // The other side could not be reached: the folder that is still open gets its tabs back.
+                if (old is not null) await RestoreFolderAsync(old);
+                return false;
+            }
+        }
+        else
+        {
+            await LeaveRemoteAsync();
+        }
+
+        _openingFolder = true;
         return true;
     }
 

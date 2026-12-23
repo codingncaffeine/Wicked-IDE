@@ -35,6 +35,12 @@ public interface IWorkbenchDialogs
 
     /// <summary>A name typed by the user (a new file's, a rename's), or null when canceled.</summary>
     Task<string?> AskNameAsync(string prompt, string initial);
+
+    /// <summary>
+    /// A question with two named answers and Cancel: <see cref="SaveChoice.Save"/> for <paramref name="first"/> (the one
+    /// offered by default), <see cref="SaveChoice.DontSave"/> for <paramref name="second"/>.
+    /// </summary>
+    Task<SaveChoice> AskChoiceAsync(string message, string detail, string first, string second) => AskSaveAsync(message, detail);
 }
 
 /// <summary>
@@ -239,17 +245,40 @@ public sealed partial class Workbench : ObservableObject, IDisposable
     /// <summary>Asked before a folder opens; false leaves the window as it is.</summary>
     public Func<string, Task<bool>>? BeforeOpenFolder { get; set; }
 
+    /// <summary>
+    /// Awaited after <see cref="BeforeOpenFolder"/> said yes, whether or not the folder then opened (<see cref="Root"/> tells):
+    /// the shell brings back what was open in it.
+    /// </summary>
+    public Func<string, Task>? AfterOpenFolder { get; set; }
+
+    /// <summary>A file's tab was just made, before it is shown: the shell puts the caret where the file was left.</summary>
+    public Action<EditorTab>? TabMade { get; set; }
+
+    /// <summary>
+    /// Opens a folder in this window, from anywhere (the launch, Open Folder, Open Recent, a new project). The same folder
+    /// again changes nothing.
+    /// </summary>
     public async Task OpenFolderAsync(string folder)
     {
-        folder = Path.GetFullPath(folder);
+        // One spelling per folder ("project/" and "project" are the same place): what is remembered for it is found by this path.
+        folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (folder == Root) return;
         if (BeforeOpenFolder is { } before && !await before(folder)) return;
-        if (!Directory.Exists(folder)) return;
-        Root = folder;
-        var node = new ExplorerNode(Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar)), folder, true, null);
-        ExplorerRoot = node;
-        node.IsExpanded = true;
-        Watch(folder);
-        FolderOpened?.Invoke(folder);
+        try
+        {
+            if (!Directory.Exists(folder)) return;
+            Root = folder;
+            var node = new ExplorerNode(Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar)), folder, true, null);
+            ExplorerRoot = node;
+            node.IsExpanded = true;
+            Watch(folder);
+            FolderOpened?.Invoke(folder);
+        }
+        finally
+        {
+            if (AfterOpenFolder is { } after) await after(folder);
+        }
+
         await RebuildIndexAsync();
     }
 
@@ -367,17 +396,60 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         if (stamp == tab.LastWriteUtc) return;
         if (tab.IsDirty)
         {
-            _notices.Post(new Notice($"conflict:{path}", $"{tab.Title} changed on disk while you were editing it", NoticeKind.Warning, $"tab/{path}"));
+            if (await ChangedOnDiskAsync(tab)) TellChangedOnDisk(tab);
             return;
         }
 
         var loaded = await TextFile.ReadAsync(path, true, CancellationToken.None);
         if (loaded.Kind != FileKind.Text) return;
         var (rope, lineBreak) = await Task.Run(() => TextLoading.Normalize(loaded.Text));
+        if (tab.IsDirty) return; // typed in while the file was read
         tab.Document.LineBreak = lineBreak;
         tab.Document.ReplaceAll(rope);
         tab.Document.MarkSaved();
-        tab.LastWriteUtc = loaded.LastWriteUtc;
+        tab.OnDisk(loaded.LastWriteUtc, tab.Document.Text);
+    }
+
+    /// <summary>The notice key of a file whose unsaved text and text on disk have both changed.</summary>
+    public static string ChangedOnDiskKey(string path) => $"conflict:{path}";
+
+    /// <summary>The route that shows a file's text on disk beside the tab's.</summary>
+    public const string CompareRoute = "compare/";
+
+    private void TellChangedOnDisk(EditorTab tab) => _notices.Post(new Notice(ChangedOnDiskKey(tab.Path!), $"{tab.Title} has changed on disk since you started editing it", NoticeKind.Warning,
+        CompareRoute + tab.Path, Detail: "Saving will ask before it replaces what is on disk. Click to compare the two versions."));
+
+    /// <summary>
+    /// Whether the file now holds text this tab has neither read nor written: another program wrote it, a branch was checked
+    /// out, or unsaved text came back over a file that has moved on. A new time alone is no change (a file that was only
+    /// touched holds what the tab last saw), so the text decides; the tab then takes the new time.
+    /// </summary>
+    internal static async Task<bool> ChangedOnDiskAsync(EditorTab tab)
+    {
+        if (tab.Path is not { } path) return false;
+        var known = tab.LastWriteUtc;
+        var saved = tab.SavedText;
+        var current = tab.Document.Text;
+        try
+        {
+            var (changed, stamp, onDisk) = await Task.Run(async () =>
+            {
+                if (!File.Exists(path)) return (false, default(DateTime), (Rope?)null);
+                var now = File.GetLastWriteTimeUtc(path);
+                if (now == known) return (false, now, null);
+                var loaded = await TextFile.ReadAsync(path, true, CancellationToken.None);
+                if (loaded.Kind != FileKind.Text) return (true, now, null);
+                var disk = TextLoading.Normalize(loaded.Text).Text;
+                if (saved is not null && saved.SameText(disk)) return (false, loaded.LastWriteUtc, saved);
+                return current.SameText(disk) ? (false, loaded.LastWriteUtc, disk) : (true, now, null);
+            });
+            if (!changed && onDisk is not null && tab.LastWriteUtc == known) tab.OnDisk(stamp, onDisk);
+            return changed;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false; // unreadable: the write that follows says why
+        }
     }
 
     // ── Opening ──────────────────────────────────────────────────────────────────────────────────
@@ -449,8 +521,10 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         var tab = new EditorTab(path, document, language, encoding, loaded.LastWriteUtc)
         {
             IsPreview = preview && Settings.EnablePreview, EditorConfig = config, Indentation = indentation, IndentationRead = true, FocusOnShow = focus,
+            SavedText = document.Text,
         };
         Track(tab);
+        TabMade?.Invoke(tab);
         group.Add(tab);
         return tab;
     }
@@ -535,11 +609,39 @@ public sealed partial class Workbench : ObservableObject, IDisposable
 
     // ── Saving and closing ───────────────────────────────────────────────────────────────────────
 
-    /// <summary>Saves a tab; one never saved asks for a name. Returns false when nothing was saved.</summary>
-    public async Task<bool> SaveAsync(EditorTab tab, WickedSettingsView? settings = null, bool auto = false)
+    /// <summary>Shows a tab's text beside the file's text on disk (Compare Active File with Saved); the shell provides it.</summary>
+    public Action<EditorTab>? CompareWithSaved { get; set; }
+
+    /// <summary>
+    /// Saves a tab; one never saved asks for a name. Returns false when nothing was saved. A file that has changed on disk
+    /// since the tab read it is not written over unasked (<paramref name="overwrite"/>: the user already chose to).
+    /// </summary>
+    public async Task<bool> SaveAsync(EditorTab tab, WickedSettingsView? settings = null, bool auto = false, bool overwrite = false)
     {
         if (tab.ViewFactory is not null) return false; // a diff or another view: nothing of its own to save
         if (tab.Path is null) return await SaveAsAsync(tab, settings);
+        if (!overwrite && await ChangedOnDiskAsync(tab))
+        {
+            if (tab.IsDirty)
+            {
+                // An automatic save never decides between two versions; a save made by hand offers the choice.
+                if (auto || Dialogs is null)
+                {
+                    TellChangedOnDisk(tab);
+                    return false;
+                }
+
+                var choice = await Dialogs.AskChoiceAsync($"{tab.Title} has changed on disk since you started editing it.",
+                    "Saving will replace what's on disk with your version. If you aren't sure which one to keep, compare them first.", "Compare", "Overwrite");
+                if (choice == SaveChoice.Save) CompareWithSaved?.Invoke(tab);
+                if (choice != SaveChoice.DontSave) return false;
+            }
+            else
+            {
+                await ReloadIfChangedAsync(tab); // nothing of the user's to lose: the tab follows the file first
+            }
+        }
+
         // The project's .editorconfig has the last word on tidying a file it governs.
         settings = new WickedSettingsView(
             tab.EditorConfig.TrimTrailingWhitespace ?? settings?.TrimTrailingWhitespace ?? false,
@@ -559,7 +661,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         var text = await Task.Run(() => Edits.ForSaving(snapshot));
         try
         {
-            tab.LastWriteUtc = await TextFile.WriteAsync(path, text, tab.Encoding, CancellationToken.None);
+            tab.OnDisk(await TextFile.WriteAsync(path, text, tab.Encoding, CancellationToken.None), snapshot.Text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -569,7 +671,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
 
         if (ReferenceEquals(doc.Text, snapshot.Text)) doc.MarkSaved();
         if (Path.GetFileName(path) == ".editorconfig") EditorConfigResolver.Disk.Invalidate(Path.GetDirectoryName(path));
-        _notices.Clear($"conflict:{path}");
+        _notices.Clear(ChangedOnDiskKey(path));
         _notices.Post(new Notice($"saved:{path}", $"Saved {tab.Title}", NoticeKind.Success));
         Saved?.Invoke(tab);
         return true;
@@ -581,7 +683,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         var path = await Dialogs.PickSaveFileAsync(tab.Title);
         if (path is null) return false;
         tab.Renamed(path);
-        return await SaveAsync(tab, settings);
+        return await SaveAsync(tab, settings, overwrite: true); // the save dialog has asked about a file that is there already
     }
 
     /// <summary>Closes a tab, asking about unsaved changes. Returns false when the user canceled.</summary>

@@ -527,6 +527,12 @@ public sealed class TextView
         Height = height;
         ScrollTo(ScrollX, ScrollY);
         // A reveal asked for before the view had a size (a file opened at a line) happens now that it has one.
+        if (height > 0 && _pendingTop is { } top)
+        {
+            _pendingTop = null;
+            ShowAtTop(top);
+        }
+
         if (height > 0 && _pendingReveal is { } pending)
         {
             _pendingReveal = null;
@@ -535,6 +541,20 @@ public sealed class TextView
     }
 
     private (int Offset, bool Upstream, bool Center)? _pendingReveal;
+    private int? _pendingTop;
+
+    /// <summary>Scrolls so that <paramref name="line"/> is the first in view (a file opened again where it was left); like a reveal, it waits for a size.</summary>
+    public void ShowAtTop(int line)
+    {
+        if (Height <= 0)
+        {
+            _pendingTop = line;
+            return;
+        }
+
+        line = Math.Clamp(line, 0, Math.Max(0, Document.Text.LineCount - 1));
+        ScrollTo(ScrollX, Place(line, 0, false).Row * LineHeight);
+    }
 
     /// <summary>
     /// A jump's reveal (go to definition, a problem, a search result, -g on the command line), as VS Code's: a place already in
