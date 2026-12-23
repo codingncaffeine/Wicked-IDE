@@ -779,13 +779,36 @@ public sealed partial class ModelServices : IAsyncDisposable
         Changed?.Invoke(next);
     }
 
-    public async ValueTask DisposeAsync()
+    private Task? _disposed;
+
+    /// <summary>
+    /// Stops the update checks, the engine and the downloads. It may be asked for more than once, and by two callers at the
+    /// same time (the window going away, and whoever made the services): the work is done once and every caller waits for it.
+    /// </summary>
+    public ValueTask DisposeAsync()
     {
-        await Updates.DisposeAsync().ConfigureAwait(false);
-        await Embedder.DisposeAsync().ConfigureAwait(false);
-        await Runtime.DisposeAsync().ConfigureAwait(false);
-        Conversations.Dispose();
-        await Downloads.DisposeAsync().ConfigureAwait(false);
+        if (Volatile.Read(ref _disposed) is { } done) return new ValueTask(done);
+        var mine = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (Interlocked.CompareExchange(ref _disposed, mine.Task, null) is { } first) return new ValueTask(first);
+        return new ValueTask(Once());
+
+        async Task Once()
+        {
+            try
+            {
+                await Updates.DisposeAsync().ConfigureAwait(false);
+                await Embedder.DisposeAsync().ConfigureAwait(false);
+                await Runtime.DisposeAsync().ConfigureAwait(false);
+                Conversations.Dispose();
+                await Downloads.DisposeAsync().ConfigureAwait(false);
+                mine.SetResult();
+            }
+            catch (Exception ex)
+            {
+                mine.SetException(ex);
+                throw;
+            }
+        }
     }
 
     /// <summary>Progress delivered on the reporting thread (Progress&lt;T&gt; would post it to the pool, out of order).</summary>
