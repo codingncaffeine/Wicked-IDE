@@ -98,6 +98,15 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         OutsideAgents = new Wicked.App.Assistant.OutsideAgents(this);
         Chat = new ChatViewModel(Assistant, new ShellChatHost(this));
         Models.AttachRuntime(Chat.Runtime);
+        Models.UseInChatRequested += id =>
+        {
+            if (Chat.UseModel(id)) AssistantVisible = true;
+        };
+        Chat.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatViewModel.SelectedModel)) Models.ChatModelId = Chat.SelectedModel?.Id;
+        };
+        Models.ChatModelId = Chat.SelectedModel?.Id;
         ProjectIndex = new Wicked.App.Assistant.ProjectIndexing(Workbench, Assistant, paths, () => Settings, _post);
         Snippets = new SnippetLibrary(Path.Combine(paths.Config, "snippets"));
         Workbench.Snippets = Snippets;
@@ -640,7 +649,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         RestorePanel();
         ShowRecent();
         _ = Models.StartAsync(AllowNetwork);
-        _ = Chat.StartAsync(_session.ChatConversation);
+        _ = Chat.StartAsync(_session.ChatConversation, _session.ChatModel);
         // A launch naming a folder, or asking for a window of its own, starts from it rather than from the last session.
         var restore = launch is null || (launch.Folders.Count == 0 && !launch.NewWindow);
         if (restore && Settings.RestoreSession && _session.LastFolder is { } folder && Directory.Exists(folder))
@@ -679,7 +688,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             _session = _session with { OpenFiles = new Dictionary<string, List<string>>(_session.OpenFiles) { [root] = files } };
         }
 
-        _session = _session with { PanelVisible = BottomPanel.IsVisible, PanelTab = BottomPanel.Active?.Id, PanelHeight = BottomPanel.Height, ChatConversation = Chat.OpenConversation };
+        _session = _session with { PanelVisible = BottomPanel.IsVisible, PanelTab = BottomPanel.Active?.Id, PanelHeight = BottomPanel.Height, ChatConversation = Chat.OpenConversation, ChatModel = Chat.ChosenModel ?? _session.ChatModel };
         // One write at a time, each with the newest state: of two at once, the older could be the one that stays.
         await _savingSession.WaitAsync();
         var session = _session;

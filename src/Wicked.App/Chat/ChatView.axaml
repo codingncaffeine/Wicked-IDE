@@ -24,6 +24,67 @@
     </Grid>
     </Border>
 
+    <!-- ── The model this chat uses, always in sight under the title: a click lists the others. ── -->
+    <Border DockPanel.Dock="Top" Name="ModelBar" Padding="10,8" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
+      <Button Name="ModelChip" Classes="picker" ToolTip.Tip="Choose the model that answers in this chat" AutomationProperties.Name="Model">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="7">
+          <shell:Icon Data="{StaticResource Icon.Cpu}" Size="14" />
+          <TextBlock Grid.Column="1" Text="Model" Classes="muted" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="2" Name="ModelChipText" Text="{Binding ModelLabel}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Column="3" Name="ModelChipState" Text="{Binding SelectedModel.ShortState, FallbackValue=''}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" MaxWidth="130" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <shell:Icon Grid.Column="4" Data="{StaticResource Icon.ChevronDown}" Size="13" />
+        </Grid>
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedLeft" ShowMode="Standard" Opening="OnModelFlyoutOpening">
+            <StackPanel Width="300" Spacing="2">
+              <TextBlock Classes="heading" Text="MODELS ON THIS PC" Margin="4,2,4,2" IsVisible="{Binding HasModels}" />
+              <ItemsControl Name="ModelList" ItemsSource="{Binding Models}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="chat:ModelChoice">
+                    <Button Classes="menurow" Click="OnMenuRowClick" Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Name}">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Ellipse Classes="state" Classes.loaded="{Binding IsLoaded}" Classes.loading="{Binding IsLoading}" Classes.failed="{Binding IsFailed}" />
+                        <StackPanel Grid.Column="1">
+                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding StateText}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <shell:Icon Grid.Column="2" Data="{StaticResource Icon.Check}" Size="13" Foreground="{DynamicResource Brush.Accent}" IsVisible="{Binding IsSelected}" />
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Name="OutsideAgentSection" IsVisible="{Binding HasOutsideAgents}" Spacing="2">
+                <TextBlock Classes="heading" Text="CODING AGENTS ON THIS PC" Margin="4,8,4,2" />
+                <ItemsControl Name="OutsideAgentList" ItemsSource="{Binding OutsideAgents}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="chat:ModelChoice">
+                      <Button Classes="menurow" Click="OnMenuRowClick" Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Name}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <shell:Icon Data="{StaticResource Icon.Bot}" Size="13" />
+                          <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding StateText}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <shell:Icon Grid.Column="2" Data="{StaticResource Icon.Check}" Size="13" Foreground="{DynamicResource Brush.Accent}" IsVisible="{Binding IsSelected}" />
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              <Button Name="OpenModelsFromChip" Classes="menurow" Click="OnMenuRowClick" Command="{Binding ShowModelsCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <shell:Icon Data="{StaticResource Icon.Boxes}" Size="13" />
+                  <TextBlock Text="Get more models…" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+    </Border>
+
     <!-- ── The composer, as the AI editors set it: a rounded box at the foot of the panel. ── -->
     <Border DockPanel.Dock="Bottom" Name="ComposerBox" Margin="10" Padding="10,8" CornerRadius="10" DragDrop.AllowDrop="True"
             Background="{DynamicResource Brush.Raised}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
@@ -77,62 +138,6 @@
                    FontSize="{DynamicResource Font.Size.Small}" IsVisible="{Binding ComposerNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
-          <!-- The model chip: switches the model, mid-conversation too. -->
-          <Button Name="ModelChip" Classes="chipbutton" ToolTip.Tip="Model for this chat" AutomationProperties.Name="Model">
-            <StackPanel Orientation="Horizontal" Spacing="5">
-              <shell:Icon Data="{StaticResource Icon.Cpu}" Size="12" />
-              <TextBlock Name="ModelChipText" Text="{Binding ModelLabel}" FontSize="{DynamicResource Font.Size.Small}" MaxWidth="150" TextTrimming="CharacterEllipsis" />
-              <shell:Icon Data="{StaticResource Icon.ChevronDown}" Size="10" />
-            </StackPanel>
-            <Button.Flyout>
-              <Flyout Placement="TopEdgeAlignedLeft" ShowMode="Standard" Opening="OnModelFlyoutOpening">
-                <StackPanel Width="280" Spacing="2">
-                  <ItemsControl Name="ModelList" ItemsSource="{Binding Models}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="chat:ModelChoice">
-                        <Button Classes="menurow" Click="OnMenuRowClick" Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Name}">
-                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                            <Ellipse Classes="state" Classes.loaded="{Binding IsLoaded}" Classes.loading="{Binding IsLoading}" Classes.failed="{Binding IsFailed}" />
-                            <StackPanel Grid.Column="1">
-                              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Text="{Binding StateText}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                            <shell:Icon Grid.Column="2" Data="{StaticResource Icon.Check}" Size="13" Foreground="{DynamicResource Brush.Accent}" IsVisible="{Binding IsSelected}" />
-                          </Grid>
-                        </Button>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <StackPanel Name="OutsideAgentSection" IsVisible="{Binding HasOutsideAgents}" Spacing="2">
-                    <TextBlock Classes="heading" Text="CODING AGENTS ON THIS PC" Margin="4,8,4,2" />
-                    <ItemsControl Name="OutsideAgentList" ItemsSource="{Binding OutsideAgents}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="chat:ModelChoice">
-                          <Button Classes="menurow" Click="OnMenuRowClick" Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Name}">
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                              <shell:Icon Data="{StaticResource Icon.Bot}" Size="13" />
-                              <StackPanel Grid.Column="1">
-                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding StateText}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextTrimming="CharacterEllipsis" />
-                              </StackPanel>
-                              <shell:Icon Grid.Column="2" Data="{StaticResource Icon.Check}" Size="13" Foreground="{DynamicResource Brush.Accent}" IsVisible="{Binding IsSelected}" />
-                            </Grid>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                  <Button Name="OpenModelsFromChip" Classes="menurow" Click="OnMenuRowClick" Command="{Binding ShowModelsCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <shell:Icon Data="{StaticResource Icon.Boxes}" Size="13" />
-                      <TextBlock Text="Manage models…" />
-                    </StackPanel>
-                  </Button>
-                </StackPanel>
-              </Flyout>
-            </Button.Flyout>
-          </Button>
-
           <!-- The system prompt this chat keeps. -->
           <Button Grid.Column="1" Name="PromptChip" Classes="chipbutton" HorizontalAlignment="Left" IsVisible="{Binding ShowsPrompt}" ToolTip.Tip="System prompt for this chat" AutomationProperties.Name="System prompt">
             <!-- A grid, not a stack: the label trims when the row is narrow (this chip is the one that gives way). -->

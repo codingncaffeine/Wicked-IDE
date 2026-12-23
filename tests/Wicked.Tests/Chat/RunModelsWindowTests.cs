@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Wicked.App.Chat;
 using Wicked.App.ViewModels;
 using Wicked.Core.Chat;
@@ -133,6 +134,23 @@ public sealed class RunModelsWindowTests
             // The chat's model chip shows the same state.
             Assert.Equal("Tiny Coder", shell.Chat.SelectedModel!.Name);
             Assert.Equal(RunState.Failed, shell.Chat.SelectedModel.State);
+
+            // The list says which model the chat uses, and gives the chat another one with a button that says so.
+            Button? Use() => window.GetVisualDescendants().OfType<Button>().SingleOrDefault(b => b.Name == "UseInChat" && b.IsEffectivelyVisible);
+            bool Marked() => window.GetVisualDescendants().OfType<StackPanel>().Any(b => b.Name == "InChatMark" && b.IsEffectivelyVisible);
+            Assert.True(Marked() && Use() is null);
+            chat.Runtime.FailLoadsWith = null;
+            chat.Runtime.Set(FakeRuntime.Model(Coder, "Tiny Coder", RunState.Unloaded), FakeRuntime.Model("test/other", "Other"));
+            Assert.True(Ui.PumpUntil(() => shell.Chat.Models.Count == 2, 5));
+            Assert.True(shell.Chat.UseModel("test/other"));
+            Assert.True(Ui.PumpUntil(() => Use() is not null && !Marked(), 5), "no way to use the model in the chat");
+            shell.AssistantVisible = false;
+            Ui.Pump(0.2);
+            ModelsUi.Shot(window, "models-use-in-chat");
+            Input.Click(window, Use()!);
+            Assert.Equal("Tiny Coder", shell.Chat.SelectedModel!.Name);
+            Assert.True(shell.AssistantVisible);
+            Assert.True(Ui.PumpUntil(() => Marked() && Use() is null, 5));
             window.Close();
             return 0;
         });

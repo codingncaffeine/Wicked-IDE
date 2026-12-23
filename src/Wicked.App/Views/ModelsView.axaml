@@ -22,6 +22,12 @@
             <Ellipse Classes="state" Classes.loaded="{Binding IsLoaded}" Classes.loading="{Binding IsLoading}" Classes.failed="{Binding IsFailed}" />
             <TextBlock Name="RunStateText" Text="{Binding StateText}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextWrapping="Wrap" MaxWidth="190" />
           </StackPanel>
+          <Button Name="UseInChat" Classes="accent-soft" Content="Use in chat" Command="{Binding UseInChatCommand}" IsVisible="{Binding CanUseInChat}" Padding="8,3" Margin="0,4,0,0"
+                  FontSize="{DynamicResource Font.Size.Small}" ToolTip.Tip="Answer the open chat with this model" />
+          <StackPanel Name="InChatMark" Orientation="Horizontal" Spacing="5" IsVisible="{Binding InChat}" Margin="0,4,0,0">
+            <shell:Icon Data="{StaticResource Icon.Check}" Size="12" Foreground="{DynamicResource Brush.Accent}" />
+            <TextBlock Text="Used in this chat" FontSize="{DynamicResource Font.Size.Small}" Classes="secondary" />
+          </StackPanel>
           <ProgressBar Height="3" MinHeight="3" Minimum="0" Maximum="1" Value="{Binding LoadProgress}" IsIndeterminate="{Binding !LoadProgressKnown}"
                        IsVisible="{Binding IsLoading}" Margin="0,3,0,0" />
         </StackPanel>
@@ -120,10 +126,34 @@
         </Grid>
       </Border>
 
+      <Border Classes="divider" IsVisible="{Binding !!Installed.Count}" />
+      <!-- What is on this PC comes first: it is what a person with models comes here for. -->
+      <StackPanel Name="InstalledSection" Spacing="6" IsVisible="{Binding !!Installed.Count}">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="heading" Text="YOUR MODELS" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Name="CheckUpdates" Classes="quiet" Command="{Binding CheckUpdatesCommand}" IsEnabled="{Binding !CheckingUpdates}"
+                  ToolTip.Tip="Look for newer uploads of the models you have" Padding="6,3">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <shell:Icon Data="{StaticResource Icon.RefreshCw}" Size="12" />
+              <TextBlock Text="Check for updates" FontSize="{DynamicResource Font.Size.Small}" />
+            </StackPanel>
+          </Button>
+        </Grid>
+        <TextBlock Name="UpdateStatus" Classes="muted" Text="{Binding UpdateStatus}" FontSize="{DynamicResource Font.Size.Small}" TextWrapping="Wrap"
+                   IsVisible="{Binding UpdateStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl Name="InstalledList" ItemsSource="{Binding ChatInstalled}" ItemTemplate="{StaticResource InstalledRowTemplate}" />
+        <StackPanel Name="CompletionSection" Spacing="4" Margin="0,8,0,0" IsVisible="{Binding !!CompletionInstalled.Count}">
+          <TextBlock Classes="heading" Text="CODE COMPLETION ONLY" />
+          <TextBlock Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextWrapping="Wrap"
+                     Text="These fill in code as you type in the editor. They cannot chat, so the chat does not list them." />
+          <ItemsControl Name="CompletionList" ItemsSource="{Binding CompletionInstalled}" ItemTemplate="{StaticResource InstalledRowTemplate}" />
+        </StackPanel>
+      </StackPanel>
+
       <Border Classes="divider" />
       <!-- Recommended -->
       <StackPanel Spacing="8">
-        <TextBlock Classes="heading" Text="CHAT MODELS FOR THIS PC" />
+        <TextBlock Classes="heading" Text="RECOMMENDED FOR THIS PC" />
         <TextBlock Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextWrapping="Wrap"
                    Text="Conversation models: they answer questions, chat, and work as the agent in your project." />
         <TextBlock Classes="muted" Text="Finding the best fit…" IsVisible="{Binding !Ready}" />
@@ -143,31 +173,6 @@
           <ItemsControl Name="CompletionPickList" ItemsSource="{Binding CompletionPicks}" ItemTemplate="{StaticResource PickCardTemplate}" />
           <TextBlock Name="CompletionPickNote" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextWrapping="Wrap" Text="{Binding CompletionPickNote}"
                      IsVisible="{Binding CompletionPickNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        </StackPanel>
-      </StackPanel>
-
-      <Border Classes="divider" />
-      <!-- Installed -->
-      <StackPanel Spacing="6">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Classes="heading" Text="INSTALLED" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Name="CheckUpdates" Classes="quiet" Command="{Binding CheckUpdatesCommand}" IsEnabled="{Binding !CheckingUpdates}"
-                  ToolTip.Tip="Look for newer uploads of the models you have" Padding="6,3">
-            <StackPanel Orientation="Horizontal" Spacing="5">
-              <shell:Icon Data="{StaticResource Icon.RefreshCw}" Size="12" />
-              <TextBlock Text="Check for updates" FontSize="{DynamicResource Font.Size.Small}" />
-            </StackPanel>
-          </Button>
-        </Grid>
-        <TextBlock Name="UpdateStatus" Classes="muted" Text="{Binding UpdateStatus}" FontSize="{DynamicResource Font.Size.Small}" TextWrapping="Wrap"
-                   IsVisible="{Binding UpdateStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        <TextBlock Classes="muted" Text="Nothing yet." IsVisible="{Binding !Installed.Count}" />
-        <ItemsControl Name="InstalledList" ItemsSource="{Binding ChatInstalled}" ItemTemplate="{StaticResource InstalledRowTemplate}" />
-        <StackPanel Name="CompletionSection" Spacing="4" Margin="0,8,0,0" IsVisible="{Binding !!CompletionInstalled.Count}">
-          <TextBlock Classes="heading" Text="CODE COMPLETION ONLY" />
-          <TextBlock Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextWrapping="Wrap"
-                     Text="These fill in code as you type in the editor. They cannot chat, so the chat does not list them." />
-          <ItemsControl Name="CompletionList" ItemsSource="{Binding CompletionInstalled}" ItemTemplate="{StaticResource InstalledRowTemplate}" />
         </StackPanel>
       </StackPanel>
 

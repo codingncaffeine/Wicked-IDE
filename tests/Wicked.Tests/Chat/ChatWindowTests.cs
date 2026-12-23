@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia;
+using Avalonia.VisualTree;
 using Wicked.Core.Chat;
 using Wicked.Tests.Models;
 
@@ -145,6 +147,38 @@ public sealed class ChatWindowTests
             Assert.Equal(["uno", "You said: uno"], shell.Chat.Messages.Select(m => m.Text));
             Assert.Equal(["uno"], world.Engine.Requests[2].Messages.Select(m => m.Content));
             window.Close();
+            return 0;
+        });
+    }
+
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheModelPickerIsUnderTheTitleAndTheChoiceIsKeptForTheNextStart()
+    {
+        using var profile = new TempProfile();
+        var world = WorldWithModels();
+        await Ui.Run(() =>
+        {
+            var (window, shell) = world.Start(profile.Paths);
+            Assert.True(Ui.PumpUntil(() => shell.Chat.SelectedModel is not null, 5));
+            var picker = ChatUi.Control<Button>(window, "ModelChip");
+            var chat = window.GetVisualDescendants().OfType<Wicked.App.Chat.ChatView>().Single();
+            var place = picker.TranslatePoint(default, chat)!.Value;
+            // As wide as the chat and above everything said in it, with its state in words that ask nothing of the user.
+            Assert.True(place.Y < 80 && picker.Bounds.Width > chat.Bounds.Width - 30, $"at {place}, {picker.Bounds.Width} of {chat.Bounds.Width}");
+            Assert.Equal("Ready", ChatUi.Control<TextBlock>(window, "ModelChipState").Text);
+            ChatUi.ChooseModel(window, "Beta Vision");
+            Assert.Equal("Beta Vision", ChatUi.Control<TextBlock>(window, "ModelChipText").Text);
+            ModelsUi.Shot(window, "chat-model-picker");
+            var saved = shell.SaveSessionAsync();
+            Assert.True(Ui.PumpUntil(() => saved.IsCompleted, 5));
+            window.Close();
+
+            // Nothing was said, so the next start opens a fresh chat: with the model picked, not the first one loaded.
+            var (again, second) = world.Start(profile.Paths);
+            var started = second.StartAsync();
+            Assert.True(Ui.PumpUntil(() => started.IsCompleted && second.Chat.SelectedModel?.Name == "Beta Vision", 10), second.Chat.SelectedModel?.Name);
+            again.Close();
             return 0;
         });
     }

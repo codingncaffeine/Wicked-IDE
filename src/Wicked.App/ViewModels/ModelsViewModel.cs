@@ -125,7 +125,7 @@ public sealed partial class InstalledRow(string id, ModelsViewModel owner) : Obs
 
     /// <summary>The runtime's view of this model, or null when it does not list it (nothing to load it with).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanRun), nameof(CanLoad), nameof(CanUnload), nameof(IsLoading), nameof(IsLoaded), nameof(IsFailed), nameof(StateText), nameof(HasState))]
+    [NotifyPropertyChangedFor(nameof(CanUseInChat), nameof(CanRun), nameof(CanLoad), nameof(CanUnload), nameof(IsLoading), nameof(IsLoaded), nameof(IsFailed), nameof(StateText), nameof(HasState))]
     private RunningModel? _run;
 
     [ObservableProperty]
@@ -133,6 +133,16 @@ public sealed partial class InstalledRow(string id, ModelsViewModel owner) : Obs
     private string? _loadError;
 
     public bool CanRun => Run is not null;
+
+    /// <summary>This is the model the open chat uses.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUseInChat))]
+    private bool _inChat;
+
+    public bool CanUseInChat => Run is { Chats: true } && !InChat;
+
+    [RelayCommand]
+    private void UseInChat() => owner.UseInChat(this);
 
     public bool HasState => Run is not null;
 
@@ -243,6 +253,27 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
 
     private IModelRuntime? _runtime;
 
+    /// <summary>"Use in chat" on an installed model: the id the runtime knows it by.</summary>
+    public event Action<string>? UseInChatRequested;
+
+    internal void UseInChat(InstalledRow row) => UseInChatRequested?.Invoke(row.RunId);
+
+    /// <summary>The model the open chat uses, marked in the installed list.</summary>
+    public string? ChatModelId
+    {
+        get;
+        set
+        {
+            field = value;
+            MarkChatModel();
+        }
+    }
+
+    private void MarkChatModel()
+    {
+        foreach (var row in Installed) row.InChat = ChatModelId is { } id && (id == row.Id || id.StartsWith(row.Id + ":", StringComparison.Ordinal));
+    }
+
     /// <summary>The runtime that loads and unloads models. Its changes arrive on a worker and are applied here, on the UI thread.</summary>
     public void AttachRuntime(IModelRuntime runtime)
     {
@@ -276,6 +307,7 @@ public sealed partial class ModelsViewModel : ObservableObject, IAsyncDisposable
         if (_runtime is null) return;
         var snapshot = _runtime.Models;
         foreach (var row in Installed) row.SetRun(RunFor(snapshot, row.Id));
+        MarkChatModel();
         var loaded = snapshot.Where(m => m.State is RunState.Loaded or RunState.Sleeping).ToList();
         var loading = snapshot.FirstOrDefault(m => m.State == RunState.Loading);
         var failed = snapshot.FirstOrDefault(m => m.State == RunState.Failed);

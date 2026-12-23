@@ -211,7 +211,7 @@ public partial class MainWindow : Window, IWorkbenchDialogs, Wicked.App.Editor.I
         columns[SideColumn + 1].Width = new GridLength(_shell.SidebarVisible ? 6 : 0);
         columns[AssistantColumn].Width = _shell.AssistantVisible ? _assistantWidth : new GridLength(0);
         columns[AssistantColumn - 1].Width = new GridLength(_shell.AssistantVisible ? 6 : 0);
-        columns[0].Width = new GridLength(_shell.ShowRail ? 52 : 0); // the rail, hidden in Zen Mode
+        columns[0].Width = new GridLength(_shell.ShowRail ? 66 : 0); // the rail, hidden in Zen Mode
     }
 
     private DateTime _lastEscape;

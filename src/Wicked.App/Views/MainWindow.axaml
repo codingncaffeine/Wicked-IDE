@@ -102,7 +102,7 @@
       <!-- ── Body: the rail on the ground, then the floating panels. ── -->
       <Grid Grid.Row="1" Name="Body" Margin="0,0,6,0">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="52" />
+          <ColumnDefinition Width="66" />
           <ColumnDefinition Width="260" MinWidth="0" />
           <ColumnDefinition Width="6" />
           <ColumnDefinition Width="*" MinWidth="320" />
@@ -115,42 +115,42 @@
         <DockPanel Name="Rail" Margin="0,2,0,8" IsVisible="{Binding ShowRail}">
           <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Center">
             <Button Name="RailSettings" Classes="rail" ToolTip.Tip="Settings (Ctrl+,)" Command="{Binding OpenSettingsCommand}">
-              <shell:Icon Data="{StaticResource Icon.Settings}" Size="19" />
+              <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.Settings}" Size="19" /><TextBlock Classes="railname" Text="Settings" /></StackPanel>
             </Button>
           </StackPanel>
           <StackPanel Spacing="4" HorizontalAlignment="Center">
             <Button Name="RailExplorer" Classes="rail" Classes.active="{Binding IsExplorer}" ToolTip.Tip="Explorer (Ctrl+Shift+E)"
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.Explorer}">
-              <shell:Icon Data="{StaticResource Icon.Files}" Size="19" />
+              <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.Files}" Size="19" /><TextBlock Classes="railname" Text="Files" /></StackPanel>
             </Button>
             <Button Name="RailSearch" Classes="rail" Classes.active="{Binding IsSearch}" ToolTip.Tip="Search (Ctrl+Shift+F)"
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.Search}">
-              <shell:Icon Data="{StaticResource Icon.Search}" Size="19" />
+              <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.Search}" Size="19" /><TextBlock Classes="railname" Text="Search" /></StackPanel>
             </Button>
             <Button Name="RailSourceControl" Classes="rail" Classes.active="{Binding IsSourceControl}" ToolTip.Tip="Source control (Ctrl+Shift+G)"
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.SourceControl}">
-              <shell:Icon Data="{StaticResource Icon.GitBranch}" Size="19" />
+              <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.GitBranch}" Size="19" /><TextBlock Classes="railname" Text="Git" /></StackPanel>
             </Button>
             <Button Name="RailOutline" Classes="rail" Classes.active="{Binding IsOutline}" ToolTip.Tip="Outline: the file's symbols"
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.Outline}">
-              <shell:Icon Data="{StaticResource Icon.ListTree}" Size="19" />
+              <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.ListTree}" Size="19" /><TextBlock Classes="railname" Text="Outline" /></StackPanel>
             </Button>
             <Button Name="RailTesting" Classes="rail" Classes.active="{Binding IsTesting}" ToolTip.Tip="Testing"
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.Testing}">
-              <shell:Icon Data="{StaticResource Icon.FlaskConical}" Size="19" />
+              <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.FlaskConical}" Size="19" /><TextBlock Classes="railname" Text="Tests" /></StackPanel>
             </Button>
             <Button Name="RailDebug" Classes="rail" Classes.active="{Binding IsDebug}" ToolTip.Tip="Run and Debug (Ctrl+Shift+D)"
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.Debug}">
-              <shell:Icon Data="{StaticResource Icon.Bug}" Size="19" />
+              <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.Bug}" Size="19" /><TextBlock Classes="railname" Text="Debug" /></StackPanel>
             </Button>
             <Button Name="RailModels" Classes="rail" Classes.active="{Binding IsModels}" ToolTip.Tip="Models (Ctrl+Shift+M)"
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.Models}">
-              <shell:Icon Data="{StaticResource Icon.Boxes}" Size="19" />
+              <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.Boxes}" Size="19" /><TextBlock Classes="railname" Text="Models" /></StackPanel>
             </Button>
             <!-- Extensions, and the panels extensions add -->
             <Button Name="RailExtensions" Classes="rail" Classes.active="{Binding IsExtensions}" ToolTip.Tip="Extensions (Ctrl+Shift+X)"
                     Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:SidePanel.Extensions}">
-              <shell:Icon Data="{StaticResource Icon.Puzzle}" Size="19" />
+              <StackPanel Spacing="3"><shell:Icon Data="{StaticResource Icon.Puzzle}" Size="19" /><TextBlock Classes="railname" Text="Extensions" /></StackPanel>
             </Button>
             <ItemsControl Name="RailCustomPanels" ItemsSource="{Binding CustomPanels}">
               <ItemsControl.ItemsPanel>

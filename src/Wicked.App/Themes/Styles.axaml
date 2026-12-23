@@ -72,8 +72,8 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Rail.Text}" />
     <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
-    <Setter Property="Width" Value="38" />
-    <Setter Property="Height" Value="38" />
+    <Setter Property="Width" Value="60" />
+    <Setter Property="Height" Value="44" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -81,6 +81,12 @@
   <Style Selector="Button.rail:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+  </Style>
+  <!-- The name under each icon: nobody should have to guess what one opens. -->
+  <Style Selector="TextBlock.railname">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style Selector="Button.rail.active">
     <Setter Property="Foreground" Value="{DynamicResource Brush.Rail.Active.Text}" />
@@ -583,6 +589,21 @@
   </Style>
   <Style Selector="Button.secondary.small, Button.primary.small">
     <Setter Property="Padding" Value="10,4" />
+  </Style>
+  <!-- A drop-down that opens a list of its own: outlined and as wide as its place, so it reads as a choice to make. -->
+  <Style Selector="Button.picker">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Raised}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="10,6" />
+  </Style>
+  <Style Selector="Button.picker:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
   </Style>
   <Style Selector="Button.chipbutton">
     <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />

@@ -24,11 +24,11 @@ public sealed partial class ModelChoice(string id, ChatViewModel owner) : Observ
     private string _name = id;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StateText), nameof(IsLoaded), nameof(IsFailed), nameof(IsLoading))]
+    [NotifyPropertyChangedFor(nameof(StateText), nameof(ShortState), nameof(IsLoaded), nameof(IsFailed), nameof(IsLoading))]
     private RunState _state;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StateText))]
+    [NotifyPropertyChangedFor(nameof(StateText), nameof(ShortState))]
     private double? _progress;
 
     [ObservableProperty]
@@ -60,6 +60,15 @@ public sealed partial class ModelChoice(string id, ChatViewModel owner) : Observ
         RunState.Sleeping => "Sleeping",
         RunState.Failed => Error is { Length: > 0 } e ? $"Failed: {e}" : "Failed",
         _ => "Not loaded",
+    };
+
+    /// <summary>The state in the picker at the top of the chat, where "Not loaded" would read as something the user has to fix.</summary>
+    public string ShortState => Outside is not null ? "" : State switch
+    {
+        RunState.Loaded => "Ready",
+        RunState.Failed => "Failed",
+        RunState.Loading => StateText,
+        _ => "Starts when you send",
     };
 
     [RelayCommand]
@@ -264,7 +273,7 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
 
     public bool IsEmpty => Messages.Count == 0;
 
-    public string ModelLabel => SelectedModel is null ? "No model" : SelectedModel.Name;
+    public string ModelLabel => SelectedModel is null ? "Choose a model" : SelectedModel.Name;
 
     public string ComposerHint => SelectedModel is not null ? "Ask anything · Enter sends · / lists commands"
         : _completionOnly is not null ? "Install a chat model to start chatting" : "Install a model to start chatting";
@@ -285,10 +294,16 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
     /// Lists the saved conversations and reopens the one open when Wicked last closed (<paramref name="reopen"/>): "" keeps a
     /// fresh chat (the user had cleared it), null (nothing recorded) opens the newest, as before.
     /// </summary>
-    public async Task StartAsync(string? reopen = null)
+    public async Task StartAsync(string? reopen = null, string? model = null)
     {
         if (_started) return;
         _started = true;
+        if (model is { Length: > 0 } && ChosenModel is null && Messages.Count == 0)
+        {
+            _modelId = ChosenModel = model;
+            RefreshModels();
+        }
+
         await FindOutsideAgentsAsync();
         IReadOnlyList<ConversationSummary> list;
         try
@@ -358,9 +373,20 @@ public sealed partial class ChatViewModel : ObservableObject, ICodeActions, IDis
         if (SelectedModel?.ContextSize is { } size && _promptTokens > 0) ShowContext(_promptTokens, size);
     }
 
+    /// <summary>"Use in chat" on an installed model: this chat takes it, as picking it in the chat's own list does.</summary>
+    public bool UseModel(string id)
+    {
+        if (Models.FirstOrDefault(m => m.Id == id) is not { } choice) return false;
+        SelectModel(choice);
+        return true;
+    }
+
+    /// <summary>The model the user last picked, for the next start; null until they pick one.</summary>
+    public string? ChosenModel { get; private set; }
+
     internal void SelectModel(ModelChoice choice)
     {
-        _modelId = choice.Id;
+        _modelId = ChosenModel = choice.Id;
         foreach (var m in Models.Concat(OutsideAgents)) m.IsSelected = ReferenceEquals(m, choice);
         SelectedModel = choice;
         ComposerNote = "";
