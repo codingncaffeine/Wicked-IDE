@@ -94,12 +94,51 @@ public static class FileRunner
                 {
                     var compiler = language == "c" ? "cc" : "c++";
                     if (windows) compiler = language == "c" ? "gcc" : "g++";
-                    var output = Path.ChangeExtension(file, windows ? ".exe" : null);
-                    return new FileRunPlan([[compiler, "-g", file, "-o", output], [output]], compiler);
+                    var (program, sources) = NativeProgram(file, language);
+                    var output = Path.ChangeExtension(program, windows ? ".exe" : null);
+                    return new FileRunPlan([[compiler, "-g", .. sources, "-o", output], [output]], compiler);
                 }
 
             default:
                 return null;
+        }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex MainFunction = new(
+        // After its type on the same line, or alone at the very start of one (the type on the line above); an indented
+        // "main(" with nothing before it is a call.
+        @"^(?:[ \t]*(?:(?:int|void|auto|signed|static|extern)[ \t]+)+)?(?:main|wmain|_tmain|WinMain|wWinMain)\s*\(",
+        System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    /// <summary>Whether a C or C++ source is a program of its own: it has a <c>main</c> at the start of a line.</summary>
+    internal static bool DefinesMain(string source) => MainFunction.IsMatch(source);
+
+    /// <summary>
+    /// A C or C++ program is seldom one file. The file that holds <c>main</c> is compiled together with the other sources
+    /// of its folder that are not programs of their own, so a program in main.c and cart.c builds as one. Run from a file
+    /// without a <c>main</c>, the program is the one file of the folder that has it. A folder of separate little programs
+    /// (each file with a <c>main</c>) still builds each one alone. Returns the file the program is named after and what
+    /// to compile; reads the folder's sources, so call it from a worker.
+    /// </summary>
+    internal static (string Program, ImmutableArray<string> Sources) NativeProgram(string file, string language)
+    {
+        string[] extensions = language == "c" ? [".c"] : [".cpp", ".cc", ".cxx", ".c++"];
+        var alone = (file, ImmutableArray.Create(file));
+        try
+        {
+            var folder = Path.GetDirectoryName(Path.GetFullPath(file))!;
+            var others = Directory.EnumerateFiles(folder).Where(f => extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase) && !string.Equals(f, file, StringComparison.Ordinal))
+                .Order(StringComparer.Ordinal).Take(200).ToList();
+            if (others.Count == 0) return alone;
+            var programs = others.Where(f => DefinesMain(File.ReadAllText(f))).ToList();
+            var parts = others.Except(programs);
+            if (DefinesMain(File.ReadAllText(file))) return (file, [file, .. parts]);
+            // Not a program itself: a part of the one program beside it, when there is exactly one.
+            return programs.Count == 1 ? (programs[0], [programs[0], file, .. parts]) : alone;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.RegularExpressions.RegexMatchTimeoutException)
+        {
+            return alone;
         }
     }
 

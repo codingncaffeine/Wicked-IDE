@@ -73,6 +73,44 @@ public sealed class FileRunnerTests
         Assert.Equal([["cc", "-g", file, "-o", output], [output]], Steps(FileRunner.Plan(file, "c", box.Root, false)!));
     }
 
+    /// <summary>A C program is seldom one file: compiled alone, the file with main does not link.</summary>
+    [Fact]
+    public void ACProgramInSeveralFilesIsCompiledAsOne()
+    {
+        using var box = new Sandbox();
+        var main = box.Write("main.c", "#include \"cart.h\"\n\nint main(void) {\n    return total();\n}\n");
+        var cart = box.Write("cart.c", "#include \"cart.h\"\n\nint total(void) { return extra(); }\n");
+        var extra = box.Write("extra.c", "int extra(void) { return 0; }\n");
+        box.Write("cart.h", "int total(void);\nint extra(void);\n");
+        box.Write("notes.cpp", "int another() { return 1; }\n"); // another language's file is not a part of a C program
+        var output = Path.Combine(box.Root, "main");
+
+        // From the file with main: the other sources of the folder with it.
+        Assert.Equal([["cc", "-g", main, cart, extra, "-o", output], [output]], Steps(FileRunner.Plan(main, "c", box.Root, false)!));
+        // From one of its parts: the same program, named after the file with main.
+        Assert.Equal([["cc", "-g", main, cart, extra, "-o", output], [output]], Steps(FileRunner.Plan(cart, "c", box.Root, false)!));
+
+        // A second program in the folder (main on a line of its own, its type on the line above) stays out of the first,
+        // and builds alone with the folder's parts.
+        var tool = box.Write("tool.c", "#include \"cart.h\"\n\nint\nmain (int argc, char **argv)\n{\n  return total();\n}\n");
+        Assert.Equal([["cc", "-g", main, cart, extra, "-o", output], [output]], Steps(FileRunner.Plan(main, "c", box.Root, false)!));
+        Assert.Equal([["cc", "-g", tool, cart, extra, "-o", Path.Combine(box.Root, "tool")], [Path.Combine(box.Root, "tool")]], Steps(FileRunner.Plan(tool, "c", box.Root, false)!));
+        // With two programs beside it, a part does not say which one is meant: it is compiled by itself, as before.
+        Assert.Equal([["cc", "-g", cart, "-o", Path.Combine(box.Root, "cart")], [Path.Combine(box.Root, "cart")]], Steps(FileRunner.Plan(cart, "c", box.Root, false)!));
+    }
+
+    [Theory]
+    [InlineData("int main(void) {\n}\n", true)]
+    [InlineData("int main (int argc, char *argv[])\n{\n}\n", true)]
+    [InlineData("static void helper(void);\n\nint\nmain (void)\n{\n}\n", true)] // the type on the line above
+    [InlineData("auto main() -> int { return 0; }\n", true)]
+    [InlineData("    signed main()\n", true)]
+    [InlineData("int total(void) { return 0; }\n", false)]
+    [InlineData("int main_loop(void);\nint domain(void);\n", false)]
+    [InlineData("// int main(void)\n", false)]
+    [InlineData("void run(void) {\n    main();\n}\n", false)] // a call, not the function
+    public void AFileWithAMainIsAProgramOfItsOwn(string source, bool isProgram) => Assert.Equal(isProgram, FileRunner.DefinesMain(source));
+
     [Fact]
     public void AFileWickedCannotRunHasNoPlan()
     {
