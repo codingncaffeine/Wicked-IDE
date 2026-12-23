@@ -389,6 +389,11 @@
     <Setter Property="Background" Value="{DynamicResource Brush.Button.Hover}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Button.Text}" />
   </Style>
+  <!-- Not ready yet, but still in sight: what the button waits for is beside it (the commit's message). -->
+  <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Muted}" />
+  </Style>
   <Style Selector="Button.secondary">
     <Setter Property="Background" Value="{DynamicResource Brush.Hover}" />
     <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />

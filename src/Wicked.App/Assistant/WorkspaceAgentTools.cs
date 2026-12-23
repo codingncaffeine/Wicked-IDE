@@ -48,7 +48,7 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
             Schema("""{"type":"object","properties":{"path":{"type":"string"},"old_text":{"type":"string"},"new_text":{"type":"string"}},"required":["path","old_text","new_text"]}""")),
         new("create_file", "Create a new file with the given content. To rewrite a file that exists from top to bottom, set overwrite to true.",
             Schema("""{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"},"overwrite":{"type":"boolean","description":"replace the whole of an existing file, optional"}},"required":["path","content"]}""")),
-        new("run_command", "Run a shell command in the project folder (no input; two minutes at most) and get its output and exit code.",
+        new("run_command", "Run a shell command and get its output and exit code (no input; two minutes at most). Every command starts in the project folder: a cd does not carry over to the next one.",
             Schema("""{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}""")),
     ];
 
@@ -76,6 +76,14 @@ public sealed partial class WorkspaceAgentTools(ShellViewModel shell) : IAgentTo
         var active = await Dispatcher.UIThread.InvokeAsync(() => shell.Workbench.ActiveTab?.Path);
         var sb = new StringBuilder();
         sb.Append("The project folder is ").Append(Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar))).Append(" (paths are relative to it).\n");
+        if (!shell.IsRemote)
+        {
+            // A model goes by the versions it was trained on: a new project for a .NET that is not here does not run.
+            sb.Append("Commands run on ").Append(OperatingSystem.IsWindows() ? "Windows, in cmd.exe" : OperatingSystem.IsMacOS() ? "macOS, in /bin/sh" : "Linux, in /bin/sh").Append(".\n");
+            if (await Task.Run(() => Wicked.Core.Run.InstalledSdks.Dotnet(Environment.GetEnvironmentVariable("PATH")), ct) is { } sdk)
+                sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"The .NET SDK here is {sdk}: a new project targets net{sdk.Major}.{sdk.Minor}.\n");
+        }
+
         if (!shell.IsRemote && await Task.Run(() => Wicked.Core.Run.FileRunner.ProjectOf(root), ct) is { } project)
         {
             // Said outright: a program in a folder below makes a plain "dotnet run" fail, and a small model repeats it.

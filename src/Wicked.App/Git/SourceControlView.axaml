@@ -258,7 +258,7 @@
               <DataTemplate DataType="git:ScmFileRow">
                 <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Height="24" Background="Transparent" ToolTip.Tip="{Binding Tooltip}">
                   <Border Width="{Binding Indent}" />
-                  <shell:Icon Grid.Column="1" Margin="0,0,6,0" Size="14" Data="{StaticResource Icon.FileCode}" VerticalAlignment="Center" />
+                  <shell:Icon Grid.Column="1" Margin="0,0,6,0" Size="14" Data="{Binding Name, Converter={x:Static shell:FileIcons.ForName}}" Foreground="{Binding Name, Converter={x:Static shell:FileIcons.Tint}}" VerticalAlignment="Center" />
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <TextBlock Name="FileName" Text="{Binding Name}" TextTrimming="CharacterEllipsis" Classes.deleted="{Binding IsDeleted}" />
                     <TextBlock Text="{Binding Directory}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -374,7 +374,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate DataType="git:CommitFileRow">
                   <Grid ColumnDefinitions="Auto,*,Auto" Height="24" Background="Transparent" ToolTip.Tip="{Binding Tooltip}">
-                    <shell:Icon Margin="10,0,6,0" Size="14" Data="{StaticResource Icon.FileCode}" VerticalAlignment="Center" />
+                    <shell:Icon Margin="10,0,6,0" Size="14" Data="{Binding Name, Converter={x:Static shell:FileIcons.ForName}}" Foreground="{Binding Name, Converter={x:Static shell:FileIcons.Tint}}" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                       <TextBlock Text="{Binding Directory}" Classes="muted" FontSize="{DynamicResource Font.Size.Small}" TextTrimming="CharacterEllipsis" />

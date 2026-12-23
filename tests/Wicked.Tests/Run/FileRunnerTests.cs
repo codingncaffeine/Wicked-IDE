@@ -29,6 +29,19 @@ public sealed class FileRunnerTests
     }
 
     [Fact]
+    public void TheNewestSdkBesideTheDotnetOnThePathIsFound()
+    {
+        using var box = new Sandbox();
+        var name = OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet";
+        box.Write(Path.Combine("net", name), "");
+        foreach (var version in new[] { "9.0.300", "10.0.112", "11.0.100-rc.1", "notes" }) Directory.CreateDirectory(box.Path_(Path.Combine("net", "sdk", version)));
+        Directory.CreateDirectory(box.Path_("empty"));
+        Assert.Equal(new Version(11, 0, 100), InstalledSdks.Dotnet(string.Join(Path.PathSeparator, box.Path_("empty"), box.Path_("net"))));
+        Assert.Null(InstalledSdks.Dotnet(box.Path_("empty")));
+        Assert.Null(InstalledSdks.Dotnet(null));
+    }
+
+    [Fact]
     public void ACSharpFileRunsItsProjectOrOnItsOwn()
     {
         using var box = new Sandbox();

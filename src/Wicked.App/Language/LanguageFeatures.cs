@@ -337,8 +337,9 @@ public sealed partial class LanguageFeatures : ObservableObject, IAsyncDisposabl
         var status = language is null || !_settings.LanguageServers ? null
             : LanguageServerCatalog.For(language).Select(s => _statuses.GetValueOrDefault(s.Id)).Where(s => s is not null).OrderBy(s => s!.State == ServerState.Missing).FirstOrDefault();
         var name = status is not null && LanguageServerCatalog.ById(status.ServerId) is { } spec ? LanguageName(spec) : status?.Name;
-        StatusIsMissing = status?.State == ServerState.Missing;
-        StatusRoute = status is null ? null : StatusIsMissing ? $"lsp/install/{status.ServerId}" : $"output/{ChannelName(status.ServerId)}";
+        var missing = status?.State == ServerState.Missing;
+        StatusIsMissing = missing && !Minor.Contains(status!.ServerId); // said in color only where it matters to the work
+        StatusRoute = status is null ? null : missing ? $"lsp/install/{status.ServerId}" : $"output/{ChannelName(status.ServerId)}";
         StatusText = status?.State switch
         {
             ServerState.Running => status.Name,
