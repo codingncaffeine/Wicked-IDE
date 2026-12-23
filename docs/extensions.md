@@ -316,3 +316,24 @@ There are two ways to install one, both in the Extensions panel:
 
 An installed VS Code extension shows up in the Installed list like any other, and its themes appear in the theme
 picker (Ctrl+K Ctrl+T).
+
+## Firefox and Chrome themes
+
+The theme picker (Ctrl+K Ctrl+T) has an *Import a theme…* entry. Besides a VS Code theme's `.json`, it takes a browser
+theme: a Firefox `.xpi`, a Chrome `.crx`, either one as a `.zip`, or the bare `manifest.json` of an unpacked theme.
+
+A browser theme colors a window, and each of its colors goes to the part of Wicked's window that plays the same role:
+
+| The theme's color | Colors in Wicked |
+| --- | --- |
+| `frame`, `tab_background_text` | the title bar, the side icons, the status bar and the strip behind the tabs |
+| `toolbar`, `toolbar_text` | panels and their text |
+| `tab_selected`, `tab_text` | the active tab |
+| `sidebar`, `sidebar_text` | the side bar, the bottom panel and the assistant |
+| `toolbar_field`, `toolbar_field_border` | text boxes |
+| `ntp_background`, `ntp_text` | the editor |
+| `tab_line`, `toolbar_field_focus` | the accent |
+
+A browser theme says nothing about code, so the code keeps the stock dark or light colors that suit the editor's
+background; you can pick other code colors with *Preferences: Code Colors* in the command palette. A theme's pictures aren't used. Where a theme's
+text color can't be read on a flat panel, Wicked picks one that can.

@@ -171,6 +171,21 @@ public sealed class ThemeService : IDisposable
     /// <summary>Import: a VS Code color theme (or a Wicked one) copied into config/themes; its name, once read.</summary>
     public async Task<string?> ImportAsync(string file)
     {
+        // A Firefox or Chrome theme (its manifest, or the .xpi, .crx or .zip it comes in) is turned into a theme file first.
+        if (BrowserTheme.IsBrowserThemeFile(file) && await Task.Run(() => BrowserTheme.ReadManifest(file)) is { } browser)
+        {
+            var (json, problem) = BrowserTheme.Convert(browser.Manifest, browser.Messages);
+            if (json is null) throw new IOException(problem);
+            var made = WickedTheme.Parse(json);
+            Directory.CreateDirectory(_folder);
+            var slug = new string([.. made.Name.ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')]).Trim('-');
+            var path = Path.Combine(_folder, (slug.Length > 0 ? slug : "browser-theme") + ".json");
+            await Wicked.Core.Files.TextFile.WriteAsync(path, json, Wicked.Core.Files.FileEncoding.Utf8, CancellationToken.None);
+            await LoadUserThemesAsync();
+            return made.Name;
+        }
+
+        if (!file.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) throw new IOException("It is not a VS Code theme (.json) or a Firefox or Chrome theme (manifest.json, .xpi, .crx, .zip).");
         var text = await File.ReadAllTextAsync(file);
         var theme = WickedTheme.Parse(text, file);
         Directory.CreateDirectory(_folder);

@@ -129,7 +129,7 @@ public sealed partial class ShellViewModel
         var items = all.Select(t => new QuickItem(t.Name, t.Path is null ? (t.IsDark ? "dark" : "light") + (t.Name == before ? " · current" : "") : "from config/themes", "",
             () => UpdateSettingsAsync(s => Choose(s, t.Name)),
             () => _ = Preview(t.Name))).ToList();
-        items.Add(new QuickItem("Import a VS Code color theme…", "a theme .json file", "", ImportThemeAsync));
+        items.Add(new QuickItem("Import a theme…", "a VS Code theme .json, or a Firefox or Chrome theme (.xpi, .crx, .zip, manifest.json)", "", ImportThemeAsync));
         var current = Math.Max(0, all.ToList().FindIndex(t => t.Name == before));
         QuickInput.OpenList("Select a color theme (arrows preview it)", items, current, () => _ = Preview(before));
         PaletteRequested?.Invoke("");
@@ -140,7 +140,7 @@ public sealed partial class ShellViewModel
     {
         if (Workbench.Dialogs is not { } dialogs) return;
         var files = await dialogs.PickFilesAsync();
-        if (files.FirstOrDefault(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) is not { } file) return;
+        if (files.FirstOrDefault() is not { } file) return;
         try
         {
             if (await Themes.ImportAsync(file) is { } name) await UpdateSettingsAsync(s => s with { ColorTheme = name });
