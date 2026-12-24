@@ -19,7 +19,7 @@ internal static class WindowFrame
     {
         window.PointerMoved += (_, e) =>
         {
-            window.Cursor = EdgeAt(window, e.GetPosition(window)) switch
+            window.Cursor = EdgeFor(window, e.Source, e.GetPosition(window)) switch
             {
                 WindowEdge.NorthWest => new Cursor(StandardCursorType.TopLeftCorner),
                 WindowEdge.NorthEast => new Cursor(StandardCursorType.TopRightCorner),
@@ -37,7 +37,7 @@ internal static class WindowFrame
         window.AddHandler(InputElement.PointerPressedEvent, (object? _, PointerPressedEventArgs e) =>
         {
             if (!e.GetCurrentPoint(window).Properties.IsLeftButtonPressed) return;
-            if (EdgeAt(window, e.GetPosition(window)) is not { } edge) return;
+            if (EdgeFor(window, e.Source, e.GetPosition(window)) is not { } edge) return;
             e.Handled = true;
             window.BeginResizeDrag(edge, e);
         }, RoutingStrategies.Tunnel);
@@ -68,6 +68,27 @@ internal static class WindowFrame
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The edge of the window a pointer event is on, or null. What happens in a pop-up (a menu, a drop-down list) reaches
+    /// the window too, and a long list lies over the window's bottom edge or runs past it: that is the list's to handle,
+    /// never a resize. So an event counts only when it comes from the window's own content and lies inside the window.
+    /// </summary>
+    internal static WindowEdge? EdgeFor(Window window, object? source, Point p)
+    {
+        if (p.X < 0 || p.Y < 0 || p.X > window.Bounds.Width || p.Y > window.Bounds.Height) return null;
+        if (source is Visual visual)
+        {
+            // A pop-up with a window of its own (Wayland), or one drawn inside this window (X11).
+            if (!ReferenceEquals(TopLevel.GetTopLevel(visual), window)) return null;
+            for (var v = visual; v is not null; v = v.GetVisualParent())
+            {
+                if (v is OverlayPopupHost) return null;
+            }
+        }
+
+        return EdgeAt(window, p);
     }
 
     private static WindowEdge? EdgeAt(Window window, Point p)

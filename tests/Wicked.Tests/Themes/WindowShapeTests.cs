@@ -142,4 +142,36 @@ public sealed class WindowShapeTests
             return 0;
         });
     }
+
+    /// <summary>
+    /// A drop-down list that reaches the bottom of the window, or runs past it, is not the window's edge: the pointer over
+    /// its last entries does not resize the window. The window's own content at the edge still does.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task APopUpOverTheWindowsEdgeIsNotTakenForTheEdge()
+    {
+        await Ui.Run(() =>
+        {
+            var list = new ComboBox { ItemsSource = Enumerable.Range(1, 40).Select(i => $"Theme {i}").ToList(), SelectedIndex = 0, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+            var own = new Border { Background = Avalonia.Media.Brushes.Gray };
+            var window = new Window { Width = 600, Height = 400, WindowDecorations = WindowDecorations.None, Content = new DockPanel { Children = { list, own } } };
+            DockPanel.SetDock(list, Dock.Top);
+            window.Show();
+            Ui.Pump(0.2);
+            var bottom = new Point(300, window.Bounds.Height - 2);
+            Assert.Equal(WindowEdge.South, Wicked.App.Shell.WindowFrame.EdgeFor(window, own, bottom));
+            // Past the window there is no edge, whatever the event came from.
+            Assert.Null(Wicked.App.Shell.WindowFrame.EdgeFor(window, own, new Point(300, window.Bounds.Height + 200)));
+
+            list.IsDropDownOpen = true;
+            Assert.True(Ui.PumpUntil(() => Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(list).OfType<ComboBoxItem>().Any(i => i.IsEffectivelyVisible), 5), "the list did not open");
+            var entry = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(list).OfType<ComboBoxItem>().First(i => i.IsEffectivelyVisible);
+            Assert.Null(Wicked.App.Shell.WindowFrame.EdgeFor(window, entry, bottom));
+            Assert.Null(Wicked.App.Shell.WindowFrame.EdgeFor(window, entry, new Point(300, window.Bounds.Height + 200)));
+            list.IsDropDownOpen = false;
+            window.Close();
+            return 0;
+        });
+    }
 }
