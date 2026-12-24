@@ -373,4 +373,42 @@ public sealed class SessionAndUnsavedTests
             return 0;
         });
     }
+
+    /// <summary>
+    /// A file opened in a second group is the same text there: what is typed in one shows in the other, and after one of
+    /// them is saved the other saves later edits without asking whether the file changed on disk.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task AFileOpenedInASecondGroupIsTheSameText()
+    {
+        using var profile = new TempProfile();
+        var root = Folder(profile, "project", ("a.txt", "a\n"));
+        var path = Path.Combine(root, "a.txt");
+        await Ui.Run(() =>
+        {
+            var (window, shell) = OpenWorkbench(profile, root);
+            var bench = shell.Workbench;
+            var one = Wait(bench.OpenAsync(path), "a.txt did not open")!;
+            Wait(bench.OpenToSideAsync(path), "a.txt did not open to the side");
+            Assert.Equal(2, bench.Groups.Count);
+            var other = bench.Groups[1].Tabs.Single();
+            Assert.NotSame(one, other);
+            Assert.Same(one.Document, other.Document);
+
+            one.Document.Apply([new TextChange(one.Document.Text.Length, 0, "one\n")], one.Document.Selections);
+            Assert.True(other.IsDirty);
+            Assert.True(Wait(bench.SaveAsync(one), "the first save did not finish"));
+            Assert.False(other.IsDirty);
+            // The time on disk moves on between the saves, as it does for anyone not typing within one clock tick.
+            File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddSeconds(3));
+            Wait(bench.ReloadIfChangedAsync(one), "the tab did not look at the file");
+            other.Document.Apply([new TextChange(other.Document.Text.Length, 0, "two\n")], other.Document.Selections);
+            Assert.True(Wait(bench.SaveAsync(other), "the second save did not finish"));
+            Assert.False(Dialog(window).IsVisible);
+            Assert.Equal("a\none\ntwo\n", File.ReadAllText(path));
+            window.Close();
+            return 0;
+        });
+    }
 }

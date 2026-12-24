@@ -474,7 +474,14 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         tab.Document.LineBreak = lineBreak;
         tab.Document.ReplaceAll(rope);
         tab.Document.MarkSaved();
-        tab.OnDisk(loaded.LastWriteUtc, tab.Document.Text);
+        OnDisk(tab, loaded.LastWriteUtc, tab.Document.Text);
+    }
+
+    /// <summary>Notes what a file holds on disk now, for every tab that shows its text (a file open in two groups has one text).</summary>
+    private void OnDisk(EditorTab tab, DateTime stamp, Rope text)
+    {
+        tab.OnDisk(stamp, text);
+        foreach (var twin in AllTabs.Where(t => t != tab && ReferenceEquals(t.Document, tab.Document))) twin.OnDisk(stamp, text);
     }
 
     /// <summary>The notice key of a file whose unsaved text and text on disk have both changed.</summary>
@@ -553,6 +560,19 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         {
             var imagePath = path;
             return OpenView(Path.GetFileName(path), () => new Wicked.App.Previews.ImagePreviewView(imagePath), viewPath: path, group: group, comesBackAs: Wicked.Core.Settings.SessionTab.File);
+        }
+
+        // A file that is open in another group is shown here on the same text: one file never has two texts in one window.
+        if (AllTabs.FirstOrDefault(t => t.Path == path && t.ViewFactory is null) is { } elsewhere)
+        {
+            var twin = new EditorTab(path, elsewhere.Document, elsewhere.Language, elsewhere.Encoding, elsewhere.LastWriteUtc)
+            {
+                IsPreview = preview && Settings.EnablePreview, EditorConfig = elsewhere.EditorConfig, Indentation = elsewhere.Indentation,
+                IndentationRead = elsewhere.IndentationRead, FocusOnShow = focus, SavedText = elsewhere.SavedText,
+            };
+            Track(twin);
+            group.Add(twin, front);
+            return twin;
         }
 
         LoadedText loaded;
@@ -746,7 +766,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         var text = await Task.Run(() => Edits.ForSaving(snapshot));
         try
         {
-            tab.OnDisk(await TextFile.WriteAsync(path, text, tab.Encoding, CancellationToken.None), snapshot.Text);
+            OnDisk(tab, await TextFile.WriteAsync(path, text, tab.Encoding, CancellationToken.None), snapshot.Text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

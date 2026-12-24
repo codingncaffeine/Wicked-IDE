@@ -169,8 +169,10 @@ public sealed class HotExit
         {
             // A tab of this window that is being edited keeps its text; the backup waits for a window that has none.
             if (backup.Path is { } taken && _bench.AllTabs.Any(t => t.Path == taken && t.IsDirty)) continue;
+            // A file that is open in any group takes its text back there; it is not opened again in the group in front.
             EditorTab? tab = backup.Path is null ? _bench.NewFile()
-                : File.Exists(backup.Path) ? await _bench.OpenAsync(backup.Path) : _bench.OpenNew(backup.Path);
+                : _bench.AllTabs.FirstOrDefault(t => t.Path == backup.Path && t.ViewFactory is null)
+                ?? (File.Exists(backup.Path) ? await _bench.OpenAsync(backup.Path) : _bench.OpenNew(backup.Path));
             if (tab is null) continue;
             if (backup.Path is null && backup.Language is { } language) _bench.ChangeLanguage(tab, Languages.ForName(language));
             var onDisk = tab.SavedText;
