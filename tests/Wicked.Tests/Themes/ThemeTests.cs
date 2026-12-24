@@ -12,7 +12,12 @@ namespace Wicked.Tests.Themes;
 /// <summary>The window themes: readable (WCAG contrast), VS Code's files understood, and switched live in the window.</summary>
 public sealed class ThemeTests
 {
-    private static readonly string[] Names = ["Nordic", "Nordic Light", "Wicked Dark", "Wicked Light", "Ember", "Neon", "Paper", "High Contrast"];
+    private static readonly string[] Names =
+    [
+        "Nordic", "Nordic Light", "Wicked Dark", "Wicked Light", "Ember", "Neon", "Paper", "High Contrast",
+        "GitHub Dark", "GitHub Light", "One Dark", "Dracula", "Monokai", "Ayu Dark", "Ayu Mirage", "Ayu Light", "Tokyo Night", "Tokyo Night Storm",
+        "Catppuccin Mocha", "Catppuccin Latte", "Night Owl", "Solarized Dark", "Solarized Light", "Gruvbox Dark", "Gruvbox Light", "Rosé Pine", "Rosé Pine Dawn",
+    ];
 
     private static double Hue(uint argb)
     {
@@ -55,6 +60,34 @@ public sealed class ThemeTests
             return found;
         });
         Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
+
+    /// <summary>
+    /// The themes made from well-known palettes are written by tools/themes/make.py, which also keeps them readable: a
+    /// file changed by hand, or a palette changed without writing the files again, is told apart here.
+    /// </summary>
+    [Fact]
+    public async Task TheThemesMadeFromPalettesAreWhatTheirGeneratorWrites()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the name python3 can be a placeholder there that only points to a store");
+        string? root = null;
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null && root is null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "Wicked.slnx"))) root = dir.FullName;
+        }
+
+        var script = root is null ? null : Path.Combine(root, "tools", "themes", "make.py");
+        Assert.SkipUnless(script is not null && File.Exists(script), "the generator is not beside these tests");
+        var python = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .SelectMany(folder => new[] { "python3", "python3.exe" }.Select(name => Path.Combine(folder, name))).FirstOrDefault(File.Exists);
+        Assert.SkipUnless(python is not null, "python3 is not installed here");
+        var info = new System.Diagnostics.ProcessStartInfo(python!) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var argument in new[] { "-I", script!, "--check" }) info.ArgumentList.Add(argument);
+        using var process = System.Diagnostics.Process.Start(info)!;
+        var said = await process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken) + await process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        Assert.True(process.ExitCode == 0, said);
+        Assert.Contains("19 themes match", said, StringComparison.Ordinal);
     }
 
     [Trait("Tier", "Window")]

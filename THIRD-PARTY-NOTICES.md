@@ -75,6 +75,27 @@ https://github.com/danipen/TextMateSharp
 The built-in Nordic and Nordic Light themes (`src/Wicked.App/Themes/Builtin/nordic*.json`) take their sixteen base
 colors from the Nord palette (MIT, Sven Greb and Arctic Ice Studio). https://www.nordtheme.com
 
+## The color palettes of other built-in themes
+
+The built-in themes listed here take their colors from palettes that their authors publish under the MIT license. The
+theme files themselves are Wicked's own, written by `tools/themes/make.py`. A few interface colors are adjusted so
+that text stays readable; the colors of the code are the palette's.
+
+- GitHub Dark and GitHub Light: the Primer colors of the GitHub theme for Visual Studio Code (MIT, GitHub Inc.).
+  https://github.com/primer/github-vscode-theme
+- One Dark: Atom's One Dark (MIT, GitHub Inc.) as carried on by One Dark Pro (MIT, Binaryify).
+  https://github.com/Binaryify/OneDark-Pro
+- Dracula (MIT, Dracula Theme). https://draculatheme.com
+- Monokai: the colors of the Monokai theme built into Visual Studio Code (MIT, Microsoft Corporation). The Monokai
+  palette is by Wimer Hazenberg.
+- Ayu Dark, Ayu Mirage and Ayu Light (MIT, Ike Ku and the Ayu contributors). https://github.com/ayu-theme
+- Tokyo Night and Tokyo Night Storm (MIT, enkia). https://github.com/tokyo-night/tokyo-night-vscode-theme
+- Catppuccin Mocha and Catppuccin Latte (MIT, Catppuccin). https://github.com/catppuccin/palette
+- Night Owl (MIT, Sarah Drasner). https://github.com/sdras/night-owl-vscode-theme
+- Solarized Dark and Solarized Light (MIT, Ethan Schoonover). https://ethanschoonover.com/solarized
+- Gruvbox Dark and Gruvbox Light (MIT/X11, Pavel Pertsev). https://github.com/morhetz/gruvbox
+- Rosé Pine and Rosé Pine Dawn (MIT, Rosé Pine). https://rosepinetheme.com
+
 ## SkiaSharp and HarfBuzzSharp
 
 Text is shaped with HarfBuzzSharp and drawn with SkiaSharp (both MIT, .NET Foundation and contributors).

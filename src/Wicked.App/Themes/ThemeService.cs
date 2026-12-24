@@ -20,7 +20,14 @@ namespace Wicked.App.Themes;
 /// </summary>
 public sealed class ThemeService : IDisposable
 {
-    private static readonly string[] BuiltinFiles = ["nordic", "nordic-light", "wicked-dark", "wicked-light", "ember", "neon", "paper", "high-contrast"];
+    // Wicked's own first (the first two are the defaults for dark and light), then the palettes people know from other
+    // editors, written by tools/themes/make.py.
+    private static readonly string[] BuiltinFiles =
+    [
+        "nordic", "nordic-light", "wicked-dark", "wicked-light", "ember", "neon", "paper", "high-contrast",
+        "github-dark", "github-light", "one-dark", "dracula", "monokai", "ayu-dark", "ayu-mirage", "ayu-light", "tokyo-night", "tokyo-night-storm",
+        "catppuccin-mocha", "catppuccin-latte", "night-owl", "solarized-dark", "solarized-light", "gruvbox-dark", "gruvbox-light", "rose-pine", "rose-pine-dawn",
+    ];
 
     private readonly string _folder;
     private readonly Dictionary<string, uint> _base;

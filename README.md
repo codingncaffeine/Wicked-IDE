@@ -28,8 +28,9 @@ From the [releases page](https://github.com/codingncaffeine/Wicked-IDE/releases/
 - **Folders on other machines.** Open a folder over SSH or in a container. The terminal, language servers, Git, tests, the
   debugger and the assistant's commands run there: see [docs/remote.md](docs/remote.md).
 - **A local API.** Other tools (VS Code extensions, scripts) can use the models Wicked manages.
-- **Yours to restyle.** Built-in themes, VS Code themes, grammars and snippets installed from Open VSX, and for those
-  who want it, themes and styles written as code.
+- **Yours to restyle.** Built-in themes that include the palettes you know from other editors (GitHub, One Dark,
+  Dracula, Tokyo Night, Catppuccin, Gruvbox, Solarized and more), VS Code themes, grammars and snippets installed from
+  Open VSX, and for those who want it, themes and styles written as code.
 
 ## Building (Linux first; Windows works too)
 
