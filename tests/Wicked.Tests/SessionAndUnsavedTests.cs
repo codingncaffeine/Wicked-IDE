@@ -374,6 +374,163 @@ public sealed class SessionAndUnsavedTests
         });
     }
 
+    private static string Strip(Wicked.App.Workbench.EditorGroup group) =>
+        string.Join(", ", group.Tabs.Select(t => (t.IsPinned ? "^" : "") + t.Title + (t == group.Active ? "!" : "")));
+
+    /// <summary>
+    /// A restart brings the editor area back as it was split: a row of two parts, the right one a column of two groups, each
+    /// part with the room it had, each group with its tabs, the pinned tab pinned, a comparison of two files among them, the
+    /// same tab in front in each group and the keyboard in the group it was in.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ARestartBringsBackTheSplitsThePinnedTabAndTheComparison()
+    {
+        using var profile = new TempProfile();
+        var root = Folder(profile, "project", ("a.txt", "a\n"), ("b.txt", "b\n"), ("c.txt", "c\n"), ("d.txt", "d\n"));
+        string File_(string name) => Path.Combine(root, name);
+        await Ui.Run(() =>
+        {
+            var (first, shell) = OpenWorkbench(profile, root);
+            var bench = shell.Workbench;
+            var left = bench.ActiveGroup;
+            Wait(bench.OpenAsync(File_("a.txt")), "a.txt did not open");
+            Wait(bench.OpenAsync(File_("b.txt")), "b.txt did not open");
+            shell.SelectForCompare(File_("b.txt"));
+            shell.CompareWithSelected(File_("c.txt"));
+            left.SetPinned(left.Tabs.First(t => t.Title == "b.txt"), true);
+            left.Activate(left.Tabs.First(t => t.Title == "a.txt"));
+            Wait(bench.OpenToSideAsync(File_("c.txt")), "c.txt did not open to the side");
+            var right = bench.ActiveGroup;
+            var below = bench.Split(Wicked.App.Workbench.SplitDirection.Down, copyActive: false);
+            Wait(bench.OpenAsync(File_("d.txt"), group: below), "d.txt did not open below");
+            Wait(bench.OpenAsync(File_("a.txt"), group: below), "a.txt did not open below");
+            bench.Focus(right);
+            Assert.Equal(["^b.txt, a.txt!, b.txt ↔ c.txt", "c.txt!", "d.txt, a.txt!"], bench.Groups.Select(Strip));
+
+            // The left part gets three quarters of the width, as if its splitter had been dragged there.
+            var row = (Wicked.App.Workbench.LayoutBranch)bench.Layout.Root;
+            row.Children[0].Size = 3;
+            row.Children[1].Size = 1;
+            bench.Layout.SizesReset = true;
+            bench.ToggleMaximizeGroup();
+            bench.ToggleMaximizeGroup();
+            Ui.Pump(0.3);
+            first.Close();
+            Assert.True(Ui.PumpUntil(() => File.Exists(profile.Paths.SessionFile) && File.ReadAllText(profile.Paths.SessionFile).Contains("\"compare\"", StringComparison.Ordinal), 10), "the grid was not remembered");
+
+            var (window, again) = Ui.Start(profile.Paths);
+            Wait(again.StartAsync(), "the second start did not finish");
+            var back = again.Workbench;
+            Assert.True(Ui.PumpUntil(() => back.Groups.Count == 3 && back.AllTabs.Count() == 6, 10), string.Join(" | ", back.Groups.Select(Strip)));
+            Assert.Equal(["^b.txt, a.txt!, b.txt ↔ c.txt", "c.txt!", "d.txt, a.txt!"], back.Groups.Select(Strip));
+            Assert.Same(back.Groups[1], back.ActiveGroup);
+
+            // The same shape: a row whose right part is a column, and the left part three times as wide as the right.
+            var shape = Assert.IsType<Wicked.App.Workbench.LayoutBranch>(back.Layout.Root);
+            Assert.True(shape.Horizontal);
+            Assert.IsType<Wicked.App.Workbench.LayoutLeaf>(shape.Children[0]);
+            var column = Assert.IsType<Wicked.App.Workbench.LayoutBranch>(shape.Children[1]);
+            Assert.False(column.Horizontal);
+            Assert.Equal(2, column.Children.Count);
+            Ui.Pump(0.3);
+            var views = window.GetVisualDescendants().OfType<EditorGroupView>().Where(v => v.IsEffectivelyVisible).ToList();
+            double Width(Wicked.App.Workbench.EditorGroup group) => views.First(v => v.DataContext == group).Bounds.Width;
+            Assert.InRange(Width(back.Groups[0]) / Width(back.Groups[1]), 2.6, 3.4);
+
+            // One file in two groups is one text, and the comparison shows its two files.
+            var one = back.Groups[0].Tabs.First(t => t.Title == "a.txt");
+            var other = back.Groups[2].Tabs.First(t => t.Title == "a.txt");
+            Assert.Same(one.Document, other.Document);
+            var compare = back.Groups[0].Tabs[2];
+            back.Groups[0].Activate(compare);
+            Assert.True(Ui.PumpUntil(() => compare.CustomView is Wicked.App.Git.DiffEditorView { Left: not null, Right: not null }, 10), "the comparison did not open");
+            var diff = (Wicked.App.Git.DiffEditorView)compare.CustomView!;
+            Assert.True(Ui.PumpUntil(() => diff.Left!.Document.Text.ToString() == "b\n" && diff.Right!.Document.Text.ToString() == "c\n", 10), "the comparison does not show b.txt and c.txt");
+            window.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>
+    /// A Markdown preview that stood left of its file comes back there, and its file comes back once, in its own group.
+    /// A group whose only file is gone does not come back empty.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task APreviewLeftOfItsFileComesBackWithoutASecondCopyAndAGroupOfGoneFilesDoesNotComeBack()
+    {
+        using var profile = new TempProfile();
+        var root = Folder(profile, "project", ("README.md", "# Shop\n\nSells things.\n"), ("gone.txt", "soon gone\n"));
+        var readme = Path.Combine(root, "README.md");
+        var gone = Path.Combine(root, "gone.txt");
+        var session = new Wicked.Core.Settings.SessionState
+        {
+            LastFolder = root, RecentFolders = [root],
+            Grid = new()
+            {
+                [root] = new Wicked.Core.Settings.SessionPart
+                {
+                    Horizontal = true,
+                    Parts =
+                    [
+                        new() { Tabs = [new(Wicked.Core.Settings.SessionTab.Preview, readme)], Front = 0 },
+                        new() { Tabs = [new(Wicked.Core.Settings.SessionTab.File, gone)], Front = 0 },
+                        new() { Tabs = [new(Wicked.Core.Settings.SessionTab.File, readme)], Front = 0, Active = true },
+                    ],
+                },
+            },
+        };
+        await session.WriteAsync(profile.Paths.SessionFile, TestContext.Current.CancellationToken);
+        File.Delete(gone);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Ui.Start(profile.Paths);
+            Wait(shell.StartAsync(), "the start did not finish");
+            var bench = shell.Workbench;
+            Assert.True(Ui.PumpUntil(() => bench.Groups.Count == 2 && bench.AllTabs.Count() == 2, 10), string.Join(" | ", bench.Groups.Select(Strip)));
+            Assert.Equal(["Preview README.md!", "README.md!"], bench.Groups.Select(Strip));
+            Assert.Same(bench.Groups[1], bench.ActiveGroup);
+            var preview = window.GetVisualDescendants().OfType<Wicked.App.Previews.MarkdownPreviewView>().FirstOrDefault(v => v.IsEffectivelyVisible);
+            Assert.NotNull(preview);
+            // The preview follows the file's one text: what is typed in the file shows in it.
+            var file = bench.Groups[1].Tabs[0];
+            file.Document.Apply([new TextChange(file.Document.Text.Length, 0, "\nOpen daily.\n")], file.Document.Selections);
+            Assert.True(Ui.PumpUntil(() => Wicked.Tests.Chat.ChatUi.TextOf(preview).Contains("Open daily.", StringComparison.Ordinal), 10), "the preview does not follow the file");
+            file.Document.MarkSaved();
+            window.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>A window without a folder gets back the files it had open, as a window with one does.</summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task AWindowWithoutAFolderGetsItsFilesBack()
+    {
+        using var profile = new TempProfile();
+        var root = Folder(profile, "loose", ("a.txt", "a\n"), ("b.txt", "b\n"));
+        await Ui.Run(() =>
+        {
+            var (first, shell) = Ui.Start(profile.Paths);
+            Wait(shell.StartAsync(), "the first start did not finish");
+            Wait(shell.Workbench.OpenAsync(Path.Combine(root, "a.txt")), "a.txt did not open");
+            Wait(shell.Workbench.OpenToSideAsync(Path.Combine(root, "b.txt")), "b.txt did not open");
+            Assert.Null(shell.Workbench.Root);
+            Ui.Pump(0.2);
+            first.Close();
+            Assert.True(Ui.PumpUntil(() => File.Exists(profile.Paths.SessionFile) && File.ReadAllText(profile.Paths.SessionFile).Contains("b.txt", StringComparison.Ordinal), 10), "the files were not remembered");
+
+            var (window, again) = Ui.Start(profile.Paths);
+            Wait(again.StartAsync(), "the second start did not finish");
+            Assert.True(Ui.PumpUntil(() => again.Workbench.AllTabs.Count() == 2, 10), string.Join(" | ", again.Workbench.Groups.Select(Strip)));
+            Assert.Null(again.Workbench.Root);
+            Assert.Equal(["a.txt!", "b.txt!"], again.Workbench.Groups.Select(Strip));
+            window.Close();
+            return 0;
+        });
+    }
+
     /// <summary>
     /// A file opened in a second group is the same text there: what is typed in one shows in the other, and after one of
     /// them is saved the other saves later edits without asking whether the file changed on disk.
@@ -407,6 +564,44 @@ public sealed class SessionAndUnsavedTests
             Assert.True(Wait(bench.SaveAsync(other), "the second save did not finish"));
             Assert.False(Dialog(window).IsVisible);
             Assert.Equal("a\none\ntwo\n", File.ReadAllText(path));
+            window.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>Unsaved text beside what is on disk comes back as that comparison, with the unsaved text in it.</summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ARestartBringsBackUnsavedTextBesideWhatIsOnDisk()
+    {
+        using var profile = new TempProfile();
+        var root = Folder(profile, "project", ("a.txt", "saved\n"));
+        var backups = Path.Combine(profile.Paths.State, "backups");
+        string[] titles = ["a.txt", "a.txt (on disk) ↔ a.txt"];
+        await Ui.Run(() =>
+        {
+            var (first, shell) = OpenWorkbench(profile, root);
+            Wait(shell.StartAsync(), "Wicked did not finish starting");
+            var a = OpenByClicks(first, shell, "a.txt");
+            Edits.Type(a.Document, "not ", EditOptions.Default);
+            Wait(shell.RunCommandAsync("workbench.files.action.compareWithSaved"), "the comparison did not open");
+            Assert.Equal(titles, shell.Workbench.ActiveGroup.Tabs.Select(t => t.Title));
+            first.Close();
+            Assert.True(Ui.PumpUntil(() => !first.IsVisible && Directory.Exists(backups) && Directory.GetFiles(backups, "*.json").Length == 1
+                && File.ReadAllText(profile.Paths.SessionFile).Contains("\"compare-saved\"", StringComparison.Ordinal), 10), "the unsaved file and its comparison were not kept");
+
+            var (window, again) = Ui.Start(profile.Paths);
+            Wait(again.StartAsync(), "the second start did not finish");
+            var bench = again.Workbench;
+            Assert.True(Ui.PumpUntil(() => bench.ActiveGroup.Tabs.Count == 2 && bench.ActiveGroup.Tabs[0].IsDirty, 10), Titles(again));
+            Assert.Equal(titles, bench.ActiveGroup.Tabs.Select(t => t.Title));
+            var compare = bench.ActiveGroup.Tabs[1];
+            bench.ActiveGroup.Activate(compare);
+            Assert.True(Ui.PumpUntil(() => compare.CustomView is Wicked.App.Git.DiffEditorView { Left: not null, Right: not null }, 10), "the comparison did not open");
+            var diff = (Wicked.App.Git.DiffEditorView)compare.CustomView!;
+            Assert.True(Ui.PumpUntil(() => diff.Left!.Document.Text.ToString() == "saved\n" && diff.Right!.Document.Text.ToString() == "not saved\n", 10),
+                $"the comparison shows '{diff.Left!.Document.Text}' and '{diff.Right!.Document.Text}'");
+            bench.ActiveGroup.Tabs[0].Document.MarkSaved();
             window.Close();
             return 0;
         });

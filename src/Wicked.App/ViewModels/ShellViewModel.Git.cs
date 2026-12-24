@@ -106,12 +106,32 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>A diff the Source Control panel asked for, opened as a side-by-side tab.</summary>
-    private void OpenDiff(ScmDiffRequest request)
+    private void OpenDiff(ScmDiffRequest request) => OpenDiff(request, null);
+
+    private Wicked.App.Workbench.EditorTab OpenDiff(ScmDiffRequest request, Wicked.App.Workbench.EditorGroup? group)
     {
         request.Handled = true;
         var full = request.FullPath;
-        Workbench.OpenView(request.Title, () => new DiffEditorView(request.Title, full, () => request.ReadOriginalAsync(), () => request.ReadModifiedAsync(),
-            File.Exists(full) ? () => Workbench.OpenAsync(full) : null, Settings));
+        // A comparison with a stash is named by the stash's place in the list, which the next stash changes: it is not brought back.
+        var what = request.Kind switch { ScmDiffKind.WorkingVsIndex => "working", ScmDiffKind.IndexVsHead => "index", _ => "commit" };
+        var comesBack = request.Kind != ScmDiffKind.Commit || request.Commit is { Length: >= 7 } commit && commit.All(Uri.IsHexDigit)
+            ? new Wicked.Core.Settings.SessionTab(Wicked.Core.Settings.SessionTab.GitDiff, full)
+            {
+                Git = new Wicked.Core.Settings.SessionGitDiff(request.Repository.Root, request.Path, request.OriginalPath, what, request.Commit, request.Title),
+            }
+            : null;
+        return Workbench.OpenView(request.Title, () => new DiffEditorView(request.Title, full, () => request.ReadOriginalAsync(), () => request.ReadModifiedAsync(),
+            File.Exists(full) ? () => Workbench.OpenAsync(full) : null, Settings), group: group, comesBack: comesBack);
+    }
+
+    /// <summary>A Git comparison from the last session, read again from the repository as it is now.</summary>
+    private async Task<Wicked.App.Workbench.EditorTab?> ReopenDiffAsync(Wicked.Core.Settings.SessionGitDiff diff, Wicked.App.Workbench.EditorGroup? group)
+    {
+        var environment = SourceControl.Environment;
+        if (await Task.Run(() => GitRepository.OpenAsync(diff.Repository, environment)) is not { } repository) return null;
+        var kind = diff.What switch { "working" => ScmDiffKind.WorkingVsIndex, "index" => ScmDiffKind.IndexVsHead, _ => ScmDiffKind.Commit };
+        if (kind == ScmDiffKind.Commit && diff.Commit is null) return null;
+        return OpenDiff(new ScmDiffRequest(repository, diff.File, diff.Original, kind, diff.Commit, diff.Title), group);
     }
 
     /// <summary>The gutter's change marks for a file in a repository: worked out on a worker as its text changes.</summary>

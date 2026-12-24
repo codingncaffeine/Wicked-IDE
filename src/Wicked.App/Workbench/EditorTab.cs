@@ -101,10 +101,10 @@ public sealed partial class EditorTab : ObservableObject
     public Func<Avalonia.Controls.Control>? ViewFactory { get; init; }
 
     /// <summary>
-    /// For a tab with a view of its own: what brings it back after a restart (a <see cref="Wicked.Core.Settings.SessionTab"/>
-    /// kind, with <see cref="ViewPath"/> as its file), or null for a view that belongs to its moment (a comparison, a review).
+    /// For a tab with a view of its own: what brings it back after a restart, or null for a view that belongs to its moment
+    /// (a review, the two sides of a merge conflict).
     /// </summary>
-    public string? ComesBackAs { get; init; }
+    public Wicked.Core.Settings.SessionTab? ComesBack { get; init; }
 
     private Avalonia.Controls.Control? _view;
 

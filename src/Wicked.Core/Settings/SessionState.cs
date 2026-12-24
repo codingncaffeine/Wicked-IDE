@@ -21,6 +21,13 @@ public sealed record SessionState
     /// </summary>
     public Dictionary<string, SessionTabs> Tabs { get; init; } = [];
 
+    /// <summary>
+    /// Per folder ("" for a window without one): the editor area as it stood, with its splits, each group's tabs and the
+    /// pinned ones among them. Read in place of <see cref="Tabs"/> by a window that has nothing open yet; that list is still
+    /// written, for a Wicked that does not know this one.
+    /// </summary>
+    public Dictionary<string, SessionPart> Grid { get; init; } = [];
+
     /// <summary>Per folder ("" for a window without one): where each file was left, the one left last at the end.</summary>
     public Dictionary<string, List<FilePlace>> Places { get; init; } = [];
 
@@ -94,6 +101,7 @@ public sealed record SessionState
             RecentFolders = recent,
             LastFolder = folder,
             Places = Places.Where(p => p.Key.Length == 0 || recent.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value),
+            Grid = Grid.Where(p => p.Key.Length == 0 || recent.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value),
         };
     }
 
@@ -122,9 +130,9 @@ public sealed record FilePlace(string Path, int Caret, int Top);
 /// <summary>A folder's tabs as they stood, left to right, and the place in <see cref="Items"/> of the one in front (-1: none of them).</summary>
 public sealed record SessionTabs(List<SessionTab> Items, int Front);
 
-/// <summary>One tab to bring back: a file, or a view of one.</summary>
-/// <param name="Kind"><see cref="File"/>, <see cref="Preview"/> or <see cref="Shortcuts"/>; a kind this version does not know is skipped.</param>
-/// <param name="Path">The file, or the file a preview shows; null for a view that belongs to no file.</param>
+/// <summary>One tab to bring back: a file, a view of one, or a comparison.</summary>
+/// <param name="Kind">One of the kinds named below; a kind this version does not know is skipped.</param>
+/// <param name="Path">The file, the file a preview shows, or the file on the right of a comparison; null for a view that belongs to no file.</param>
 public sealed record SessionTab(string Kind, string? Path = null)
 {
     /// <summary>A file in its editor (a picture in its viewer).</summary>
@@ -135,4 +143,62 @@ public sealed record SessionTab(string Kind, string? Path = null)
 
     /// <summary>The Keyboard Shortcuts editor.</summary>
     public const string Shortcuts = "shortcuts";
+
+    /// <summary>Two files side by side: <see cref="Left"/> and <see cref="Path"/>.</summary>
+    public const string Compare = "compare";
+
+    /// <summary>The text of <see cref="Path"/> on disk beside what its tab holds.</summary>
+    public const string CompareSaved = "compare-saved";
+
+    /// <summary>A file's changes in a Git repository: <see cref="Git"/> says which.</summary>
+    public const string GitDiff = "git-diff";
+
+    /// <summary>The tab was pinned.</summary>
+    public bool Pinned { get; init; }
+
+    /// <summary>The file on the left of a comparison of two files.</summary>
+    public string? Left { get; init; }
+
+    /// <summary>What a Git comparison shows.</summary>
+    public SessionGitDiff? Git { get; init; }
+
+    /// <summary>The same tab, whether pinned or not: a tab listed once is found by this.</summary>
+    public bool SameTab(SessionTab other) => Kind == other.Kind && Path == other.Path && Left == other.Left && Git == other.Git;
+}
+
+/// <summary>A Git comparison to bring back.</summary>
+/// <param name="Repository">The repository's folder.</param>
+/// <param name="File">The file in it, with '/'.</param>
+/// <param name="Original">Where a renamed file came from.</param>
+/// <param name="What">"working" (the work tree against the index), "index" (the index against HEAD) or "commit".</param>
+/// <param name="Commit">The commit, for "commit".</param>
+/// <param name="Title">The tab's title.</param>
+public sealed record SessionGitDiff(string Repository, string File, string? Original, string What, string? Commit, string Title);
+
+/// <summary>
+/// A part of the editor area: a group with its tabs, or a row or column of parts (<see cref="Parts"/>), each with its share
+/// of the room.
+/// </summary>
+public sealed record SessionPart
+{
+    /// <summary>The part's share of its row or column.</summary>
+    public double Size { get; init; } = 1;
+
+    /// <summary>For a row or column: side by side (true) or one above another.</summary>
+    public bool Horizontal { get; init; }
+
+    /// <summary>The parts of a row or column; null for a group.</summary>
+    public List<SessionPart>? Parts { get; init; }
+
+    /// <summary>A group's tabs, left to right; null for a row or column.</summary>
+    public List<SessionTab>? Tabs { get; init; }
+
+    /// <summary>The place in <see cref="Tabs"/> of the tab in front (-1: none).</summary>
+    public int Front { get; init; } = -1;
+
+    /// <summary>The group the keyboard was in.</summary>
+    public bool Active { get; init; }
+
+    /// <summary>The groups in reading order.</summary>
+    public IEnumerable<SessionPart> Groups() => Parts is { Count: > 0 } ? Parts.Where(p => p is not null).SelectMany(p => p.Groups()) : [this];
 }

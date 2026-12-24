@@ -31,9 +31,16 @@ public sealed partial class ShellViewModel
     public void CompareWithSelected(string path)
     {
         if (CompareSource is not { } left || left == path) return;
+        CompareFiles(left, path, null);
+    }
+
+    /// <summary>Two files side by side in a diff tab; the next start brings the comparison back while both files are there.</summary>
+    private Wicked.App.Workbench.EditorTab CompareFiles(string left, string path, Wicked.App.Workbench.EditorGroup? group)
+    {
         var title = $"{Path.GetFileName(left)} ↔ {Path.GetFileName(path)}";
         var bench = Workbench;
-        Workbench.OpenView(title, () => new DiffEditorView(title, path, () => File.ReadAllTextAsync(left), () => File.ReadAllTextAsync(path),
-            () => bench.OpenAsync(path), Settings));
+        return Workbench.OpenView(title, () => new DiffEditorView(title, path, () => File.ReadAllTextAsync(left), () => File.ReadAllTextAsync(path),
+            () => bench.OpenAsync(path), Settings), group: group,
+            comesBack: new Wicked.Core.Settings.SessionTab(Wicked.Core.Settings.SessionTab.Compare, path) { Left = left });
     }
 }

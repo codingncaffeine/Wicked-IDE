@@ -120,19 +120,19 @@ public sealed partial class ShellViewModel
     }
 
     /// <summary>The file's text on disk beside the tab's (Ctrl+K D, and what a file that changed on disk offers).</summary>
-    private void CompareWithSaved(Wicked.App.Workbench.EditorTab tab)
+    private Wicked.App.Workbench.EditorTab? CompareWithSaved(Wicked.App.Workbench.EditorTab tab, Wicked.App.Workbench.EditorGroup? group = null)
     {
-        if (tab.Path is not { } path) return;
+        if (tab.Path is not { } path) return null;
         var title = $"{tab.Title} (on disk) ↔ {tab.Title}";
         var document = tab.Document;
         var bench = Workbench;
-        Workbench.OpenView(title, () =>
+        return Workbench.OpenView(title, () =>
         {
             var view = new DiffEditorView(title, path, () => Wicked.App.Workbench.Workbench.SavedTextAsync(path),
                 () => Task.FromResult(document.Text.ToString()), () => bench.OpenAsync(path), Settings);
             view.Follow(document);
             return view;
-        });
+        }, group: group, comesBack: new Wicked.Core.Settings.SessionTab(Wicked.Core.Settings.SessionTab.CompareSaved, path));
     }
 
     private int _diffRefreshQueued;

@@ -120,6 +120,78 @@ public sealed partial class Workbench
         to.Reshow();
     }
 
+    /// <summary>Asks the view to write the sizes its splitters were dragged to into <see cref="Layout"/> (before they are remembered).</summary>
+    public event Action? SizesWanted;
+
+    /// <summary>The layout's sizes are what the window shows.</summary>
+    public void ReadSizes() => SizesWanted?.Invoke();
+
+    /// <summary>The most groups a remembered grid is given (a damaged session file cannot ask for thousands).</summary>
+    private const int MostRestoredGroups = 24;
+
+    /// <summary>
+    /// Splits a window that has one empty group the way a remembered grid was split, with each part's share of the room.
+    /// Returns the group made for each group of the grid, in reading order; the caller opens their tabs.
+    /// </summary>
+    public IReadOnlyList<(EditorGroup Group, Wicked.Core.Settings.SessionPart Part)> ShapeGrid(Wicked.Core.Settings.SessionPart grid)
+    {
+        var made = new List<(EditorGroup, Wicked.Core.Settings.SessionPart)>();
+        if (Groups.Count != 1 || Groups[0].Tabs.Count > 0) return made;
+        var left = MostRestoredGroups;
+        Build(grid, Groups[0]);
+        Size(grid, Layout.Root);
+        Layout.SizesReset = true;
+        MaximizedGroup = null;
+        SyncGroups();
+        LayoutChanged?.Invoke();
+        return made;
+
+        void Build(Wicked.Core.Settings.SessionPart part, EditorGroup group)
+        {
+            var parts = part.Parts?.Where(p => p is not null).ToList();
+            if (parts is null || parts.Count == 0)
+            {
+                made.Add((group, part));
+                left--;
+                return;
+            }
+
+            if (parts.Count == 1)
+            {
+                Build(parts[0], group);
+                return;
+            }
+
+            // The row or column first, then what each of its parts holds: a part split again becomes a row or column of its own.
+            var groups = new List<EditorGroup> { group };
+            for (var i = 1; i < parts.Count && left - groups.Count > 0; i++)
+            {
+                var beside = new EditorGroup(this);
+                Layout.Split(groups[^1], beside, part.Horizontal ? SplitDirection.Right : SplitDirection.Down);
+                groups.Add(beside);
+            }
+
+            for (var i = 0; i < groups.Count; i++) Build(parts[i], groups[i]);
+        }
+
+        // The shares are set where the grid made has the shape of the one remembered; anywhere else they stay even.
+        static void Size(Wicked.Core.Settings.SessionPart part, LayoutNode node)
+        {
+            if (double.IsFinite(part.Size) && part.Size > 0) node.Size = part.Size;
+            if (node is not LayoutBranch branch || part.Parts is not { } parts || parts.Count != branch.Children.Count || part.Horizontal != branch.Horizontal) return;
+            for (var i = 0; i < parts.Count; i++) Size(parts[i], branch.Children[i]);
+        }
+    }
+
+    /// <summary>Takes the groups that have no tab out of the grid (the last group stays).</summary>
+    public void DropEmptyGroups()
+    {
+        foreach (var empty in Groups.Where(g => g.Tabs.Count == 0).ToList())
+        {
+            if (Groups.Count > 1) RemoveGroup(empty);
+        }
+    }
+
     /// <summary>Ctrl+K Ctrl+M: the active group alone, or every group again.</summary>
     public void ToggleMaximizeGroup()
     {

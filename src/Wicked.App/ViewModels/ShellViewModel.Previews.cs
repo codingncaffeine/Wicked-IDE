@@ -32,7 +32,7 @@ public sealed partial class ShellViewModel
         var document = tab.Document;
         var actions = new PreviewActions(this);
         return Workbench.OpenView($"Preview {tab.Title}", () => new MarkdownPreviewView(document, actions), viewPath: tab.Path ?? tab.Tooltip, group: group,
-            comesBackAs: tab.Path is null ? null : Wicked.Core.Settings.SessionTab.Preview);
+            comesBack: tab.Path is null ? null : new Wicked.Core.Settings.SessionTab(Wicked.Core.Settings.SessionTab.Preview, tab.Path));
     }
 
     /// <summary>A preview's code blocks: Copy goes to the clipboard; links open in the browser (web links only); nothing is inserted.</summary>

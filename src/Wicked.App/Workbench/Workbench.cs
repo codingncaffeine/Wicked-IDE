@@ -559,7 +559,8 @@ public sealed partial class Workbench : ObservableObject, IDisposable
         if (Wicked.App.Previews.ImagePreviewView.Extensions.Contains(Path.GetExtension(path)))
         {
             var imagePath = path;
-            return OpenView(Path.GetFileName(path), () => new Wicked.App.Previews.ImagePreviewView(imagePath), viewPath: path, group: group, comesBackAs: Wicked.Core.Settings.SessionTab.File);
+            return OpenView(Path.GetFileName(path), () => new Wicked.App.Previews.ImagePreviewView(imagePath), viewPath: path, group: group,
+                comesBack: new Wicked.Core.Settings.SessionTab(Wicked.Core.Settings.SessionTab.File, path));
         }
 
         // A file that is open in another group is shown here on the same text: one file never has two texts in one window.
@@ -631,9 +632,9 @@ public sealed partial class Workbench : ObservableObject, IDisposable
 
     /// <summary>
     /// A tab showing a view of its own (a diff), or the open one with the same title brought forward.
-    /// <paramref name="comesBackAs"/> names how the next start brings it back, for the views that can come back.
+    /// <paramref name="comesBack"/> says how the next start brings it back, for the views that can come back.
     /// </summary>
-    public EditorTab OpenView(string label, Func<Avalonia.Controls.Control> make, string? viewPath = null, EditorGroup? group = null, string? comesBackAs = null)
+    public EditorTab OpenView(string label, Func<Avalonia.Controls.Control> make, string? viewPath = null, EditorGroup? group = null, Wicked.Core.Settings.SessionTab? comesBack = null)
     {
         group ??= ActiveGroup;
         TabWanted?.Invoke();
@@ -643,7 +644,7 @@ public sealed partial class Workbench : ObservableObject, IDisposable
             return open;
         }
 
-        var tab = new EditorTab(null, new Document(Rope.Empty), null, FileEncoding.Utf8, default) { Label = label, ViewFactory = make, ViewPath = viewPath, ComesBackAs = comesBackAs };
+        var tab = new EditorTab(null, new Document(Rope.Empty), null, FileEncoding.Utf8, default) { Label = label, ViewFactory = make, ViewPath = viewPath, ComesBack = comesBack };
         group.Add(tab);
         if (group != ActiveGroup) Focus(group);
         return tab;

@@ -95,6 +95,55 @@ public sealed class SourceControlEditorTests
         });
     }
 
+    /// <summary>A restart brings back a file's changes against the index and a commit's change to it, read again from the repository.</summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ARestartBringsBackTheChangesOfAFileAndOfACommit()
+    {
+        using var profile = new TempProfile();
+        var (box, _) = await GitSandbox.CreateAsync();
+        using var cleanup = box;
+        await box.CommitAtAsync(1_700_000_001, "create f", "Test", ("f.txt", "a\n"));
+        await box.CommitAtAsync(1_700_000_003, "edit f", "Test", ("f.txt", "a\nb\n"));
+        File.WriteAllText(box.PathOf("f.txt"), "a\nb\nc\n");
+        var titles = Array.Empty<string>();
+        await Ui.Run(() =>
+        {
+            var (first, shell) = Open(profile, box);
+            var scm = shell.SourceControl;
+            Assert.True(Ui.PumpUntil(() => scm.Rows.OfType<Wicked.App.Git.ScmFileRow>().Any(r => r.Name == "f.txt"), 15), "the change was not listed");
+            var changes = scm.OpenChangesAsync(scm.Rows.OfType<Wicked.App.Git.ScmFileRow>().First(r => r.Name == "f.txt"));
+            Assert.True(Ui.PumpUntil(() => changes.IsCompleted && shell.Workbench.ActiveTab?.CustomView is Wicked.App.Git.DiffEditorView { Right: not null }, 10), "no diff editor");
+            scm.HistoryExpanded = true;
+            var opened = shell.Workbench.OpenAsync(box.PathOf("f.txt"));
+            Assert.True(Ui.PumpUntil(() => opened.IsCompleted && scm.HistoryRows.Length == 2, 10), "the history did not load");
+            var commit = scm.OpenHistoryEntryAsync(scm.HistoryRows[0]);
+            Assert.True(Ui.PumpUntil(() => commit.IsCompleted && shell.Workbench.ActiveTab?.CustomView is Wicked.App.Git.DiffEditorView { Right: not null }, 10), "no diff editor for the commit");
+            titles = [.. shell.Workbench.ActiveGroup.Tabs.Select(t => t.Title)];
+            Assert.Equal(3, titles.Length);
+            Assert.Equal("f.txt (Working Tree)", titles[0]);
+            Assert.StartsWith("f.txt (", titles[2], StringComparison.Ordinal);
+            Ui.Pump(0.2);
+            first.Close();
+            Assert.True(Ui.PumpUntil(() => File.Exists(profile.Paths.SessionFile) && File.ReadAllText(profile.Paths.SessionFile).Contains("\"commit\"", StringComparison.Ordinal), 10), "the comparisons were not remembered");
+
+            var (window, again) = Ui.Start(profile.Paths);
+            again.SourceControl.Environment = box.Env;
+            var started = again.StartAsync();
+            Assert.True(Ui.PumpUntil(() => started.IsCompleted && again.Workbench.ActiveGroup.Tabs.Count == 3, 15), string.Join(", ", again.Workbench.ActiveGroup.Tabs.Select(t => t.Title)));
+            var group = again.Workbench.ActiveGroup;
+            Assert.Equal(titles, group.Tabs.Select(t => t.Title));
+            string Sides(Wicked.App.Workbench.EditorTab tab) => tab.CustomView is Wicked.App.Git.DiffEditorView { Left: { } left, Right: { } right }
+                ? $"{left.Document.Text.ToString().Replace("\n", "|", StringComparison.Ordinal)} / {right.Document.Text.ToString().Replace("\n", "|", StringComparison.Ordinal)}" : "";
+            group.Activate(group.Tabs[0]);
+            Assert.True(Ui.PumpUntil(() => Sides(group.Tabs[0]) == "a|b|| / a|b|c|", 10), Sides(group.Tabs[0]));
+            group.Activate(group.Tabs[2]);
+            Assert.True(Ui.PumpUntil(() => Sides(group.Tabs[2]) == "a|| / a|b|", 10), Sides(group.Tabs[2]));
+            window.Close();
+            return 0;
+        });
+    }
+
     [Trait("Tier", "Window")]
     [Fact]
     public async Task AnOpenDiffFollowsTheFileTheIndexAndTheEditor()

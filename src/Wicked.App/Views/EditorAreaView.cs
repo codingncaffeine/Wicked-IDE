@@ -27,6 +27,7 @@ public sealed class EditorAreaView : Grid
             {
                 _bench.Groups.CollectionChanged -= OnGroups;
                 _bench.LayoutChanged -= Rebuild;
+                _bench.SizesWanted -= KeepSizes;
             }
 
             _bench = DataContext as Wicked.App.Workbench.Workbench;
@@ -34,6 +35,7 @@ public sealed class EditorAreaView : Grid
             {
                 _bench.Groups.CollectionChanged += OnGroups;
                 _bench.LayoutChanged += Rebuild;
+                _bench.SizesWanted += KeepSizes;
             }
 
             Rebuild();

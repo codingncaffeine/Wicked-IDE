@@ -57,7 +57,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Workbench.TabWanted += UncoverEditors;
         Workbench.FolderOpened += folder => _ = RememberFolderAsync(folder);
         Workbench.AfterOpenFolder = RestoreFolderAsync;
-        Workbench.CompareWithSaved = CompareWithSaved;
+        Workbench.CompareWithSaved = tab => CompareWithSaved(tab);
         WireSession();
         WireRemote();
         Workbench.PropertyChanged += (_, e) =>
@@ -364,7 +364,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             .. AssistantCommands(),
             .. ExtensionCommands(),
             new("workbench.action.openSnippets", "Snippets", "Configure Snippets", null, ConfigureSnippetsAsync),
-            new("workbench.action.openGlobalKeybindings", "Preferences", "Open Keyboard Shortcuts", "Ctrl+K Ctrl+S", () => Sync(OpenShortcuts)),
+            new("workbench.action.openGlobalKeybindings", "Preferences", "Open Keyboard Shortcuts", "Ctrl+K Ctrl+S", () => Sync(() => OpenShortcuts())),
             new("wicked.keymap.vscode", "Preferences", "Keymap: Visual Studio Code", null, () => UpdateSettingsAsync(s => s with { Keymap = Keymaps.VsCode })),
             new("wicked.keymap.jetbrains", "Preferences", "Keymap: JetBrains (IntelliJ IDEA, Rider, PyCharm)", null, () => UpdateSettingsAsync(s => s with { Keymap = Keymaps.JetBrains })),
             new("workbench.action.openGlobalKeybindingsFile", "Preferences", "Open Keyboard Shortcuts (JSON)", null, OpenKeybindingsJsonAsync),
@@ -553,11 +553,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private ShortcutsViewModel? _shortcuts;
 
     /// <summary>Ctrl+K Ctrl+S: the Keyboard Shortcuts editor in a tab, as in VS Code.</summary>
-    private void OpenShortcuts()
+    private Wicked.App.Workbench.EditorTab OpenShortcuts(Wicked.App.Workbench.EditorGroup? group = null)
     {
         _shortcuts ??= new ShortcutsViewModel(this);
         _shortcuts.Refresh();
-        Workbench.OpenView("Keyboard Shortcuts", () => new Views.ShortcutsView { DataContext = _shortcuts, OpenJson = OpenKeybindingsJsonAsync }, comesBackAs: SessionTab.Shortcuts);
+        return Workbench.OpenView("Keyboard Shortcuts", () => new Views.ShortcutsView { DataContext = _shortcuts, OpenJson = OpenKeybindingsJsonAsync }, group: group,
+            comesBack: new SessionTab(SessionTab.Shortcuts));
     }
 
     /// <summary>
@@ -739,6 +740,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         try
         {
             if (Workbench.Root != folder) return;
+            // What a window without a folder had open belongs to this folder from now on.
+            if (_session.Grid.ContainsKey("")) _session = _session with { Grid = _session.Grid.Where(g => g.Key.Length > 0).ToDictionary(g => g.Key, g => g.Value) };
             if (Settings.RestoreSession) await ReopenTabsAsync(folder);
         }
         finally
@@ -757,50 +760,168 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// A folder's tabs as they stood when it was last open: the files, a Markdown preview beside its file, the Keyboard
-    /// Shortcuts editor, in their order, with the one that was in front in front again. A file that is gone is passed over.
+    /// A folder's tabs as they stood when it was last open ("" for a window without a folder): the groups as they were split,
+    /// the files, the views that can come back (a Markdown preview, a comparison, the Keyboard Shortcuts editor) in their
+    /// order, the pinned ones pinned, and in each group the tab that was in front in front again. A file that is gone is
+    /// passed over.
     /// </summary>
     private async Task ReopenTabsAsync(string folder)
     {
+        // A window with nothing open gets its groups back as they were split; in one that has tabs, the folder's tabs join them.
+        if (_session.Grid.GetValueOrDefault(folder) is { } grid && !Workbench.AllTabs.Any() && Workbench.Groups.Count == 1)
+        {
+            await ReopenGridAsync(grid);
+            return;
+        }
+
         // A session written before tabs were kept in order names only the files, the one in front last.
         var kept = _session.Tabs.GetValueOrDefault(folder)
             ?? (_session.OpenFiles.GetValueOrDefault(folder) is { Count: > 0 } files ? new SessionTabs([.. files.Select(f => new SessionTab(SessionTab.File, f))], files.Count - 1) : null);
         if (kept is null || kept.Items.Count == 0) return;
-        var there = await Task.Run(() => kept.Items.Select(t => t.Path is null || File.Exists(t.Path)).ToList());
+        var there = await Task.Run(() => kept.Items.Select(StillThere).ToList());
         Wicked.App.Workbench.EditorTab? front = null;
         for (var i = 0; i < kept.Items.Count; i++)
         {
             if (!there[i]) continue;
-            var item = kept.Items[i];
-            Wicked.App.Workbench.EditorTab? tab = null;
-            switch (item.Kind)
-            {
-                case SessionTab.File when item.Path is { } path:
-                    tab = await Workbench.OpenAsync(path);
-                    break;
-                case SessionTab.Preview when item.Path is { } path:
-                    // The preview shows the file's text as it is being edited, so the file has a tab too.
-                    if (await Workbench.OpenAsync(path) is { ViewFactory: null } source) tab = OpenMarkdownPreview(source, null);
-                    break;
-                case SessionTab.Shortcuts:
-                    OpenShortcuts();
-                    tab = Workbench.ActiveTab;
-                    break;
-            }
-
+            var tab = await ReopenAsync(kept.Items[i], null);
             if (i == kept.Front) front = tab;
         }
 
         if (front is not null && Workbench.Groups.FirstOrDefault(g => g.Tabs.Contains(front)) is { } group) group.Activate(front);
     }
 
-    /// <summary>What a tab is to the next start, or null for one that does not come back (a comparison, an untitled file).</summary>
-    private static SessionTab? Kept(Wicked.App.Workbench.EditorTab tab) => tab switch
+    /// <summary>The editor area as a session left it: its rows and columns, and each group's tabs in their order.</summary>
+    private async Task ReopenGridAsync(SessionPart grid)
     {
-        { ViewFactory: null, Path: { } path } => new SessionTab(SessionTab.File, path),
-        { ViewFactory: not null, ComesBackAs: { } kind } => new SessionTab(kind, tab.ViewPath),
-        _ => null,
+        var there = await Task.Run(() =>
+        {
+            // By the part itself: two groups with the same tabs are equal as records.
+            var found = new Dictionary<SessionPart, List<bool>>(ReferenceEqualityComparer.Instance);
+            foreach (var part in grid.Groups()) found[part] = [.. (part.Tabs ?? []).Select(StillThere)];
+            return found;
+        });
+        if (!there.Values.Any(g => g.Contains(true))) return;
+        Wicked.App.Workbench.EditorGroup? active = null;
+        var restored = new List<(Wicked.App.Workbench.EditorGroup Group, List<Wicked.App.Workbench.EditorTab> Tabs)>();
+        foreach (var (group, part) in Workbench.ShapeGrid(grid))
+        {
+            if (part.Tabs is not { } items || !there.TryGetValue(part, out var found)) continue;
+            Workbench.Focus(group);
+            var back = new List<Wicked.App.Workbench.EditorTab>();
+            Wicked.App.Workbench.EditorTab? front = null;
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (!found[i] || await ReopenAsync(items[i], group) is not { } tab || !group.Tabs.Contains(tab) || back.Contains(tab)) continue;
+                back.Add(tab);
+                if (i == part.Front) front = tab;
+            }
+
+            // A view brings its file along when the file is in no group yet (a preview left of its file): the order is put right.
+            for (var i = 0; i < back.Count; i++) group.MoveWithin(back[i], i);
+            if (front is not null) group.Activate(front);
+            if (part.Active) active = group;
+            restored.Add((group, back));
+        }
+
+        // A file a view brought along goes again once its own group has it: the view shows the same text there.
+        foreach (var (group, tabs) in restored)
+        {
+            foreach (var extra in group.Tabs.Where(t => !tabs.Contains(t) && t.ViewFactory is null).ToList())
+            {
+                if (Workbench.AllTabs.Any(t => t != extra && ReferenceEquals(t.Document, extra.Document))) group.Remove(extra);
+            }
+        }
+
+        Workbench.DropEmptyGroups();
+        if (active is not null && Workbench.Groups.Contains(active))
+        {
+            Workbench.Focus(active);
+            active.Reshow();
+        }
+    }
+
+    /// <summary>Whether what a remembered tab shows is still there to show.</summary>
+    private static bool StillThere(SessionTab? tab) => tab switch
+    {
+        null => false,
+        { Kind: SessionTab.GitDiff } => tab.Git is { } git && Directory.Exists(git.Repository),
+        _ => (tab.Path is null || File.Exists(tab.Path)) && (tab.Left is null || File.Exists(tab.Left)),
     };
+
+    /// <summary>Opens one remembered tab in <paramref name="group"/> (null: the group in front), pinned when it was.</summary>
+    private async Task<Wicked.App.Workbench.EditorTab?> ReopenAsync(SessionTab item, Wicked.App.Workbench.EditorGroup? group)
+    {
+        Wicked.App.Workbench.EditorTab? tab = null;
+        switch (item.Kind)
+        {
+            case SessionTab.File when item.Path is { } path:
+                tab = await Workbench.OpenAsync(path, group: group);
+                break;
+            case SessionTab.Preview when item.Path is { } path:
+                // The preview shows the file's text as it is being edited, so the file has a tab too.
+                if (await TextTabAsync(path, group) is { } source) tab = OpenMarkdownPreview(source, group);
+                break;
+            case SessionTab.Shortcuts:
+                tab = OpenShortcuts(group);
+                break;
+            case SessionTab.Compare when item is { Path: { } right, Left: { } left }:
+                tab = CompareFiles(left, right, group);
+                break;
+            case SessionTab.CompareSaved when item.Path is { } path:
+                if (await TextTabAsync(path, group) is { } edited) tab = CompareWithSaved(edited, group);
+                break;
+            case SessionTab.GitDiff when item.Git is { } diff:
+                tab = await ReopenDiffAsync(diff, group);
+                break;
+        }
+
+        if (tab is not null && item.Pinned) Workbench.Groups.FirstOrDefault(g => g.Tabs.Contains(tab))?.SetPinned(tab, true);
+        return tab;
+    }
+
+    /// <summary>The tab that holds a file's text, in whichever group it is; opened in <paramref name="group"/> when it is in none.</summary>
+    private async Task<Wicked.App.Workbench.EditorTab?> TextTabAsync(string path, Wicked.App.Workbench.EditorGroup? group) =>
+        Workbench.AllTabs.FirstOrDefault(t => t.Path == path && t.ViewFactory is null)
+        ?? (await Workbench.OpenAsync(path, group: group) is { ViewFactory: null } opened ? opened : null);
+
+    /// <summary>What a tab is to the next start, or null for one that does not come back (a review, an untitled file).</summary>
+    private static SessionTab? Kept(Wicked.App.Workbench.EditorTab tab)
+    {
+        var kept = tab switch
+        {
+            { ViewFactory: null, Path: { } path } => new SessionTab(SessionTab.File, path),
+            { ViewFactory: not null } => tab.ComesBack,
+            _ => null,
+        };
+        return kept is null ? null : kept with { Pinned = tab.IsPinned };
+    }
+
+    /// <summary>The editor area as it stands, for the next start.</summary>
+    private SessionPart GridNow()
+    {
+        Workbench.ReadSizes();
+        return Shape(Workbench.Layout.Root);
+
+        SessionPart Shape(Wicked.App.Workbench.LayoutNode node)
+        {
+            if (node is Wicked.App.Workbench.LayoutBranch branch)
+            {
+                return new SessionPart { Size = node.Size, Horizontal = branch.Horizontal, Parts = [.. branch.Children.Select(Shape)] };
+            }
+
+            var group = ((Wicked.App.Workbench.LayoutLeaf)node).Group;
+            var tabs = new List<SessionTab>();
+            var front = -1;
+            foreach (var tab in group.Tabs)
+            {
+                if (Kept(tab) is not { } item) continue;
+                if (tab == group.Active) front = tabs.Count;
+                tabs.Add(item);
+            }
+
+            return new SessionPart { Size = node.Size, Tabs = tabs, Front = front, Active = group == Workbench.ActiveGroup };
+        }
+    }
 
     private void ShowRecent()
     {
@@ -834,7 +955,20 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         var folder = launch is { Folders.Count: > 0 } ? launch.Folders[0]
             : launch is not { NewWindow: true } && Settings.RestoreSession ? _session.LastFolder : null;
         if (folder is not null && await Task.Run(() => Directory.Exists(folder))) await Workbench.OpenFolderAsync(folder);
-        // A window without a folder gets back the unsaved files of the last such window.
+        // A window without a folder gets back what the last such window had open, then its unsaved files.
+        if (Workbench.Root is null && Settings.RestoreSession && launch is not { NewWindow: true })
+        {
+            _openingFolder = true; // the tabs of a moment in between are not the ones to remember
+            try
+            {
+                await ReopenTabsAsync("");
+            }
+            finally
+            {
+                _openingFolder = false;
+            }
+        }
+
         if (Workbench.Root is null && Settings.HotExit != "off") await HotExit.RestoreAsync();
         if (launch is { IsEmpty: false }) StartedTabs = await OpenLaunchAsync(launch);
     }
@@ -872,7 +1006,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 foreach (var tab in Workbench.AllTabs)
                 {
                     if (Kept(tab) is not { } item) continue;
-                    var at = kept.IndexOf(item);
+                    var at = kept.FindIndex(item.SameTab);
                     if (at < 0)
                     {
                         kept.Add(item);
@@ -888,6 +1022,9 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                     Tabs = new Dictionary<string, SessionTabs>(_session.Tabs) { [root] = new SessionTabs(kept, front) },
                 };
             }
+
+            // The groups as they are split, for this folder or for a window without one.
+            _session = _session with { Grid = new Dictionary<string, SessionPart>(_session.Grid) { [Workbench.Root ?? ""] = GridNow() } };
 
             _session = _session.WithPlaces(Workbench.Root, [.. Workbench.AllTabs.Select(PlaceOf).OfType<FilePlace>()]);
         }
@@ -934,6 +1071,11 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             SessionChanged();
         };
         Workbench.ActiveEditorChanged += SessionChanged;
+        Workbench.LayoutChanged += SessionChanged;
+        Workbench.TabOpened += tab => tab.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Wicked.App.Workbench.EditorTab.IsPinned)) SessionChanged();
+        };
         Workbench.TabMade = tab =>
         {
             if (tab.Path is not { } path || _session.PlaceOf(Workbench.Root, path) is not { } place) return;
