@@ -22,6 +22,37 @@ public sealed class ModelRuntimeTests
         Assert.False(File.Exists(rig.Runtime.PresetPath));
     }
 
+    [Fact(Timeout = 30_000)]
+    public async Task AModelInstalledWhileThePlanIsMadeIsListedToo()
+    {
+        using var profile = new TempProfile();
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var machine = new TaskCompletionSource<Wicked.Core.Hardware.HardwareInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // A plan reads what is installed and then asks for the machine: holding that answer back keeps the plan in the making.
+        await using var services = new ModelServices(profile.Paths, offline: () => true, hardware: _ =>
+        {
+            asked.TrySetResult();
+            return machine.Task;
+        });
+        Place(profile, "Chat");
+        await services.RescanAsync(Ct);
+        await asked.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+
+        Place(profile, "Coder");
+        await services.RescanAsync(Ct);
+        machine.SetResult(Wicked.Tests.Models.ModelWorld.Machine);
+
+        await RuntimeRig.WaitUntilAsync(() => services.Runtime.Models.Count == 2, seconds: 10);
+        Assert.Equal([RuntimeRig.ChatId, RuntimeRig.CoderId], services.Runtime.Models.Select(m => m.Id));
+    }
+
+    private static void Place(TempProfile profile, string name)
+    {
+        var folder = Path.Combine(profile.Paths.Data, "models", "test", name);
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, $"{name}-Q4_K_M.gguf"), Wicked.Tests.Models.StandIns.Weights(4096));
+    }
+
     [Fact]
     public async Task ALoadStartsTheRouterWithThePresetAndReportsLoadingThenLoaded()
     {

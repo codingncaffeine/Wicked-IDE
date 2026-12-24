@@ -279,31 +279,32 @@ public sealed class ModelRuntime : IModelRuntime, IAsyncDisposable
 
     private void OnServicesChanged(ModelState state)
     {
-        bool different;
-        lock (_gate)
+        if (!IsUnplanned(state) || Interlocked.CompareExchange(ref _refreshing, 1, 0) != 0) return;
+        _ = Task.Run(async () =>
         {
-            different = !ReferenceEquals(state.Installed, _seenInstalled) || state.Engine?.Id != _seenEngine;
-        }
-
-        if (different && Interlocked.CompareExchange(ref _refreshing, 1, 0) == 0)
-        {
-            _ = Task.Run(async () =>
+            try
             {
-                try
-                {
-                    // Changes that arrive while this runs are picked up by the pass itself or by the next event.
-                    await RefreshAsync(_disposed.Token).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or IOException)
-                {
-                    Log.Debug($"Model plan not refreshed: {ex.Message}");
-                }
-                finally
-                {
-                    Interlocked.Exchange(ref _refreshing, 0);
-                }
-            });
-        }
+                await RefreshAsync(_disposed.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or IOException)
+            {
+                Log.Debug($"Model plan not refreshed: {ex.Message}");
+                return;
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _refreshing, 0);
+            }
+
+            // A change that arrived while the pass ran found it running and started none, and the pass had already read
+            // what was installed: without another pass, a model installed in that moment would never be listed.
+            OnServicesChanged(_services.State);
+        });
+    }
+
+    private bool IsUnplanned(ModelState state)
+    {
+        lock (_gate) return !ReferenceEquals(state.Installed, _seenInstalled) || state.Engine?.Id != _seenEngine;
     }
 
     /// <summary>Plans the installed models again and, when a router runs and the preset text changed, writes it and tells the router.</summary>
