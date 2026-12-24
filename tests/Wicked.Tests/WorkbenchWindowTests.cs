@@ -321,6 +321,9 @@ public sealed class ExplorerActionsTests
             Assert.True(Ui.PumpUntil(() => rename.IsCompleted, 5));
             Assert.True(File.Exists(Path.Combine(root, "world.py")));
             Assert.Equal("world.py", shell.Workbench.ActiveTab?.Title);
+            // The breadcrumbs above the editor name the file as it is called now.
+            string Crumb() => string.Join(">", window.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Where(t => t.IsEffectivelyVisible && (t.Classes.Contains("crumb") || t.Classes.Contains("crumb-last"))).Select(t => t.Text));
+            Assert.True(Ui.PumpUntil(() => Crumb() == "world.py", 5), $"the breadcrumbs say {Crumb()}");
 
             // Delete: asked, then into the Trash (the test's own).
             var trash = shell.Workbench.TrashAsync(Path.Combine(root, "keep.txt"));

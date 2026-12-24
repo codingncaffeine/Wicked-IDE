@@ -25,6 +25,7 @@ public partial class EditorGroupView : UserControl
         {
             Host.Content = null;
             FollowSymbols(null);
+            FollowPath(null);
         };
         AttachedToVisualTree += (_, _) => _ = ShowActiveAsync();
         DataContextChanged += (_, _) =>
@@ -118,9 +119,26 @@ public partial class EditorGroupView : UserControl
         if (e.PropertyName == nameof(FindViewModel.IsOpen) && _findOf is not null) FindBar.IsVisible = _findOf.IsOpen;
     }
 
+    private EditorTab? _pathOf;
+
+    /// <summary>The tab whose path the crumbs show: when the file is renamed or saved under another name, they say the new one.</summary>
+    private void FollowPath(EditorTab? tab)
+    {
+        if (ReferenceEquals(tab, _pathOf)) return;
+        if (_pathOf is not null) _pathOf.PropertyChanged -= OnCrumbPathChanged;
+        _pathOf = tab;
+        if (tab is not null) tab.PropertyChanged += OnCrumbPathChanged;
+    }
+
+    private void OnCrumbPathChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(EditorTab.Path) && ReferenceEquals(sender, _group?.Active)) ShowCrumbs(_group?.Active);
+    }
+
     /// <summary>The active file's place in the folder: one crumb per folder, the file last.</summary>
     private void ShowCrumbs(EditorTab? tab)
     {
+        FollowPath(tab);
         var root = _group?.Workbench.Root;
         var path = tab?.Path;
         Crumbs.IsVisible = path is not null && _group?.Workbench.Settings.Breadcrumbs != false;
