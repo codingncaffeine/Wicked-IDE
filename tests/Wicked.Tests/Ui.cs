@@ -76,12 +76,12 @@ internal static class Ui
     }, TestContext.Current.CancellationToken);
 
     /// <summary>The main window on <paramref name="paths"/>'s profile, shown and laid out.</summary>
-    public static (MainWindow Window, ShellViewModel Shell) Start(WickedPaths paths, NoticeBoard? notices = null)
+    public static (MainWindow Window, ShellViewModel Shell) Start(WickedPaths paths, NoticeBoard? notices = null, double width = 1440)
     {
         App.App.Paths = paths;
         var shell = new ShellViewModel(paths, notices, daemonPoll: TimeSpan.FromMilliseconds(200));
         Shells.Add(shell);
-        var window = new MainWindow { DataContext = shell, Width = 1440, Height = 900 };
+        var window = new MainWindow { DataContext = shell, Width = width, Height = 900 };
         window.Show();
         window.Activate();
         Pump(0.3);

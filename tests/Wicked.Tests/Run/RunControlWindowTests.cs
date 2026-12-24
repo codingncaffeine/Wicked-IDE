@@ -163,10 +163,40 @@ public sealed class RunControlWindowTests
             whole.Measure(Size.Infinity);
             Assert.True(name.Bounds.Width >= whole.DesiredSize.Width - 0.5, $"cut short: {name.Bounds.Width} of {whole.DesiredSize.Width}");
 
+            // Narrower, the name goes first and the buttons stay, still between the command center and the window buttons.
             window.Width = 1000;
+            Assert.True(Ui.PumpUntil(() => !Named<Button>(window, "RunTarget").IsVisible, 5), "the name is still shown with no room for it");
+            Ui.Pump(0.2);
+            Assert.True(controls.IsEffectivelyVisible, "the buttons went with the name");
+            left = controls.TranslatePoint(default, window)!.Value.X;
+            Assert.True(left >= center.TranslatePoint(default, window)!.Value.X + center.Bounds.Width, "over the command center at 1000");
+            Assert.True(left + controls.Bounds.Width <= buttons.TranslatePoint(default, window)!.Value.X + 0.5, "over the window buttons at 1000");
+            window.Width = 880;
             Assert.True(Ui.PumpUntil(() => !controls.IsVisible, 5), "still shown with no room");
             window.Width = 1440;
             Assert.True(Ui.PumpUntil(() => controls.IsVisible && Named<Button>(window, "RunTarget").IsVisible, 5), "did not come back");
+            window.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>
+    /// A window that opens 1260 wide has room for the name of what Run starts once the search box has taken its quarter of the
+    /// bar: the name is there from the first look, not only after the window has been resized.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task TheNameOfWhatRunStartsShowsInAWindowThatOpensNarrower()
+    {
+        using var profile = new TempProfile();
+        await Ui.Run(() =>
+        {
+            var (window, _) = Ui.Start(profile.Paths, width: 1260);
+            Ui.Pump(0.3);
+            var center = Named<Button>(window, "CommandCenter");
+            Assert.Equal(315, center.Bounds.Width, 1.0);
+            Assert.True(Named<Grid>(window, "RunControls").IsEffectivelyVisible, "the run controls are hidden");
+            Assert.True(Named<Button>(window, "RunTarget").IsEffectivelyVisible, "the name of what Run starts is hidden");
             window.Close();
             return 0;
         });

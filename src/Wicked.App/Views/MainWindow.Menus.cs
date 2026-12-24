@@ -21,6 +21,8 @@ public partial class MainWindow
     {
         TitleBar.SizeChanged += (_, _) =>
         {
+            // The search box gives way before the menus and the name of what Run starts do.
+            if (TitleBar.Bounds.Width > 0) CommandCenter.Width = Math.Clamp(TitleBar.Bounds.Width * 0.25, 240, 480);
             ApplyMenuBar();
             ApplyRunControls();
         };
@@ -45,7 +47,7 @@ public partial class MainWindow
         }
 
         // The room left of the command center, less the logo, the gaps and a little air.
-        var room = TitleBar.ColumnDefinitions[0].ActualWidth - 14 - 22 - 9 - 24;
+        var room = SideWidth() - 14 - 22 - 9 - 24;
         var full = mode != "compact" && (room <= 0 || _menuFullWidth <= room); // not laid out yet: as if it fits
         if (full != _menuFull) ShowMenus(full);
         MenuBar.IsVisible = mode switch
@@ -57,12 +59,16 @@ public partial class MainWindow
         Wordmark.IsVisible = !MenuBar.IsVisible;
     }
 
+    /// <summary>
+    /// The width of each side of the title bar: the two share what the command center leaves. Worked out from the width the
+    /// command center was just given, not read from the layout, which still has the width it had before.
+    /// </summary>
+    private double SideWidth() => TitleBar.Bounds.Width <= 0 ? 0 : Math.Max(0, (TitleBar.Bounds.Width - CommandCenter.Width - CommandCenter.Margin.Left - CommandCenter.Margin.Right) / 2);
+
     /// <summary>The run controls give way when the bar is narrow: the configuration's name first, then the whole control.</summary>
     private void ApplyRunControls()
     {
-        // The search box gives way before the name of what Run starts does.
-        if (TitleBar.Bounds.Width > 0) CommandCenter.Width = Math.Clamp(TitleBar.Bounds.Width * 0.25, 240, 480);
-        var width = TitleBar.ColumnDefinitions[2].ActualWidth;
+        var width = SideWidth();
         if (width <= 0) return; // not laid out yet
         var room = width - TitleEnd.Margin.Left - TitleButtons.Bounds.Width - TitleButtons.Margin.Right;
         RunTarget.IsVisible = room >= 190;
