@@ -54,19 +54,37 @@
     <Border DockPanel.Dock="Bottom" Name="TestDetails" IsVisible="{Binding HasDetails}" BorderBrush="{DynamicResource Brush.Border.Subtle}" BorderThickness="0,1,0,0" MaxHeight="240" Padding="10,6,8,2">
       <DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="{Binding DetailsTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
-        <ScrollViewer HorizontalScrollBarVisibility="Auto">
-          <ItemsControl ItemsSource="{Binding Details}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="t:TestDetailLine">
-                <Panel>
-                  <TextBlock Text="{Binding Text}" IsVisible="{Binding IsPlain}" FontFamily="{DynamicResource Font.TestMono}" FontSize="{DynamicResource Font.Size.Small}" />
-                  <Button Classes="testlink" HorizontalAlignment="Left" IsVisible="{Binding IsLink}" Command="{Binding $parent[UserControl].((t:TestingViewModel)DataContext).OpenDetailCommand}" CommandParameter="{Binding}">
-                    <TextBlock Text="{Binding Text}" FontFamily="{DynamicResource Font.TestMono}" FontSize="{DynamicResource Font.Size.Small}" TextDecorations="Underline" />
-                  </Button>
-                </Panel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+        <!-- What went wrong is read in full: its lines wrap at the panel's width. A stack keeps its lines whole and is
+             scrolled sideways, so the frames stay one under another. -->
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <ItemsControl Name="TestMessage" ItemsSource="{Binding Details}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="t:TestDetailLine">
+                  <Panel IsVisible="{Binding !IsStack}">
+                    <TextBlock Text="{Binding Text}" IsVisible="{Binding IsPlain}" TextWrapping="Wrap" FontFamily="{DynamicResource Font.TestMono}" FontSize="{DynamicResource Font.Size.Small}" />
+                    <Button Classes="testlink" HorizontalAlignment="Left" IsVisible="{Binding IsLink}" Command="{Binding $parent[UserControl].((t:TestingViewModel)DataContext).OpenDetailCommand}" CommandParameter="{Binding}">
+                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontFamily="{DynamicResource Font.TestMono}" FontSize="{DynamicResource Font.Size.Small}" TextDecorations="Underline" />
+                    </Button>
+                  </Panel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+              <ItemsControl Name="TestStack" ItemsSource="{Binding Details}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="t:TestDetailLine">
+                    <Panel IsVisible="{Binding IsStack}">
+                      <TextBlock Text="{Binding Text}" IsVisible="{Binding IsPlain}" FontFamily="{DynamicResource Font.TestMono}" FontSize="{DynamicResource Font.Size.Small}" />
+                      <Button Classes="testlink" HorizontalAlignment="Left" IsVisible="{Binding IsLink}" Command="{Binding $parent[UserControl].((t:TestingViewModel)DataContext).OpenDetailCommand}" CommandParameter="{Binding}">
+                        <TextBlock Text="{Binding Text}" FontFamily="{DynamicResource Font.TestMono}" FontSize="{DynamicResource Font.Size.Small}" TextDecorations="Underline" />
+                      </Button>
+                    </Panel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
         </ScrollViewer>
       </DockPanel>
     </Border>

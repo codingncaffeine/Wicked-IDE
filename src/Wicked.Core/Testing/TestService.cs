@@ -16,7 +16,7 @@ public sealed class TestService : IDisposable
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _runs = new(1, 1);
     private readonly ITaskOutput? _output;
-    private readonly ToolEnv _tools;
+    private ToolEnv _tools;
     private readonly string _workFolder;
     private List<TestNode> _roots = [];
     private Dictionary<string, TestNode> _index = new(StringComparer.Ordinal);
@@ -32,6 +32,13 @@ public sealed class TestService : IDisposable
     }
 
     public IReadOnlyList<ITestAdapter> Adapters { get; }
+
+    /// <summary>Where the test tools are looked for; a test names a PATH of its own.</summary>
+    internal ToolEnv Tools
+    {
+        get => _tools;
+        set => _tools = value;
+    }
 
     public string? WorkspaceFolder { get; set; }
 

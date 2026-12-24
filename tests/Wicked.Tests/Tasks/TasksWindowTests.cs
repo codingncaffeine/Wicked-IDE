@@ -268,6 +268,43 @@ public sealed class TasksWindowTests
 
     // ── The Testing panel ────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// A folder with Python tests on a PC without pytest: the panel says why nothing is listed without a click on the red
+    /// row, and the sentence is read in full, wrapped at the panel's width, not cut off at its edge.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task AProjectWhoseTestsCannotBeListedSaysWhyInFullWithoutAClick()
+    {
+        using var profile = new TempProfile();
+        using var box = new Sandbox();
+        box.Write("test_shop.py", "def test_total():\n    assert 1 + 1 == 2\n");
+        await Ui.Run(() =>
+        {
+            var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, box.Root);
+            // No pytest anywhere: nothing on the PATH, and the folder has no virtual environment.
+            shell.Testing.Service.Tools = new Wicked.Core.Testing.ToolEnv { Path = Path.Combine(box.Root, "no-such-folder") };
+            Input.Click(window, window.FindControl<Button>("RailTesting")!);
+            Assert.True(Ui.PumpUntil(() => shell.Testing.Rows.Count == 1 && shell.Testing.Rows[0].Row.State == Wicked.Core.Testing.TestState.Failed, 30), "the project was not listed as one that cannot run");
+
+            Assert.True(Ui.PumpUntil(() => shell.Testing.Details.Any(d => d.Text.Contains("pytest is not installed", StringComparison.Ordinal)), 10), "the reason is not shown");
+            var details = window.GetVisualDescendants().OfType<Border>().First(b => b.Name == "TestDetails");
+            Assert.True(Ui.PumpUntil(() => details.IsEffectivelyVisible, 5), "the reason is not on screen");
+            Ui.Pump(0.2);
+            var reason = details.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text?.StartsWith("This folder has Python tests", StringComparison.Ordinal) == true);
+            var oneLine = new TextBlock { Text = reason.Text, FontSize = reason.FontSize, FontFamily = reason.FontFamily };
+            oneLine.Measure(Avalonia.Size.Infinity);
+            // Wider than the panel on one line, so it stands on several, each within the panel.
+            Assert.True(oneLine.DesiredSize.Width > details.Bounds.Width, "the sentence fits on one line: the test cannot tell");
+            Assert.True(reason.Bounds.Width <= details.Bounds.Width, $"the sentence is {reason.Bounds.Width} wide in a panel of {details.Bounds.Width}");
+            Assert.True(reason.Bounds.Height >= oneLine.DesiredSize.Height * 1.9, $"the sentence is on one line ({reason.Bounds.Height} high)");
+            // The row is the picked one, so what is shown belongs to something on screen.
+            Assert.True(Ui.PumpUntil(() => window.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(l => l.Name == "TestTree")?.SelectedItem is TestRowItem { Name: var name } && name == shell.Testing.Rows[0].Name, 5), "the project's row is not picked");
+            window.Close();
+            return 0;
+        });
+    }
+
     [Trait("Tier", "Window")]
     [Fact]
     public async Task TheTestingPanelListsRunsAndShowsAFailureWhoseStackLineOpensTheFile()

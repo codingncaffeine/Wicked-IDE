@@ -278,6 +278,14 @@ public sealed partial class TestingViewModel : ObservableObject, IDisposable
         var root = Service.WorkspaceFolder;
         _post(() =>
         {
+            // A project whose tests cannot even be listed (its tool is not installed) says why without being asked: it is
+            // the picked row until another one is.
+            if (_selectedId is null && items.FirstOrDefault(i => i.Row is { Kind: TestKind.Project, State: TestState.Failed, HasChildren: false } && !string.IsNullOrWhiteSpace(i.Row.Message)) is { } stuck)
+            {
+                _selectedId = stuck.Id;
+                _ = ShowDetailsAsync(stuck);
+            }
+
             Rows.Reset(items);
             IsEmpty = items.Count == 0;
             EmptyText = root is null ? "Open a folder to find its tests."
