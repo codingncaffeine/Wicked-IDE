@@ -119,6 +119,16 @@ public sealed class FileMarksTests
             Assert.Equal(TextElement.GetForeground(Row(window, "sub")), plain.Foreground);
             Assert.NotEqual(Brushes.Black, plain.Foreground);
 
+            // The colors are the theme's own for a file's state, not its green and yellow for success and warning: in Tokyo
+            // Night a new file is a quiet teal and a changed one a quiet blue.
+            var services = Wicked.App.Editor.EditorServices.Ready.Result;
+            shell.Themes.Apply(shell.Themes.Find("Tokyo Night"), services);
+            Ui.Pump(0.3);
+            Color Ink(string name) => ((ISolidColorBrush)Row(window, name).GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == name).Foreground!).Color;
+            Assert.Equal((Color.Parse("#449DAB"), Color.Parse("#6183BB")), (Ink("new.txt"), Ink("a.txt")));
+            shell.Themes.Apply(shell.Themes.Find("Nordic"), services);
+            Ui.Pump(0.3);
+
             // The file's tab carries the same letter.
             var tab = OpenByClicks(window, shell, "a.txt");
             Assert.Equal(("M", "modified"), (tab.Badge, tab.Tone));

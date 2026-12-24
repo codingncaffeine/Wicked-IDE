@@ -79,6 +79,14 @@
   <SolidColorBrush x:Key="Brush.Tab.Text" Color="#8E99B0" />
   <SolidColorBrush x:Key="Brush.Tab.Active" Color="#2E3440" />
   <SolidColorBrush x:Key="Brush.Tab.Active.Text" Color="#ECEFF4" />
+  <!-- A file's state on its name; a theme that names no colors for it gets its success, warning and danger moved a
+       third of the way toward its text (WickedTheme.Parts). -->
+  <SolidColorBrush x:Key="Brush.Mark.Added" Color="#B9CDAB" />
+  <SolidColorBrush x:Key="Brush.Mark.Untracked" Color="#B9CDAB" />
+  <SolidColorBrush x:Key="Brush.Mark.Modified" Color="#EBD6AB" />
+  <SolidColorBrush x:Key="Brush.Mark.Deleted" Color="#D8969F" />
+  <SolidColorBrush x:Key="Brush.Mark.Renamed" Color="#A6CEDB" />
+  <SolidColorBrush x:Key="Brush.Mark.Conflict" Color="#D8969F" />
   <SolidColorBrush x:Key="Brush.Input" Color="#2E3440" />
   <SolidColorBrush x:Key="Brush.Input.Text" Color="#ECEFF4" />
   <SolidColorBrush x:Key="Brush.Input.Border" Color="#434C5E" />

@@ -15,6 +15,8 @@
     "editorLineNumber.foreground": "#6E6A86", "editorLineNumber.activeForeground": "#E0DEF4", "editorBracketHighlight.foreground1": "#C4A7E7",
     "editorBracketHighlight.foreground2": "#9CCFD8", "editorBracketHighlight.foreground3": "#F6C177", "editorBracketHighlight.unexpectedBracket.foreground": "#EB6F92",
     "editorBracketMatch.border": "#EBBCBA99", "terminal.background": "#191724", "terminal.foreground": "#E0DEF4",
+    "gitDecoration.addedResourceForeground": "#9CCFD8", "gitDecoration.untrackedResourceForeground": "#F6C177", "gitDecoration.modifiedResourceForeground": "#EBBCBA",
+    "gitDecoration.deletedResourceForeground": "#EB6F92", "gitDecoration.renamedResourceForeground": "#31748F", "gitDecoration.conflictingResourceForeground": "#EB6F92",
     "terminal.ansiBlack": "#26233A", "terminal.ansiRed": "#EB6F92", "terminal.ansiGreen": "#31748F",
     "terminal.ansiYellow": "#F6C177", "terminal.ansiBlue": "#9CCFD8", "terminal.ansiMagenta": "#C4A7E7",
     "terminal.ansiCyan": "#EBBCBA", "terminal.ansiWhite": "#E0DEF4", "terminal.ansiBrightBlack": "#6E6A86",

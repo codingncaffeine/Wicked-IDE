@@ -119,6 +119,12 @@ public sealed class ThemeTests
 
                 Need("Brush.Accent", "Brush.Surface", 3);
                 Need("Brush.Text.OnAccent", "Brush.Accent", 4.5);
+                // A file's state is read on its name: in the side bar, on the tab strip and on the open tab.
+                foreach (var mark in new[] { "Brush.Mark.Added", "Brush.Mark.Untracked", "Brush.Mark.Modified", "Brush.Mark.Deleted", "Brush.Mark.Renamed", "Brush.Mark.Conflict" })
+                {
+                    foreach (var under in new[] { "Brush.SideBar", "Brush.Tabs", "Brush.Tab.Active" }) Need(mark, under, 3);
+                }
+
                 Need("Brush.Danger", "Brush.Surface", 3);
                 Need("Brush.Warning", "Brush.Surface", 3);
                 Need("Brush.Success", "Brush.Surface", 3);
@@ -173,10 +179,44 @@ public sealed class ThemeTests
             "button.background": "#004080", "button.foreground": "#CCE6FF", "button.hoverBackground": "#0055AA",
             "list.activeSelectionBackground": "#400040", "list.activeSelectionForeground": "#FFCCFF", "list.hoverBackground": "#2A002A",
             "menu.background": "#003030", "menu.foreground": "#CCFFFF",
-            "badge.background": "#404000", "badge.foreground": "#FFFFCC"
+            "badge.background": "#404000", "badge.foreground": "#FFFFCC",
+            "terminal.ansiGreen": "#00AA00", "editorWarning.foreground": "#AAAA00", "errorForeground": "#AA0000"
           }
         }
         """;
+
+    /// <summary>
+    /// A file's state on its name takes the colors the theme has for it (VS Code's gitDecoration keys), not the theme's
+    /// loud green and red. A theme that names none gets its own green, yellow and red moved toward its text, never the
+    /// colors of the theme it is laid over.
+    /// </summary>
+    [Fact]
+    public void AFilesStateIsColoredAsTheThemeColorsItAndQuietlyWhenTheThemeNamesNoColorForIt()
+    {
+        var floor = WickedTheme.PartTokens.ToDictionary(t => t, _ => 0xFFABCDEFu);
+        foreach (var basic in new[] { "Brush.Accent", "Brush.Accent.Hover", "Brush.Accent.Subtle", "Brush.Text.OnAccent", "Brush.Border", "Brush.Hover", "Brush.Raised", "Brush.Text.Secondary", "Brush.Text.Muted", "Brush.Success", "Brush.Warning", "Brush.Danger" }) floor[basic] = 0xFFABCDEFu;
+        var named = WickedTheme.Parse("""
+            { "name": "Named", "type": "dark", "colors": { "editor.background": "#101010", "sideBar.background": "#181818", "foreground": "#EEEEEE", "terminal.ansiGreen": "#00FF00",
+              "gitDecoration.untrackedResourceForeground": "#449DAB", "gitDecoration.modifiedResourceForeground": "#6183BB",
+              "gitDecoration.deletedResourceForeground": "#FF000080", "gitDecoration.conflictingResourceForeground": "#E0AF68" } }
+            """).Tokens(floor);
+        Assert.Equal(0xFF00FF00u, named["Brush.Success"]);
+        Assert.Equal(0xFF449DABu, named["Brush.Mark.Untracked"]);
+        Assert.Equal(0xFF449DABu, named["Brush.Mark.Added"]);          // the nearest state the theme does name
+        Assert.Equal(0xFF6183BBu, named["Brush.Mark.Modified"]);
+        Assert.Equal(0xFFE0AF68u, named["Brush.Mark.Conflict"]);
+        Assert.Equal(0xFFu, named["Brush.Mark.Deleted"] >> 24);         // a see-through color is laid on the surface
+
+        var plain = WickedTheme.Parse("""
+            { "name": "Plain", "type": "dark", "colors": { "editor.background": "#101010", "sideBar.background": "#181818", "foreground": "#EEEEEE", "terminal.ansiGreen": "#00FF00",
+              "editorWarning.foreground": "#FFFF00", "errorForeground": "#FF0000" } }
+            """).Tokens(floor);
+        Assert.Equal(WickedTheme.Mix(0xFF00FF00u, 0xFFEEEEEEu, 0.3), plain["Brush.Mark.Untracked"]);
+        Assert.Equal(WickedTheme.Mix(0xFFFFFF00u, 0xFFEEEEEEu, 0.3), plain["Brush.Mark.Modified"]);
+        Assert.Equal(WickedTheme.Mix(0xFFFF0000u, 0xFFEEEEEEu, 0.3), plain["Brush.Mark.Deleted"]);
+        Assert.NotEqual(0xFF00FF00u, plain["Brush.Mark.Untracked"]);
+        Assert.DoesNotContain(0xFFABCDEFu, new[] { plain["Brush.Mark.Added"], plain["Brush.Mark.Untracked"], plain["Brush.Mark.Modified"], plain["Brush.Mark.Deleted"], plain["Brush.Mark.Conflict"] });
+    }
 
     [Fact]
     public void EachPartOfTheWindowTakesItsOwnColorFromAVsCodeThemeAndTheThemesOwnBaseWhenItNamesNone()
@@ -208,7 +248,7 @@ public sealed class ThemeTests
         Assert.Equal((0xFF404000u, 0xFFFFFFCCu), (tokens["Brush.Badge"], tokens["Brush.Badge.Text"]));
 
         // A theme that names no part: each part is the theme's own ground, surface, editor or ink, never the floor's.
-        var plain = WickedTheme.Parse("""{ "name": "Plain", "type": "dark", "colors": { "editor.background": "#101010", "foreground": "#EEEEEE", "wicked.Brush.Ground": "#050505", "wicked.Brush.Surface": "#181818" } }""").Tokens(floor);
+        var plain = WickedTheme.Parse("""{ "name": "Plain", "type": "dark", "colors": { "editor.background": "#101010", "foreground": "#EEEEEE", "wicked.Brush.Ground": "#050505", "wicked.Brush.Surface": "#181818", "wicked.Brush.Success": "#00AA00", "wicked.Brush.Warning": "#AAAA00", "wicked.Brush.Danger": "#AA0000" } }""").Tokens(floor);
         Assert.All(new[] { "Brush.TitleBar", "Brush.Rail", "Brush.StatusBar" }, t => Assert.Equal(0xFF050505u, plain[t]));
         Assert.All(new[] { "Brush.SideBar", "Brush.Panel", "Brush.Assistant", "Brush.Tabs" }, t => Assert.Equal(0xFF181818u, plain[t]));
         Assert.Equal(0xFF101010u, plain["Brush.Tab.Active"]);

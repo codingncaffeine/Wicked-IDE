@@ -174,10 +174,15 @@ public sealed class MarkTone : AvaloniaObject
     /// <summary>The theme's brush for a tone, by its key; null for no tone.</summary>
     public static string? BrushKey(string? tone) => tone switch
     {
-        "error" or "conflict" or "deleted" => "Brush.Danger",
-        "warning" or "modified" => "Brush.Warning",
-        "added" or "untracked" => "Brush.Success",
-        "renamed" => "Brush.Accent",
+        // Problems speak in the theme's red and yellow; a file's state in Git in the colors the theme has for that.
+        "error" => "Brush.Danger",
+        "warning" => "Brush.Warning",
+        "conflict" => "Brush.Mark.Conflict",
+        "deleted" => "Brush.Mark.Deleted",
+        "modified" => "Brush.Mark.Modified",
+        "added" => "Brush.Mark.Added",
+        "untracked" => "Brush.Mark.Untracked",
+        "renamed" => "Brush.Mark.Renamed",
         "ignored" => "Brush.Text.Muted",
         _ => null,
     };

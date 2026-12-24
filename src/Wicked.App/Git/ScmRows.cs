@@ -225,13 +225,8 @@ public sealed class ScmToneBrush : IValueConverter
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        var key = value switch
-        {
-            "added" or "untracked" => "Brush.Success",
-            "deleted" or "conflict" => "Brush.Danger",
-            "renamed" => "Brush.Accent",
-            _ => "Brush.Warning",
-        };
+        // The same colors a file's name has in the Explorer.
+        var key = Wicked.App.Workbench.MarkTone.BrushKey(value as string) ?? "Brush.Mark.Modified";
         return Application.Current?.TryGetResource(key, Application.Current.ActualThemeVariant, out var brush) == true ? brush as IBrush : Brushes.Gray;
     }
 

@@ -146,6 +146,15 @@ public sealed class WickedTheme
         ("Brush.Tab.Text", ["tab.inactiveForeground"], "Brush.Text.Muted"),
         ("Brush.Tab.Active", ["tab.activeBackground"], "Brush.Editor"),
         ("Brush.Tab.Active.Text", ["tab.activeForeground"], "Brush.Text"),
+        // A file's state on its name (the Explorer, a tab, Source Control): the theme's own colors for it. A theme that
+        // names none gets its green, yellow and red moved a third of the way toward its text: a name is something to
+        // read, and a folder full of new files should not shout.
+        ("Brush.Mark.Added", ["gitDecoration.addedResourceForeground", "gitDecoration.untrackedResourceForeground"], "Brush.Success"),
+        ("Brush.Mark.Untracked", ["gitDecoration.untrackedResourceForeground", "gitDecoration.addedResourceForeground"], "Brush.Success"),
+        ("Brush.Mark.Modified", ["gitDecoration.modifiedResourceForeground"], "Brush.Warning"),
+        ("Brush.Mark.Deleted", ["gitDecoration.deletedResourceForeground"], "Brush.Danger"),
+        ("Brush.Mark.Renamed", ["gitDecoration.renamedResourceForeground"], "Brush.Accent"),
+        ("Brush.Mark.Conflict", ["gitDecoration.conflictingResourceForeground"], "Brush.Danger"),
         ("Brush.Input", ["input.background"], "Brush.Surface"),
         ("Brush.Input.Text", ["input.foreground"], "Brush.Text"),
         ("Brush.Input.Border", ["input.border"], "Brush.Border"),
@@ -215,7 +224,7 @@ public sealed class WickedTheme
             else if (keys.Where(Colors.ContainsKey).Select(k => (uint?)Colors[k]).FirstOrDefault() is { } named) result[token] = Opaque(named, result.GetValueOrDefault("Brush.Surface", 0xFF000000));
             // A button whose theme names its background but not its text gets ink that reads on it.
             else if (token == "Brush.Button.Text" && Colors.ContainsKey("button.background") && !Colors.ContainsKey("wicked.Brush.Text.OnAccent")) result[token] = Luminance(result["Brush.Button"]) > 0.45 ? 0xFF0D0E11 : 0xFFFFFFFF;
-            else if (result.TryGetValue(from, out var derived)) result[token] = derived;
+            else if (result.TryGetValue(from, out var derived)) result[token] = token.StartsWith("Brush.Mark.", StringComparison.Ordinal) ? Mix(derived, result["Brush.Text"], 0.3) : derived;
         }
 
         return result;
