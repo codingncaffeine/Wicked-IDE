@@ -137,7 +137,12 @@ public sealed class TerminalPanelView : UserControl
             if (column > 0)
             {
                 _body.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-                var splitter = new GridSplitter { Width = 3, Background = Brushes.Transparent, ResizeDirection = GridResizeDirection.Columns };
+                // A thin line says where one terminal ends and the next begins; the splitter over it is wider, to be caught.
+                var line = new Border { Width = 1, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, IsHitTestVisible = false, Classes = { "panegap" } };
+                line.Bind(Border.BackgroundProperty, line.GetResourceObservable("Brush.Border"));
+                Grid.SetColumn(line, column);
+                _body.Children.Add(line);
+                var splitter = new GridSplitter { Width = 5, Background = Brushes.Transparent, ResizeDirection = GridResizeDirection.Columns };
                 Grid.SetColumn(splitter, column++);
                 _body.Children.Add(splitter);
             }

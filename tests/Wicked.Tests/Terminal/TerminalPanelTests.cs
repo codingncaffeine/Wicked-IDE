@@ -350,6 +350,14 @@ public sealed class TerminalPanelTests
             Assert.True(Ui.PumpUntil(() => panel.ActiveGroup!.Terminals.All(t => t.Pane?.Parent is not null), 20));
             var panes = view.GetLogicalDescendants().OfType<TerminalPane>().ToList();
             Assert.Equal(2, panes.Count);
+            // A line in the border's color stands between the two, so it is seen where one terminal ends.
+            Ui.Pump(0.2);
+            var line = view.GetLogicalDescendants().OfType<Border>().Single(b => b.Classes.Contains("panegap"));
+            Assert.True(line.IsEffectivelyVisible && line.Bounds.Width == 1 && line.Bounds.Height > 100, $"the line is {line.Bounds}");
+            Assert.True(line.Background is Avalonia.Media.ISolidColorBrush { Color.A: > 0 }, "the line has no color");
+            var at = Avalonia.VisualExtensions.TranslatePoint(line, default, view)!.Value.X;
+            var edges = panes.Select(p => Avalonia.VisualExtensions.TranslatePoint(p, default, view)!.Value.X).Order().ToList();
+            Assert.InRange(at, edges[0] + 80, edges[1]);
             panel.NewTerminal();
             Assert.True(Ui.PumpUntil(() => panel.ActiveTerminal?.Pane?.Parent is not null, 20));
             Assert.Single(view.GetLogicalDescendants().OfType<TerminalPane>());
