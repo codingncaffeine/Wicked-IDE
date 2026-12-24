@@ -247,6 +247,65 @@ public sealed class RemoteFolderTests
         Assert.Equal("", rig.Sh("kill -0 $(cat pid) 2>/dev/null || kill -0 $(cat pid2) 2>/dev/null && echo alive"));
     }
 
+    /// <summary>
+    /// The Testing panel's service in a folder that is somewhere else: the project's own pytest, which is not copied here, is
+    /// found and run there; its result file is written there, read here and removed; and a failure names the file as it is
+    /// called here.
+    /// </summary>
+    [Fact]
+    public async Task TestsAreFoundAndRunThere()
+    {
+        using var rig = new RemoteRig("shop");
+        rig.Sh("""
+            printf 'def test_total():\n    assert 1 + 1 == 2\n\ndef test_tax():\n    assert 6 == 7\n' > test_shop.py
+            mkdir -p .venv/bin
+            cat > .venv/bin/pytest <<'PYTEST'
+            #!/bin/sh
+            # pytest's stand-in: lists two tests, or "runs" them and writes the result file it was asked for.
+            for a in "$@"; do case $a in --junitxml=*) xml=${a#--junitxml=};; esac; done
+            case " $* " in *" --collect-only "*) printf 'test_shop.py::test_total\ntest_shop.py::test_tax\n\n2 tests collected in 0.01s\n'; exit 0;; esac
+            printf '%s\n' "$xml" > .wicked-junit-path
+            cat > "$xml" <<XML
+            <testsuites><testsuite name="pytest" tests="2">
+            <testcase classname="test_shop" name="test_total" time="0.001" />
+            <testcase classname="test_shop" name="test_tax" time="0.002"><failure message="assert 6 == 7">    def test_tax():
+            &gt;       assert 6 == 7
+            E       assert 6 == 7
+
+            $PWD/test_shop.py:5: AssertionError</failure></testcase>
+            </testsuite></testsuites>
+            XML
+            echo "$PWD/test_shop.py:5: AssertionError"
+            exit 1
+            PYTEST
+            chmod +x .venv/bin/pytest
+            """);
+        await using var folder = await rig.OpenAsync();
+        var file = Path.Combine(folder.Local, "test_shop.py");
+        Assert.True(File.Exists(file));
+        Assert.False(Directory.Exists(Path.Combine(folder.Local, ".venv")));
+
+        using var service = new Wicked.Core.Testing.TestService(null, [new Wicked.Core.Testing.PytestAdapter()], null, Path.Combine(rig.Paths.Cache, "tests")) { WorkspaceFolder = folder.Local };
+        await service.DiscoverAsync(Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+        Assert.Equal(["shop", "test_shop.py", "test_tax", "test_total"], service.Flatten().Select(r => r.Name));
+
+        await service.RunAllAsync(Ct).WaitAsync(TimeSpan.FromSeconds(60), Ct);
+        var rows = service.Flatten();
+        Assert.Equal(Wicked.Core.Testing.TestState.Passed, rows[3].State);
+        Assert.Equal(Wicked.Core.Testing.TestState.Failed, rows[2].State);
+        Assert.Equal("assert 6 == 7", rows[2].Message);
+        var place = Wicked.Core.Testing.TestLocations.Find(rows[2].Stack!.Split('\n')[^1], [folder.Local]);
+        Assert.Equal((file, 5), (place?.File, place?.Line));
+        // What a tool prints there names the folder as it is called here too.
+        var said = await Wicked.Core.Testing.ToolRunner.RunAsync(new Wicked.Core.Testing.ToolEnv(), "sh", ["-c", "echo \"$PWD/test_shop.py:5: AssertionError\""], folder.Local, null, Ct);
+        Assert.Equal([$"{file}:5: AssertionError"], said.Lines);
+
+        // The result file was written in the other side's temporary folder and is gone from there.
+        var written = rig.Sh("cat .wicked-junit-path").Trim();
+        Assert.StartsWith("/tmp/wicked-junit-", written, StringComparison.Ordinal);
+        Assert.Equal("", rig.Sh($"[ -e {RemoteShell.Quote(written)} ] && echo there"));
+    }
+
     [Fact]
     public async Task ATerminalIsAShellThere()
     {

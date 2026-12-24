@@ -138,8 +138,8 @@ public sealed class DotnetTestAdapter : ITestAdapter
     {
         var project = request.Project;
         var folder = Path.GetDirectoryName(project.ProjectPath)!;
-        var results = Path.Combine(ws.WorkFolder, "trx-" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(results);
+        var results = ws.ResultPath("trx-" + Guid.NewGuid().ToString("N")[..8]);
+        if (ws.Remote is null) Directory.CreateDirectory(results);
         try
         {
             var args = new List<string> { "test", project.ProjectPath, "--nologo", "--logger", "trx;LogFileName=results.trx", "--results-directory", results };
@@ -150,8 +150,7 @@ public sealed class DotnetTestAdapter : ITestAdapter
             }
 
             var run = await ToolRunner.RunAsync(ws.Tools, "dotnet", args, folder, sink.Output, ct).ConfigureAwait(false);
-            var trx = Path.Combine(results, "results.trx");
-            if (!File.Exists(trx))
+            if (await ws.ReadResultAsync(Path.Combine(results, "results.trx"), ct).ConfigureAwait(false) is not { } trx)
             {
                 // The run never got to run tests: the build failed, or dotnet was not there.
                 var why = run.StartError ?? AdapterSupport.FirstError(run.Lines) ?? "The test run produced no results";
@@ -163,17 +162,11 @@ public sealed class DotnetTestAdapter : ITestAdapter
                 return;
             }
 
-            foreach (var r in ReadTrx(XDocument.Load(trx), project.Id)) sink.Result(r);
+            foreach (var r in ReadTrx(XDocument.Parse(trx), project.Id)) sink.Result(r);
         }
         finally
         {
-            try
-            {
-                Directory.Delete(results, recursive: true);
-            }
-            catch (IOException)
-            {
-            }
+            await ws.DiscardAsync(results).ConfigureAwait(false);
         }
     }
 

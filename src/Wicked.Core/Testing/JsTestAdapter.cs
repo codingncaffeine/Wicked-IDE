@@ -129,7 +129,7 @@ public sealed class JsTestAdapter : ITestAdapter
             return;
         }
 
-        var report = Path.Combine(ws.WorkFolder, "js-" + Guid.NewGuid().ToString("N")[..8] + ".json");
+        var report = ws.ResultPath("js-" + Guid.NewGuid().ToString("N")[..8] + ".json");
         try
         {
             var args = new List<string>(cmd.Lead);
@@ -143,24 +143,18 @@ public sealed class JsTestAdapter : ITestAdapter
             }
 
             var run = await ToolRunner.RunAsync(ws.Tools, cmd.Program, args, project.ProjectPath, sink.Output, ct).ConfigureAwait(false);
-            if (!File.Exists(report))
+            if (await ws.ReadResultAsync(report, ct).ConfigureAwait(false) is not { } written)
             {
                 var why = run.StartError ?? string.Join('\n', run.Lines.Where(l => l.Length > 0).TakeLast(12));
                 foreach (var t in tests) sink.Result(new TestResult(t.Id, TestState.Failed, Message: why));
                 return;
             }
 
-            foreach (var r in ReadReport(File.ReadAllText(report), project)) sink.Result(r);
+            foreach (var r in ReadReport(written, project)) sink.Result(r);
         }
         finally
         {
-            try
-            {
-                File.Delete(report);
-            }
-            catch (IOException)
-            {
-            }
+            await ws.DiscardAsync(report).ConfigureAwait(false);
         }
     }
 

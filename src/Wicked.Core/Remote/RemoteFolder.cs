@@ -379,6 +379,61 @@ public sealed partial class RemoteFolder : IAsyncDisposable
 
     private string Program(string file) => ToRemote(file) ?? (Path.IsPathRooted(file) ? Path.GetFileName(file) : file);
 
+    /// <summary>
+    /// The first of these programs that can be run there: a file of the copy (a project's own tool, which is not copied
+    /// here) or a name on the PATH there. It is given back as it was asked for; null when none of them is there.
+    /// </summary>
+    public async Task<string?> FindProgramAsync(IReadOnlyList<string> candidates, CancellationToken ct)
+    {
+        var script = new StringBuilder(PathLine());
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            var found = $"{{ echo {i.ToString(CultureInfo.InvariantCulture)}; exit 0; }}\n";
+            script.Append(ToRemote(candidates[i]) is { } there
+                ? $"[ -x {RemoteShell.Quote(there)} ] && {found}"
+                : $"command -v {RemoteShell.Quote(candidates[i])} >/dev/null 2>&1 && {found}");
+        }
+
+        script.Append("echo none\n");
+        var said = (await _shell.TextAsync(script.ToString(), ct).ConfigureAwait(false)).Trim();
+        return int.TryParse(said, NumberStyles.None, CultureInfo.InvariantCulture, out var at) && at < candidates.Count ? candidates[at] : null;
+    }
+
+    /// <summary>Where programs there write files that are read and thrown away (a test run's results).</summary>
+    private const string TemporaryThere = "/tmp/wicked-";
+
+    /// <summary>
+    /// A path here that stands for a file in the other side's temporary folder: given to a program there it names that
+    /// file, <see cref="FetchAsync"/> brings what the program wrote, and <see cref="DiscardAsync"/> removes it.
+    /// </summary>
+    public string Temporary(string name) => ToLocal(TemporaryThere + name);
+
+    /// <summary>Removes a <see cref="Temporary"/> file or folder there and its copy here. One that cannot be removed is left.</summary>
+    public async Task DiscardAsync(string local)
+    {
+        try
+        {
+            if (ToRemote(local) is { } there && there.StartsWith(TemporaryThere, StringComparison.Ordinal) && !there.Split('/').Contains("..") && State == RemoteState.Connected) // not a path of this PC
+            {
+                await _shell.TextAsync($"rm -rf -- {RemoteShell.Quote(there)}", new CancellationTokenSource(TimeSpan.FromSeconds(15)).Token).ConfigureAwait(false);
+            }
+
+            if (File.Exists(local))
+            {
+                File.SetAttributes(local, FileAttributes.Normal);
+                File.Delete(local);
+            }
+            else if (Directory.Exists(local))
+            {
+                Directory.Delete(local, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            Log.Debug($"Remote: {local} was not removed: {ex.Message}");
+        }
+    }
+
     /// <summary>The user's shell there, for a terminal: its program, its arguments and its environment here.</summary>
     public (string File, IReadOnlyList<string> Args, string WorkingDirectory, Action Ended) Terminal(string? directory, IReadOnlyDictionary<string, string> variables)
     {

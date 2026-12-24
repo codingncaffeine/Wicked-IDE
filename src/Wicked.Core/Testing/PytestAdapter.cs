@@ -23,24 +23,31 @@ public sealed partial class PytestAdapter : ITestAdapter
     private static readonly string[] ProjectFiles = ["pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile", "tox.ini", "pytest.ini"];
 
     /// <summary>
-    /// pytest for a project: from its own virtual environment, in its folder or a folder above it up to
-    /// <paramref name="top"/> (a project inside a larger one shares that one's), else from the PATH.
+    /// pytest for a project: from its own virtual environment, in its folder or a folder above it up to the workspace's
+    /// folder (a project inside a larger one shares that one's), else from the PATH.
     /// </summary>
-    private static string? Pytest(ToolEnv tools, string folder, string top)
+    private static async Task<string?> PytestAsync(TestWorkspace ws, string folder, CancellationToken ct)
     {
-        var name = OperatingSystem.IsWindows() ? "pytest.exe" : "pytest";
+        var top = ws.Root;
+        // A folder somewhere else has its virtual environment there (it is not copied here), and the other side's names.
+        var remote = ws.Remote;
+        var name = remote is null && OperatingSystem.IsWindows() ? "pytest.exe" : "pytest";
+        var candidates = new List<string>();
         for (var dir = folder; !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
         {
-            foreach (var local in Local)
-            {
-                var candidate = Path.Combine(dir, local, name);
-                if (File.Exists(candidate)) return candidate;
-            }
-
+            candidates.AddRange(Local.Select(local => Path.Combine(dir, local, name)));
             if (dir == top || !dir.StartsWith(top + Path.DirectorySeparatorChar, StringComparison.Ordinal)) break;
         }
 
-        return tools.Find(name, folder);
+        if (remote is null) return candidates.FirstOrDefault(File.Exists) ?? ws.Tools.Find(name, folder);
+        try
+        {
+            return await remote.FindProgramAsync([.. candidates, name], ct).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            return null; // the connection is gone: the panel says pytest was not found, and Refresh asks again
+        }
     }
 
     /// <summary>The folder a set of test files belongs to: the nearest one at or above them (up to <paramref name="top"/>) that is a Python project, else <paramref name="top"/>.</summary>
@@ -76,7 +83,7 @@ public sealed partial class PytestAdapter : ITestAdapter
         {
             var project = new TestNode("pytest:" + folder, Path.GetFileName(folder), TestKind.Project) { Adapter = this, ProjectPath = folder };
             nodes.Add(project);
-            if (Pytest(ws.Tools, folder, ws.Root) is not { } pytest)
+            if (await PytestAsync(ws, folder, ct).ConfigureAwait(false) is not { } pytest)
             {
                 // Python tests are here and nothing can run them: said, instead of a panel that claims there are no tests.
                 project.State = TestState.Failed;
@@ -120,37 +127,31 @@ public sealed partial class PytestAdapter : ITestAdapter
     {
         var project = request.Project;
         var tests = request.All ? project.Leaves.ToList() : [.. request.Tests.SelectMany(t => t.Leaves).DistinctBy(l => l.Id)];
-        var pytest = Pytest(ws.Tools, project.ProjectPath, ws.Root);
+        var pytest = await PytestAsync(ws, project.ProjectPath, ct).ConfigureAwait(false);
         if (pytest is null)
         {
             foreach (var t in tests) sink.Result(new TestResult(t.Id, TestState.Failed, Message: "pytest is not installed"));
             return;
         }
 
-        var xml = Path.Combine(ws.WorkFolder, "junit-" + Guid.NewGuid().ToString("N")[..8] + ".xml");
+        var xml = ws.ResultPath("junit-" + Guid.NewGuid().ToString("N")[..8] + ".xml");
         try
         {
             var args = new List<string> { "-p", "no:cacheprovider", "--junitxml=" + xml, "-q" };
             if (!request.All) args.AddRange(tests.Select(t => t.Key));
             var run = await ToolRunner.RunAsync(ws.Tools, pytest, args, project.ProjectPath, sink.Output, ct).ConfigureAwait(false);
-            if (!File.Exists(xml))
+            if (await ws.ReadResultAsync(xml, ct).ConfigureAwait(false) is not { } written)
             {
                 var why = run.StartError ?? string.Join('\n', run.Lines.Where(l => l.Length > 0).TakeLast(12));
                 foreach (var t in tests) sink.Result(new TestResult(t.Id, TestState.Failed, Message: why));
                 return;
             }
 
-            foreach (var r in ReadJUnit(XDocument.Load(xml), tests)) sink.Result(r);
+            foreach (var r in ReadJUnit(XDocument.Parse(written), tests)) sink.Result(r);
         }
         finally
         {
-            try
-            {
-                File.Delete(xml);
-            }
-            catch (IOException)
-            {
-            }
+            await ws.DiscardAsync(xml).ConfigureAwait(false);
         }
     }
 

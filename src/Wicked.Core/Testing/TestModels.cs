@@ -130,7 +130,59 @@ public interface ITestRunSink
 public sealed record TestRunRequest(TestNode Project, ImmutableArray<TestNode> Tests, bool All);
 
 /// <summary>The folder the tests of a workspace are found in, the tools they run with, and a folder for their result files.</summary>
-public sealed record TestWorkspace(string Root, ToolEnv Tools, string WorkFolder);
+public sealed record TestWorkspace(string Root, ToolEnv Tools, string WorkFolder)
+{
+    /// <summary>The folder on another machine or in a container that <see cref="Root"/> is this PC's copy of, or null.</summary>
+    public Remote.RemoteFolder? Remote => Wicked.Core.Remote.RemoteFolders.For(Root);
+
+    /// <summary>
+    /// A path for a file the tool writes its results to. For a folder somewhere else it stands for a file in the other side's
+    /// temporary folder, which is where the tool runs.
+    /// </summary>
+    public string ResultPath(string name) => Remote is { } remote ? remote.Temporary(name) : Path.Combine(WorkFolder, name);
+
+    /// <summary>
+    /// What the tool wrote to a result file, or null when it wrote none. From the other side the file is brought first, and
+    /// the folder is called in it what it is called here, so that the files it names are found.
+    /// </summary>
+    public async Task<string?> ReadResultAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            if (Remote is { } remote)
+            {
+                await remote.FetchAsync(path, ct).ConfigureAwait(false);
+                return File.Exists(path) && await File.ReadAllTextAsync(path, ct).ConfigureAwait(false) is { Length: > 0 } text ? remote.TextHere(text) : null;
+            }
+
+            return File.Exists(path) ? await File.ReadAllTextAsync(path, ct).ConfigureAwait(false) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Removes a result file, or a folder of them, wherever it was written.</summary>
+    public async Task DiscardAsync(string path)
+    {
+        if (Remote is { } remote)
+        {
+            await remote.DiscardAsync(path).ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+            else if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Left in the temporary folder.
+        }
+    }
+}
 
 /// <summary>A test framework: finds its projects and tests, and runs them.</summary>
 public interface ITestAdapter

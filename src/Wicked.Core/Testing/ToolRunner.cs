@@ -58,6 +58,10 @@ public static class ToolRunner
         var path = env.Find(program, workingDirectory);
         if (path is null) return new ToolResult(-1, [], $"{program} was not found");
         var spec = new Tasks.ProcessSpec(path, [.. args], workingDirectory, env.ChildEnvironment());
+        // In a folder that is somewhere else the tool runs there: on the files as they are here now, and what it prints
+        // names the folder as it is called here, so that a failure's place is found.
+        var remote = Remote.RemoteFolders.For(workingDirectory);
+        await Remote.RemoteFolders.SettleAsync(workingDirectory, ct).ConfigureAwait(false);
         Tasks.TaskProcess process;
         try
         {
@@ -72,13 +76,16 @@ public static class ToolRunner
         using (ct.Register(process.Terminate))
         {
             var lines = ImmutableArray.CreateBuilder<string>();
-            await foreach (var (text, _) in process.Lines.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
+            await foreach (var (printed, _) in process.Lines.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
             {
+                var text = remote?.TextHere(printed) ?? printed;
                 lines.Add(text);
                 onLine?.Invoke(text);
             }
 
             var exit = await process.WaitForExitAsync().ConfigureAwait(false);
+            // What the run wrote there (snapshots, generated files) comes here.
+            if (remote is not null) await Remote.RemoteFolders.SettleAsync(workingDirectory, CancellationToken.None).ConfigureAwait(false);
             return new ToolResult(exit, lines.ToImmutable(), null);
         }
     }
