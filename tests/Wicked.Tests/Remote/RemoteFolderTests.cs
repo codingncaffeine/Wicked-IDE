@@ -306,6 +306,85 @@ public sealed class RemoteFolderTests
         Assert.Equal("", rig.Sh($"[ -e {RemoteShell.Quote(written)} ] && echo there"));
     }
 
+    /// <summary>
+    /// A program in a folder that is somewhere else is debugged there, by a debugger that is installed there: a breakpoint set
+    /// in the copy's file stops the program, and the place it stopped at is that file again, as it is called here.
+    /// </summary>
+    [Fact]
+    public async Task AProgramIsDebuggedThere()
+    {
+        using var rig = new RemoteRig("prog");
+        rig.Sh("printf 'int main(void)\\n{\\n    int total = 0;\\n    for (int i = 1; i <= 3; i++)\\n    {\\n        total += i * 10;\\n    }\\n\\n    return total == 60 ? 0 : 1;\\n}\\n' > main.c");
+        var able = rig.Sh("command -v cc >/dev/null 2>&1 && gdb --interpreter=dap --version >/dev/null 2>&1 && cc -g -O0 main.c -o main && echo yes").Trim();
+        Assert.SkipUnless(able == "yes", "needs cc and a gdb that speaks the Debug Adapter Protocol where the folder is");
+        await using var folder = await rig.OpenAsync();
+        var source = Path.Combine(folder.Local, "main.c");
+        Assert.True(File.Exists(source));
+
+        var store = new Wicked.Core.Debug.BreakpointStore();
+        var breakpoint = store.Add(source, 6);
+        var adapters = new Wicked.Core.Debug.DebugAdapterProvider(new Wicked.Core.Debug.DebugAdapterLocator(Path.Combine(rig.Paths.Data, "adapters")), () => folder.Local);
+        await using var manager = new Wicked.Core.Debug.DebugManager(store, adapters);
+        var arguments = new System.Text.Json.Nodes.JsonObject { ["name"] = "There", ["type"] = "gdb", ["request"] = "launch", ["program"] = Path.Combine(folder.Local, "main"), ["cwd"] = folder.Local };
+        var session = await manager.StartAsync(new Wicked.Core.Debug.DebugStartRequest("There", "gdb", "launch", JsonSerializer.SerializeToElement(arguments)), null, Ct);
+        await Wicked.Tests.Debug.DebugKit.WaitAsync(() => session.State is Wicked.Core.Debug.DebugSessionState.Stopped or Wicked.Core.Debug.DebugSessionState.Ended, "the stop", 60);
+        Assert.Equal(Wicked.Core.Debug.DebugSessionState.Stopped, session.State);
+
+        var thread = session.StoppedThreadId ?? (await session.RefreshThreadsAsync(Ct))[0].Id;
+        var (frames, _) = await session.StackTraceAsync(thread, 0, 20, Ct);
+        Assert.Equal((source, 6), (frames[0].Source?.Path, frames[0].Line));
+        Assert.True(session.ResultFor(breakpoint.Id)?.Verified, "the breakpoint was not taken where the program runs");
+        var scopes = await session.ScopesAsync(frames[0].Id, Ct);
+        var locals = new Dictionary<string, string>();
+        foreach (var scope in scopes.Where(s => !s.Expensive && s.Name != "Registers"))
+        {
+            foreach (var v in await session.VariablesAsync(scope.VariablesReference, ct: Ct)) locals[v.Name] = v.Value;
+        }
+
+        Assert.Equal(("1", "0"), (locals["i"], locals["total"]));
+        // The debugger is a program of the other side: it was started through the connection, which marks what it starts there.
+        var marked = rig.Sh("for e in /proc/[0-9]*/environ; do tr '\\0' '\\n' < \"$e\" 2>/dev/null | grep -q '^WICKED_RUN=' && cat \"${e%/environ}/comm\"; done 2>/dev/null");
+        Assert.Contains("gdb", marked.Split('\n'));
+        await session.StopAsync(Ct);
+        Assert.Equal(Wicked.Core.Debug.DebugSessionState.Ended, session.State);
+    }
+
+    /// <summary>
+    /// What is sent to a debugger there names the copy's files as they are called there, in whatever a configuration holds;
+    /// what it answers names its sources and the folder in the program's output as they are called here, and its request
+    /// to start the program in a terminal is passed on untouched, for the terminal there.
+    /// </summary>
+    [Fact]
+    public async Task ADebuggersMessagesNameTheFilesOfEachSide()
+    {
+        using var rig = new RemoteRig("app");
+        rig.Sh("printf 'x\\n' > a.py");
+        await using var folder = await rig.OpenAsync();
+        var here = Path.Combine(folder.Local, "a.py");
+        var there = rig.Place.Root + "/a.py";
+
+        var sent = RemoteDap.There(folder, JsonSerializer.SerializeToElement(new { program = here, cwd = folder.Local, args = new[] { "--config=" + here, "plain" }, env = new { NAME = "kept" } }));
+        Assert.Equal((there, rig.Place.Root, "--config=" + there, "plain", "kept"),
+            (sent.GetProperty("program").GetString(), sent.GetProperty("cwd").GetString(), sent.GetProperty("args")[0].GetString(), sent.GetProperty("args")[1].GetString(), sent.GetProperty("env").GetProperty("NAME").GetString()));
+
+        var answered = RemoteDap.Here(folder, JsonSerializer.SerializeToElement(new
+        {
+            type = "response",
+            body = new { stackFrames = new[] { new { name = "main", line = 3, source = new { name = "a.py", path = there } }, new { name = "run", line = 9, source = new { name = "runpy.py", path = "/usr/lib/python3/runpy.py" } } } },
+        }));
+        var frames = answered.GetProperty("body").GetProperty("stackFrames");
+        Assert.Equal(here, frames[0].GetProperty("source").GetProperty("path").GetString());
+        // A file outside the folder gets a place of its own here, where it is brought to be read.
+        var outside = frames[1].GetProperty("source").GetProperty("path").GetString()!;
+        Assert.True(folder.Contains(outside) && outside.EndsWith(Path.Combine("usr", "lib", "python3", "runpy.py"), StringComparison.Ordinal), outside);
+
+        var printed = RemoteDap.Here(folder, JsonSerializer.SerializeToElement(new { type = "event", @event = "output", body = new { category = "stderr", output = $"  File \"{there}\", line 3\n" } }));
+        Assert.Equal($"  File \"{here}\", line 3\n", printed.GetProperty("body").GetProperty("output").GetString());
+
+        var asked = RemoteDap.Here(folder, JsonSerializer.SerializeToElement(new { type = "request", command = "runInTerminal", arguments = new { cwd = rig.Place.Root, args = new[] { "python3", there }, path = there } }));
+        Assert.Equal((rig.Place.Root, there, there), (asked.GetProperty("arguments").GetProperty("cwd").GetString(), asked.GetProperty("arguments").GetProperty("args")[1].GetString(), asked.GetProperty("arguments").GetProperty("path").GetString()));
+    }
+
     [Fact]
     public async Task ATerminalIsAShellThere()
     {

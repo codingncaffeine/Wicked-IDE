@@ -399,6 +399,20 @@ public sealed partial class RemoteFolder : IAsyncDisposable
         return int.TryParse(said, NumberStyles.None, CultureInfo.InvariantCulture, out var at) && at < candidates.Count ? candidates[at] : null;
     }
 
+    /// <summary>Whether a command ends well there (is a module installed, does a program answer). A lost connection is a no.</summary>
+    public async Task<bool> RunsAsync(IReadOnlyList<string> words, CancellationToken ct)
+    {
+        try
+        {
+            await _shell.TextAsync(PathLine() + string.Join(' ', words.Select(RemoteShell.Quote)) + " >/dev/null 2>&1", ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Where programs there write files that are read and thrown away (a test run's results).</summary>
     private const string TemporaryThere = "/tmp/wicked-";
 

@@ -81,6 +81,7 @@ public sealed class DebugManager(BreakpointStore store, IDebugAdapterProvider ad
 
         var id = Interlocked.Increment(ref _nextId);
         var connection = new DapConnection(channel.Input, channel.Output);
+        if (channel.Remote is { } remote) connection.Rewrite = Remote.RemoteDap.For(remote);
         DebugSession? session = null;
         session = new DebugSession(id, request.Name, request.Type, connection, Breakpoints, new Lifetime(this, () => session!, channel.Owner), parent);
         lock (_gate)

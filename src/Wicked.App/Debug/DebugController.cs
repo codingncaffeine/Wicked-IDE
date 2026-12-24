@@ -43,7 +43,7 @@ public sealed partial class DebugController : ObservableObject, IDisposable
         _notices = notices;
         _post = post;
         Locator = new DebugAdapterLocator(AdaptersFolder);
-        Adapters = new DebugAdapterProvider(Locator);
+        Adapters = new DebugAdapterProvider(Locator, () => _shell.Workbench.Root);
         Manager = new DebugManager(Breakpoints, new Late(this));
         Launcher = new DebugLauncher(Manager);
         Console = new DebugConsoleViewModel(post, EvaluateInConsoleAsync);

@@ -170,6 +170,93 @@ public sealed class RemoteWindowTests
         frame?.Save(Path.Combine(folder, name + ".png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
     }
 
+    private sealed class OneAdapter(Wicked.Core.Debug.AdapterEndpoint endpoint) : Wicked.Core.Debug.IDebugAdapterProvider
+    {
+        public Task<Wicked.Core.Debug.AdapterEndpoint> ResolveAsync(string type, System.Text.Json.JsonElement configuration, CancellationToken ct) => Task.FromResult(endpoint);
+    }
+
+    /// <summary>
+    /// F5 in a folder that is somewhere else: the debugger is started through the connection, the program it wants in a
+    /// terminal gets one of that folder's terminals, and the folder it runs in is the folder as it is called there.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ADebuggerStartsThereAndItsProgramGetsATerminalThere()
+    {
+        Assert.SkipWhen(Environment.GetEnvironmentVariable("WICKED_REMOTE") is { Length: > 0 }, "the scripted adapter is a program of this PC");
+        using var rig = new RemoteRig("app");
+        rig.Sh("""
+            printf 'one\ntwo\nthree\n' > app.txt
+            mkdir -p .vscode
+            cat > .vscode/launch.json <<'JSON'
+            { "version": "0.2.0", "configurations": [
+              { "name": "Fake", "type": "fake", "request": "launch", "program": "${workspaceFolder}/app.txt", "stopOnEntry": true,
+                "console": "integratedTerminal", "terminalCommand": ["/bin/sh", "-c", "test -n \"$WICKED_RUN\" && echo run-marked-$((40+2)); pwd; sleep 60"] } ] }
+            JSON
+            """);
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Ui.Start(rig.Paths);
+            Wait(shell.OpenPlaceAsync(rig.Place), "the folder did not open");
+            var remote = shell.Remote!;
+            var dotnet = Path.Combine(Path.GetFullPath(Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..")), "dotnet");
+            var adapter = new Wicked.Core.Debug.AdapterCommand(File.Exists(dotnet) ? dotnet : "dotnet", [Path.Combine(AppContext.BaseDirectory, "Wicked.FakeAdapter.dll")], new Dictionary<string, string>(), Wicked.Core.Debug.AdapterTransport.Stdio);
+            shell.Debugger.Adapters = new OneAdapter(new Wicked.Core.Debug.ProcessAdapterEndpoint(adapter, remote.Local));
+            Wait(shell.Workbench.OpenAsync(Path.Combine(remote.Local, "app.txt")), "app.txt did not open");
+            string Screen()
+            {
+                if (shell.Terminal.ActiveTerminal?.Pane?.View.Frame is not { } frame) return "";
+                return string.Join('\n', frame.Lines.Select(row => string.Concat(row.Cells.Where(c => (c.Flags & Wicked.Core.Terminal.CellFlags.WideTail) == 0).Select(c => frame.TextOf(c))).TrimEnd())).TrimEnd();
+            }
+
+            _ = shell.RunCommandAsync("workbench.action.debug.start");
+            Assert.True(Ui.PumpUntil(() => shell.Debugger.IsStopped, 30), $"the session did not start: {shell.Debugger.Console.AllText} | {string.Join(" | ", shell.Notices.All.Select(n => n.Text))} | {Screen()}");
+            Assert.True(Ui.PumpUntil(() => shell.BottomPanel.IsVisible && shell.BottomPanel.Active?.Id == PanelIds.Terminal && shell.Terminal.AllTerminals().Count(t => t.Title == "fake") == 1, 20), "the program's terminal is not in front");
+            // The terminal is one of the other side (the connection marks what it starts there), in the folder as it is called there.
+            Assert.True(Ui.PumpUntil(() => Screen().Contains("run-marked-42", StringComparison.Ordinal) && Screen().Split('\n').Contains(rig.Place.Root), 30), $"the terminal shows:\n{Screen()}");
+            Assert.True(shell.Debugger.HasSession);
+
+            _ = shell.RunCommandAsync("workbench.action.debug.stop");
+            Assert.True(Ui.PumpUntil(() => !shell.Debugger.HasSession, 20), "the session did not end");
+            window.Close();
+            return 0;
+        });
+    }
+
+    /// <summary>
+    /// Debug Current File on a C program in a folder that is somewhere else, with no launch.json: the program is built
+    /// there, a debugger that is installed there starts it, and it stops at the breakpoint set in the copy's file.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task ACProgramIsBuiltAndDebuggedThereWithNoSetup()
+    {
+        using var rig = new RemoteRig("prog");
+        rig.Sh("printf 'int main(void)\\n{\\n    int total = 0;\\n    for (int i = 1; i <= 3; i++)\\n    {\\n        total += i * 10;\\n    }\\n\\n    return total == 60 ? 0 : 1;\\n}\\n' > main.c");
+        Assert.SkipUnless(rig.Sh("command -v cc >/dev/null 2>&1 && gdb --interpreter=dap --version >/dev/null 2>&1 && echo yes").Trim() == "yes", "needs cc and a gdb that speaks the Debug Adapter Protocol where the folder is");
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Ui.Start(rig.Paths);
+            Wait(shell.OpenPlaceAsync(rig.Place), "the folder did not open");
+            var source = Path.Combine(shell.Remote!.Local, "main.c");
+            Wait(shell.Workbench.OpenAsync(source), "main.c did not open");
+            var debug = shell.Debugger;
+            debug.Breakpoints.Add(source, 6);
+
+            _ = shell.RunCommandAsync("wicked.debug.currentFile");
+            Assert.True(Ui.PumpUntil(() => debug.IsStopped && debug.CurrentFrame is not null, 90), $"the program did not stop: {debug.Console.AllText} | {string.Join(" | ", shell.Notices.All.Select(n => n.Text))}");
+            var frame = debug.CurrentFrame!.Value.Frame;
+            Assert.Equal((source, 6), (frame.Source?.Path, frame.Line));
+            // It was built where it runs: the program is beside its source there.
+            Assert.Equal("there\n", rig.Sh("[ -x main ] && echo there"));
+
+            _ = shell.RunCommandAsync("workbench.action.debug.stop");
+            Assert.True(Ui.PumpUntil(() => !debug.HasSession, 20), "the session did not end");
+            window.Close();
+            return 0;
+        });
+    }
+
     [Fact]
     public async Task ALanguageServerRunsThereAndSpeaksOfTheFilesHere()
     {

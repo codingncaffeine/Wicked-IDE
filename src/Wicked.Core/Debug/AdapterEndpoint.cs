@@ -5,8 +5,11 @@ using System.Text.Json;
 
 namespace Wicked.Core.Debug;
 
-/// <summary>An open line to one adapter: where to read, where to write, and what ends the adapter when the session does.</summary>
-public sealed record AdapterChannel(Stream Input, Stream Output, IAsyncDisposable? Owner = null);
+/// <summary>
+/// An open line to one adapter: where to read, where to write, what ends the adapter when the session does, and the folder
+/// on another machine or in a container the adapter runs in, when it does not run on this PC.
+/// </summary>
+public sealed record AdapterChannel(Stream Input, Stream Output, IAsyncDisposable? Owner = null, Remote.RemoteFolder? Remote = null);
 
 /// <summary>
 /// Where an adapter is and how to reach it. A session opens a channel; so does a child session the adapter asks for
@@ -59,11 +62,15 @@ public sealed class ProcessAdapterEndpoint(AdapterCommand command, string workin
 
     public override async Task<AdapterChannel> OpenAsync(CancellationToken ct)
     {
+        var remote = Remote.RemoteFolders.For(workingDirectory);
         if (command.Transport == AdapterTransport.Stdio)
         {
             var process = Start(command.Arguments);
-            return new AdapterChannel(process.StandardOutput.BaseStream, process.StandardInput.BaseStream, new Killer(process));
+            return new AdapterChannel(process.StandardOutput.BaseStream, process.StandardInput.BaseStream, new Killer(process), remote);
         }
+
+        // A port the adapter opens there is a port of the other machine, which nothing here connects to.
+        if (remote is not null) throw new IOException($"{command.Program} cannot be used on {remote.Place.Target}: it listens on a port of the machine it runs on");
 
         Process server;
         int port;
@@ -136,6 +143,8 @@ public sealed class ProcessAdapterEndpoint(AdapterCommand command, string workin
         };
         foreach (var a in arguments) info.ArgumentList.Add(a);
         foreach (var (key, value) in command.Environment) info.Environment[key] = value;
+        // In a folder that is somewhere else the adapter runs there, beside the program it debugs.
+        Remote.RemoteFolders.Redirect(info);
         Process process;
         try
         {
@@ -268,6 +277,8 @@ public sealed class ProcessAdapterEndpoint(AdapterCommand command, string workin
             finally
             {
                 ProcessRegistry.Untrack(process);
+                // In a container, what the adapter started goes on when the command that started it is gone.
+                Remote.RemoteFolders.Ended(process.StartInfo);
                 process.Dispose();
             }
         }
@@ -279,11 +290,22 @@ public sealed class ProcessAdapterEndpoint(AdapterCommand command, string workin
 /// configuration wins (a server the user runs themselves), then an installed adapter; otherwise the error says which adapter
 /// would serve the type and how to get it.
 /// </summary>
-public sealed class DebugAdapterProvider(DebugAdapterLocator locator) : IDebugAdapterProvider
+/// <remarks>
+/// The second argument answers with the folder that is open, for a configuration that names none: a folder on another
+/// machine or in a container has its adapters there.
+/// </remarks>
+public sealed class DebugAdapterProvider(DebugAdapterLocator locator, Func<string?>? folder = null) : IDebugAdapterProvider
 {
     public async Task<AdapterEndpoint> ResolveAsync(string type, JsonElement configuration, CancellationToken ct)
     {
         if (configuration.ValueKind == JsonValueKind.Object && configuration.TryGetProperty("debugServer", out var port) && port.TryGetInt32(out var number)) return new TcpAdapterEndpoint("127.0.0.1", number);
+        var named = configuration.ValueKind == JsonValueKind.Object && configuration.TryGetProperty("cwd", out var where) && where.ValueKind == JsonValueKind.String ? where.GetString() : null;
+        if ((Remote.RemoteFolders.For(named) ?? Remote.RemoteFolders.For(folder?.Invoke())) is { } remote)
+        {
+            if (await FindThereAsync(remote, DebugAdapterCatalog.ForType(type), ct).ConfigureAwait(false) is { } there) return new ProcessAdapterEndpoint(there.Command, remote.Contains(named ?? "") ? named! : remote.Local);
+            throw new DebugAdapterMissingException(type, null, MissingThere(remote, type));
+        }
+
         DebugAdapterSpec? first = null;
         foreach (var spec in DebugAdapterCatalog.ForType(type))
         {
@@ -298,5 +320,44 @@ public sealed class DebugAdapterProvider(DebugAdapterLocator locator) : IDebugAd
         throw new DebugAdapterMissingException(type, first, first is null
             ? $"No debug adapter is known for the configuration type \"{type}\""
             : $"{first.Name} is not installed ({DebugAdapterInstaller.Unavailable(first) ?? "it can be installed from the Run and Debug panel"})");
+    }
+
+    /// <summary>
+    /// The first of these adapters that is installed where a remote folder is, and the command that runs it there. Only an
+    /// adapter that talks over its standard streams can be used: those streams come back over the connection.
+    /// </summary>
+    public static async Task<(DebugAdapterSpec Spec, AdapterCommand Command)?> FindThereAsync(Remote.RemoteFolder remote, IEnumerable<DebugAdapterSpec> specs, CancellationToken ct)
+    {
+        var none = new Dictionary<string, string>();
+        foreach (var spec in specs.Where(s => s.Transport == AdapterTransport.Stdio))
+        {
+            try
+            {
+                if (await remote.FindProgramAsync(spec.Programs, ct).ConfigureAwait(false) is not { } program) continue;
+                if (spec.PythonModule is { } module && !await remote.RunsAsync([program, "-c", $"import {module}"], ct).ConfigureAwait(false)) continue;
+                return (spec, new AdapterCommand(program, spec.Arguments, none, AdapterTransport.Stdio));
+            }
+            catch (IOException)
+            {
+                return null; // the connection is gone
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>What to say when no adapter for a type is installed where the folder is.</summary>
+    public static string MissingThere(Remote.RemoteFolder remote, string type)
+    {
+        var usable = DebugAdapterCatalog.ForType(type).Where(s => s.Transport == AdapterTransport.Stdio).ToList();
+        if (usable.Count > 0)
+        {
+            var names = string.Join(" or ", usable.Select(s => s.PythonModule is { } module ? $"Python's {module} module" : s.Name));
+            return $"{names} was not found on {remote.Place.Target}. Install it there, then start again.";
+        }
+
+        return DebugAdapterCatalog.ForType(type).FirstOrDefault() is { } local
+            ? $"{local.Name} can only debug programs on this PC, so a \"{type}\" configuration cannot start on {remote.Place.Target}."
+            : $"No debug adapter is known for the configuration type \"{type}\"";
     }
 }

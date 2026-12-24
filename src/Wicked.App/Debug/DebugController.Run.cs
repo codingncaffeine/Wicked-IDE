@@ -64,9 +64,23 @@ public sealed partial class DebugController
         }
 
         if (FileDebugger.AdapterFor(language) is not { } adapter) return false;
-        if (_building is not null || RefusesRemote(root)) return true;
+        if (_building is not null) return true;
         // The debugger first: a build is not worth waiting for when nothing can start what comes out of it.
-        if (await Task.Run(() => Locator.Find(adapter)) is null)
+        var remote = Wicked.Core.Remote.RemoteFolders.For(root);
+        string? type = null;
+        if (remote is not null)
+        {
+            // In a folder somewhere else the debugger is one that is installed there; Wicked installs nothing there.
+            var usable = FileDebugger.AdaptersThere(language);
+            if (await Task.Run(() => DebugAdapterProvider.FindThereAsync(remote, usable, CancellationToken.None)) is not { } there)
+            {
+                Fail($"{string.Join(" or ", usable.Select(s => s.Name))} was not found on {remote.Place.Target}. Install it there, then start again.", "panel/debug-console");
+                return true;
+            }
+
+            type = there.Spec.Types[0];
+        }
+        else if (await Task.Run(() => Locator.Find(adapter)) is null)
         {
             await OfferInstallAsync(adapter.Id, () => DebugCurrentFileAsync(language, path));
             return true;
@@ -81,9 +95,9 @@ public sealed partial class DebugController
         OnPropertyChanged(nameof(IsBuilding));
         try
         {
-            var built = await Task.Run(() => FileDebugger.BuildAsync(path, language, _shell.Workbench.Root, OperatingSystem.IsWindows(), line => _post(() => Console.Write("console", line + "\n")), building.Token));
+            var built = await Task.Run(() => FileDebugger.BuildAsync(path, language, _shell.Workbench.Root, OperatingSystem.IsWindows() && remote is null, line => _post(() => Console.Write("console", line + "\n")), building.Token));
             var name = Path.GetFileNameWithoutExtension(built.Program);
-            await LaunchAsync(root, FileDebugger.Launch(name, language, built), name, noDebug: false, keepConsole: true);
+            await LaunchAsync(root, FileDebugger.Launch(name, language, built, type), name, noDebug: false, keepConsole: true);
         }
         catch (LaunchException ex)
         {
@@ -113,17 +127,8 @@ public sealed partial class DebugController
 
     public void StopBuilding() => _building?.Cancel();
 
-    /// <summary>The debugger works on this PC only: says so for a folder that is somewhere else.</summary>
-    private bool RefusesRemote(string root)
-    {
-        if (Wicked.Core.Remote.RemoteFolders.For(root) is not { } remote) return false;
-        _notices.Post(new Notice("debug:start", $"The debugger does not work on {remote.Place.Target} yet. Run the program in the terminal instead.", NoticeKind.Warning));
-        return true;
-    }
-
     private async Task LaunchAsync(string root, LaunchFile file, string name, bool noDebug, bool keepConsole = false)
     {
-        if (RefusesRemote(root)) return;
         var context = BuildContext(root, file);
         if (Manager.Sessions.Count == 0 && !keepConsole) Console.Clear();
         try

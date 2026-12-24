@@ -62,20 +62,38 @@ public sealed partial class ShellViewModel
     /// </summary>
     private async Task<RunInTerminalResult> RunDebuggedProgramAsync(RunInTerminalArguments request, Action<string, string>? output, CancellationToken ct)
     {
-        // A folder on another machine has no terminal of this PC that could run its programs, and a PC may have no shell
-        // Wicked knows: there the program runs unseen, and what it prints goes to the Debug Console.
-        if (IsRemote || Terminal.DefaultProfile is null) return await DetachedProcess.RunAsync(request, output, ct).ConfigureAwait(false);
+        // A PC may have no shell Wicked knows: there the program runs unseen, and what it prints goes to the Debug Console.
+        // In a folder on another machine or in a container the adapter runs there and names that side's files and
+        // folders: the terminal is one of that folder's, where those names are right, and its shell reads them as sh does.
+        var remote = Remote;
+        if (Terminal.DefaultProfile is null)
+        {
+            if (remote is null) return await DetachedProcess.RunAsync(request, output, ct).ConfigureAwait(false);
+            throw new DapException($"The program needs a terminal on {remote.Place.Target}, and none could be opened", "runInTerminal");
+        }
+
         var name = string.IsNullOrWhiteSpace(request.Title) ? "Debug" : request.Title;
+        var folder = remote is null ? request.Cwd : request.Cwd.Length > 0 ? remote.ToLocal(request.Cwd) : remote.Local;
         var terminal = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
         {
             ct.ThrowIfCancellationRequested();
             BottomPanel.Show(PanelIds.Terminal);
-            var used = await Terminal.RunInFreeTerminal(name, shell => DebugTerminal.CommandLine(request, shell), Directory.Exists(request.Cwd) ? request.Cwd : null, _debugTerminals.Contains);
+            var used = await Terminal.RunInFreeTerminal(name, shell => DebugTerminal.CommandLine(request, remote is null ? shell : Wicked.Core.Terminal.ShellKind.Bash),
+                Directory.Exists(folder) ? folder : remote?.Local, _debugTerminals.Contains);
             if (used is not null) _debugTerminals.Add(used);
             return used;
         });
-        if (terminal is null) return await DetachedProcess.RunAsync(request, output, ct).ConfigureAwait(false);
-        return new RunInTerminalResult(null, new Released(() => _post(() => _debugTerminals.Remove(terminal)))) { ShellProcessId = terminal.Session?.ProcessId is > 0 and var shell ? shell : null };
+        if (terminal is null)
+        {
+            if (remote is null) return await DetachedProcess.RunAsync(request, output, ct).ConfigureAwait(false);
+            throw new DapException($"The program could not be started in a terminal on {remote.Place.Target}", "runInTerminal");
+        }
+
+        // The shell of a terminal there is a process of the other side; the one here is only the connection to it.
+        return new RunInTerminalResult(null, new Released(() => _post(() => _debugTerminals.Remove(terminal))))
+        {
+            ShellProcessId = remote is null && terminal.Session?.ProcessId is > 0 and var shell ? shell : null,
+        };
     }
 
     /// <summary>Runs something once, when the session a program belonged to has ended.</summary>

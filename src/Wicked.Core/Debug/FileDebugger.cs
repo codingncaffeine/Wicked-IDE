@@ -36,13 +36,24 @@ public static class FileDebugger
         _ => throw new LaunchException($"Wicked cannot build {Path.GetFileName(file)}"),
     };
 
-    /// <summary>The launch that debugs a built program.</summary>
-    public static LaunchFile Launch(string name, string language, BuiltProgram built)
+    /// <summary>
+    /// The debuggers a compiled language can use in a folder on another machine or in a container, in order of preference:
+    /// the ones that talk over their standard streams, which come back over the connection.
+    /// </summary>
+    public static IReadOnlyList<DebugAdapterSpec> AdaptersThere(string language) => language switch
+    {
+        "csharp" => [DebugAdapterCatalog.ById("netcoredbg")!],
+        "rust" or "c" or "cpp" => [DebugAdapterCatalog.ById("gdb")!, DebugAdapterCatalog.ById("lldb-dap")!],
+        _ => [],
+    };
+
+    /// <summary>The launch that debugs a built program; <paramref name="type"/> names the debugger when it is not the usual one.</summary>
+    public static LaunchFile Launch(string name, string language, BuiltProgram built, string? type = null)
     {
         var configuration = new JsonObject
         {
             ["name"] = name,
-            ["type"] = language == "csharp" ? "coreclr" : "lldb",
+            ["type"] = type ?? (language == "csharp" ? "coreclr" : "lldb"),
             ["request"] = "launch",
             ["program"] = Literal(built.Program),
             ["cwd"] = Literal(built.WorkingDirectory),
@@ -72,7 +83,8 @@ public static class FileDebugger
 
         if (!type.Equals("Exe", StringComparison.OrdinalIgnoreCase) && !type.Equals("WinExe", StringComparison.OrdinalIgnoreCase))
             throw new LaunchException($"{name} is a library, so there is no program to start. Open a file of the program that uses it.");
-        if (!File.Exists(path)) throw new LaunchException($"{name} was built, but the program is not at {path}");
+        // What a build makes in a folder somewhere else stays there: it is not looked for in the copy.
+        if (Remote.RemoteFolders.For(folder) is null && !File.Exists(path)) throw new LaunchException($"{name} was built, but the program is not at {path}");
         return new BuiltProgram(path, folder);
     }
 
@@ -131,12 +143,16 @@ public static class FileDebugger
         foreach (var a in args) info.ArgumentList.Add(a);
         // A build server left behind would hold the pipes open, and the wait below with them.
         info.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        // In a folder that is somewhere else the build runs there, on the files as they are here now; what it prints names
+        // the folder as it is called here.
+        await Remote.RemoteFolders.SettleAsync(folder, ct).ConfigureAwait(false);
+        var remote = Remote.RemoteFolders.Redirect(info);
         using var process = new Process { StartInfo = info };
         var gate = new Lock();
         void Hear(Action<string> to, string? line)
         {
             if (line is null) return;
-            lock (gate) to(line);
+            lock (gate) to(remote?.TextHere(line) ?? line);
         }
 
         process.OutputDataReceived += (_, e) => Hear(output, e.Data);
@@ -160,9 +176,12 @@ public static class FileDebugger
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
+            Remote.RemoteFolders.Ended(info);
             throw;
         }
 
+        // The other side's shell answers 127 for a program it does not have.
+        if (remote is not null && process.ExitCode == 127) throw new LaunchException($"Building this program needs {program}, which was not found on {remote.Place.Target}");
         if (process.ExitCode != 0) throw new LaunchException(failure);
     }
 }

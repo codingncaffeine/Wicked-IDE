@@ -56,6 +56,12 @@ public sealed class DapConnection : IAsyncDisposable
     /// <summary>Raised once when the connection ends: the adapter closed it (null) or reading failed (the exception).</summary>
     public event EventHandler<Exception?>? Closed;
 
+    /// <summary>
+    /// Rewrites what is sent (a request's arguments, an answer's body) and every message that comes in, for an adapter that
+    /// runs somewhere else and calls the files what they are called there.
+    /// </summary>
+    public (Func<JsonElement, JsonElement> Out, Func<JsonElement, JsonElement> In)? Rewrite { get; set; }
+
     public bool IsClosed => Volatile.Read(ref _closed) != 0;
 
     /// <summary>Whether the adapter has said it understands <c>cancel</c> (the session sets it from the capabilities).</summary>
@@ -96,7 +102,8 @@ public sealed class DapConnection : IAsyncDisposable
             w.WriteString("command", command);
             if (arguments is null) return;
             w.WritePropertyName("arguments");
-            JsonSerializer.Serialize(w, arguments, arguments.GetType(), DapJson.Options);
+            if (Rewrite is { } rewrite) rewrite.Out(JsonSerializer.SerializeToElement(arguments, arguments.GetType(), DapJson.Options)).WriteTo(w);
+            else JsonSerializer.Serialize(w, arguments, arguments.GetType(), DapJson.Options);
         }));
 
         await using var registration = ct.Register(() =>
@@ -199,7 +206,7 @@ public sealed class DapConnection : IAsyncDisposable
                 try
                 {
                     using var doc = JsonDocument.Parse(body);
-                    message = doc.RootElement.Clone();
+                    message = Rewrite is { } rewrite ? rewrite.In(doc.RootElement) : doc.RootElement.Clone();
                 }
                 catch (JsonException)
                 {
@@ -297,7 +304,7 @@ public sealed class DapConnection : IAsyncDisposable
                 w.WriteString("command", command);
                 if (result.ValueKind == JsonValueKind.Undefined) return;
                 w.WritePropertyName("body");
-                result.WriteTo(w);
+                (Rewrite?.Out(result) ?? result).WriteTo(w);
             });
         }
         catch (Exception ex)
