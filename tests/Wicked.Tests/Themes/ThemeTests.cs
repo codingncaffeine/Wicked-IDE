@@ -90,6 +90,39 @@ public sealed class ThemeTests
         Assert.Contains("19 themes match", said, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Putting a theme in force changes the window's colors in one step: the window is told a handful of times that its
+    /// resources changed, not once for each of the theme's eighty or so brushes (which made every control look all of
+    /// its colors up that many times, and a start slower with every window a test run had opened).
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task AThemeIsPutInForceInOneStep()
+    {
+        using var profile = new TempProfile();
+        await Ui.Run(() =>
+        {
+            var (window, shell) = Ui.Start(profile.Paths);
+            var services = EditorServices.Ready.Result;
+            shell.Themes.Apply(shell.Themes.Find("Nordic"), services);
+            var told = 0;
+            window.ResourcesChanged += (_, _) => told++;
+            shell.Themes.Apply(shell.Themes.Find("Tokyo Night"), services);
+            Assert.InRange(told, 1, 12);
+            // And it is in force: a token reads as the new theme's, here and after the next theme.
+            Assert.True(Application.Current!.TryGetResource("Brush.Editor", Application.Current.ActualThemeVariant, out var editor));
+            Assert.Equal(Color.Parse("#1A1B26"), ((ISolidColorBrush)editor!).Color);
+            shell.Themes.Apply(shell.Themes.Find("Dracula"), services);
+            Assert.True(Application.Current.TryGetResource("Brush.Editor", Application.Current.ActualThemeVariant, out editor));
+            Assert.Equal(Color.Parse("#282A36"), ((ISolidColorBrush)editor!).Color);
+            // One dictionary holds the theme in force, however many themes have been applied.
+            Assert.Single(Application.Current.Resources.MergedDictionaries.OfType<ResourceDictionary>(), d => d.ContainsKey("Wicked.Theme.InForce"));
+            shell.Themes.Apply(shell.Themes.Find("Nordic"), services);
+            window.Close();
+            return 0;
+        });
+    }
+
     [Trait("Tier", "Window")]
     [Fact]
     public async Task EveryBuiltInThemeIsReadable()

@@ -147,12 +147,29 @@ public sealed class ThemeService : IDisposable
         palette.ErrorText = C(t["Brush.Danger"]);
     }
 
+    /// <summary>What marks the dictionary that holds the theme in force, among the application's merged dictionaries.</summary>
+    private const string BrushesKey = "Wicked.Theme.InForce";
+
     /// <summary>Puts a theme in force (UI thread): the token brushes, the controls' look, the editor's colors, the code colors.</summary>
     public void Apply(WickedTheme theme, EditorServices? editor)
     {
         if (Application.Current is not { } app) return;
         var tokens = TokensOf(theme);
-        foreach (var (key, color) in tokens) app.Resources[key] = new SolidColorBrush(Color.FromUInt32(color));
+        // The theme's brushes go in as one dictionary, in one step. Set one by one, each of some eighty brushes made
+        // every control in every window look all of its colors up again.
+        var brushes = new ResourceDictionary { [BrushesKey] = theme.Name };
+        foreach (var (key, color) in tokens) brushes[key] = new SolidColorBrush(Color.FromUInt32(color));
+        // The band over an area's head: black over a light color grays it sooner than a dark one.
+        brushes["Shade.Header"] = new SolidColorBrush(Color.FromUInt32(theme.IsDark ? 0x1F000000u : 0x0D000000u));
+        // Menus are the toolkit's too, and have a color of their own in a theme.
+        brushes["MenuFlyoutPresenterBackground"] = new SolidColorBrush(Color.FromUInt32(tokens["Brush.Menu"] | 0xFF000000));
+        brushes["MenuFlyoutPresenterBorderBrush"] = new SolidColorBrush(Color.FromUInt32(tokens["Brush.Border"] | 0xFF000000));
+        brushes["MenuFlyoutItemForeground"] = new SolidColorBrush(Color.FromUInt32(tokens["Brush.Menu.Text"] | 0xFF000000));
+        // Last among the merged dictionaries, so it is found before the tokens the app starts with.
+        var merged = app.Resources.MergedDictionaries;
+        var before = merged.OfType<ResourceDictionary>().FirstOrDefault(d => d.ContainsKey(BrushesKey));
+        if (before is not null && merged.IndexOf(before) is var at and >= 0) merged[at] = brushes;
+        else merged.Add(brushes);
         app.RequestedThemeVariant = theme.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
         // The controls the toolkit draws by itself (menus, drop-downs, check boxes, scroll bars, a text box with no class)
         // take their colors from the toolkit's palette: it is filled from the theme, or they would keep one theme's colors
@@ -162,14 +179,6 @@ public sealed class ThemeService : IDisposable
             if (!fluent.Palettes.TryGetValue(app.RequestedThemeVariant, out var palette)) fluent.Palettes[app.RequestedThemeVariant] = palette = new Avalonia.Themes.Fluent.ColorPaletteResources();
             FillPalette(palette, tokens);
         }
-
-        // The band over an area's head: black over a light color grays it sooner than a dark one.
-        app.Resources["Shade.Header"] = new SolidColorBrush(Color.FromUInt32(theme.IsDark ? 0x1F000000u : 0x0D000000u));
-
-        // Menus are the toolkit's too, and have a color of their own in a theme.
-        app.Resources["MenuFlyoutPresenterBackground"] = new SolidColorBrush(Color.FromUInt32(tokens["Brush.Menu"] | 0xFF000000));
-        app.Resources["MenuFlyoutPresenterBorderBrush"] = new SolidColorBrush(Color.FromUInt32(tokens["Brush.Border"] | 0xFF000000));
-        app.Resources["MenuFlyoutItemForeground"] = new SolidColorBrush(Color.FromUInt32(tokens["Brush.Menu.Text"] | 0xFF000000));
 
         if (editor is not null)
         {
