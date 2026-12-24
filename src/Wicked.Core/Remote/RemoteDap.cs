@@ -25,7 +25,7 @@ public static class RemoteDap
         if (message.ValueKind != JsonValueKind.Object || (message.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "request")) return message.Clone();
         return Map(message, (name, text) => name switch
         {
-            "path" when text.StartsWith('/') => folder.ToLocal(text),
+            "path" when text.StartsWith('/') => folder.ToLocal(text), // not a path of this PC
             "output" => folder.TextHere(text),
             _ => text,
         });

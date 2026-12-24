@@ -302,7 +302,7 @@ public sealed class RemoteFolderTests
 
         // The result file was written in the other side's temporary folder and is gone from there.
         var written = rig.Sh("cat .wicked-junit-path").Trim();
-        Assert.StartsWith("/tmp/wicked-junit-", written, StringComparison.Ordinal);
+        Assert.StartsWith("/tmp/wicked-junit-", written, StringComparison.Ordinal); // not a path of this PC
         Assert.Equal("", rig.Sh($"[ -e {RemoteShell.Quote(written)} ] && echo there"));
     }
 
