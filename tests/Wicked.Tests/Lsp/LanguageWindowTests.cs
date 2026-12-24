@@ -50,6 +50,42 @@ public sealed class LanguageWindowTests
         return editor.Decorations[LanguageFeatures.DiagnosticsLayer].Ranges.Any(r => r.Style == RangeStyle.Error && r.End > r.Start && text.Substring(r.Start, r.End - r.Start) == word);
     }
 
+    /// <summary>
+    /// Format Document in a file whose language has no server set up says that nothing formats it yet and leads to the
+    /// install; saving with format on save says nothing.
+    /// </summary>
+    [Trait("Tier", "Window")]
+    [Fact]
+    public async Task FormatDocumentSaysWhenNothingIsSetUpToFormatTheFile()
+    {
+        using var profile = new TempProfile();
+        using var server = Wicked.Core.Lsp.LanguageServerCatalog.Register("test", new Wicked.Core.Lsp.LanguageServerSpec("lua-test", "Lua", ["lua"], ["wicked-no-such-server"], [], Wicked.Core.Lsp.InstallKind.GitHubRelease, Repository: "example/lua-test"));
+        await Ui.Run(() =>
+        {
+            var root = Path.Combine(profile.Root, "project");
+            Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(root, "a.lua"), "print(1)\n");
+            var (window, shell) = WorkbenchWindowTests.OpenWorkbench(profile, root);
+            var tab = WorkbenchWindowTests.OpenByClicks(window, shell, "a.lua");
+            if (Wicked.Core.Lsp.LanguageServerCatalog.For("lua").Skip(1).Any(s => new Wicked.Core.Lsp.ServerLocator("").Find(s) is not null)) Assert.Skip("a Lua server is installed here");
+            var key = $"format:{tab.Path}";
+
+            // On save, in passing: nothing is said.
+            var quiet = shell.Language.FormatAsync(tab);
+            Assert.True(Ui.PumpUntil(() => quiet.IsCompleted, 10), "the format did not end");
+            Assert.DoesNotContain(shell.Notices.All, n => n.Key == key);
+
+            // Asked for by hand: a notice, and its click leads to the install.
+            var asked = shell.RunCommandAsync("editor.action.formatDocument");
+            Assert.True(Ui.PumpUntil(() => asked.IsCompleted && shell.Notices.All.Any(n => n.Key == key), 10), "Format Document said nothing");
+            var notice = shell.Notices.All.Single(n => n.Key == key);
+            Assert.Equal("There's no formatter for Lua files yet. Click to set up Lua.", notice.Text);
+            Assert.Equal("lsp/install/lua-test", notice.Route);
+            window.Close();
+            return 0;
+        });
+    }
+
     [Trait("Tier", "Window")]
     [Fact]
     public async Task ALanguageWithoutItsServerIsOfferedInTheFooterUntilItIsAnswered()

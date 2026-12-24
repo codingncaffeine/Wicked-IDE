@@ -125,11 +125,19 @@ public sealed partial class LanguageFeatures
             tab.EditorConfig.InsertFinalNewline ?? _settings.InsertFinalNewline);
     }
 
-    /// <summary>Format Document (Shift+Alt+F), or the selection (Ctrl+K Ctrl+F) when <paramref name="selection"/>.</summary>
-    public async Task<bool> FormatAsync(EditorTab tab, bool selection = false, CancellationToken ct = default)
+    /// <summary>
+    /// Format Document (Shift+Alt+F), or the selection (Ctrl+K Ctrl+F) when <paramref name="selection"/>. When the user
+    /// <paramref name="asked"/> for it and nothing can format the file, a notice says so and leads to what can be set up;
+    /// a format made in passing (on save) says nothing.
+    /// </summary>
+    public async Task<bool> FormatAsync(EditorTab tab, bool selection = false, CancellationToken ct = default, bool asked = false)
     {
-        if (DocumentFor(tab) is not { } doc) return false;
-        if (await doc.Ready is not { } client) return false;
+        if (DocumentFor(tab) is not { } doc || await doc.Ready is not { } client)
+        {
+            if (asked) SayNothingFormats(tab);
+            return false;
+        }
+
         var capability = selection ? "documentRangeFormattingProvider" : "documentFormattingProvider";
         if (!client.Supports(capability))
         {
@@ -149,6 +157,16 @@ public sealed partial class LanguageFeatures
         if (answer.Edits is not { Count: > 0 } edits || answer.Version != tab.Document.Version) return false;
         ApplyEdits(tab.Document, edits);
         return true;
+    }
+
+    /// <summary>Format Document was asked for and no language server is there to do it: which one would, and the way to it.</summary>
+    private void SayNothingFormats(EditorTab tab)
+    {
+        var key = $"format:{tab.Path ?? tab.Title}";
+        var spec = tab.Language is { } language ? LanguageServerCatalog.For(language.Id).FirstOrDefault() : null;
+        _notices.Post(spec is null
+            ? new Notice(key, $"Wicked has no formatter for {tab.Title}", NoticeKind.Info)
+            : new Notice(key, $"There's no formatter for {LanguageName(spec)} files yet. Click to set up {LanguageName(spec)}.", NoticeKind.Info, $"lsp/install/{spec.Id}"));
     }
 
     /// <summary>editor.formatOnSave: the file formatted before it is written, given at most a second and a half.</summary>
